@@ -64,20 +64,21 @@ Mixing Station.
 | Panorama | `/ch/NN/mix/pan` | 0..1, centro `0.5`, extremos `0.0` y `1.0` |
 | Envio a bus | `/ch/NN/mix/01..06/level` | 0..1 (llega a `1.0` en el maximo) |
 | Envio a efecto | `/ch/NN/mix/07..10/level` | envios a FX 1..4 |
-| Punto de envio | `/ch/NN/mix/01..10/tap` | entero; Mixing Station ofrece 6 opciones: **In, Pre EQ, Post EQ, Pre fader, Post fader, Group**. Probablemente 0..5 en ese orden (Pre EQ = 1 observado) |
+| Punto de envio | `/ch/NN/mix/01..10/tap` | entero **0 In, 1 Pre EQ, 2 Post EQ, 3 Pre fader, 4 Post fader, 5 Group** (recorrido en orden en Mixing Station) |
+| Envio por grupo | `/ch/NN/mix/01..06/grpon` | 0/1 (aparece al elegir tap Group) |
 | Pan de envio | `/ch/NN/mix/01..06/pan` | existe (para buses enlazados) |
 | Color | `/ch/NN/config/color` | **entero 0..15** (16 colores); recorriendolos en Mixing Station llegan 1..15 y vuelve a 0. Nombres sin confirmar (en X32: off, rojo, verde, amarillo, azul, magenta, cian, blanco y sus 8 inversos) |
 | Low-cut | `/ch/NN/preamp/hpon`, `/ch/NN/preamp/hpf` | 0/1; `hpf` ~0.53 ≈ 98-100 Hz, coherente con log 20..400 Hz |
-| Entrada USB | `/ch/NN/preamp/rtnsw` | 0 analogica / 1 USB |
-| Solo | `/-stat/solosw/NN` | existe (0/1). Al pulsar solo en Mixing Station **no llego ningun evento**: sin confirmar si la mesa lo notifica |
+| Entrada USB | `/ch/NN/preamp/rtnsw` | 0 analogica / 1 USB. Tambien existe en `/rtn/aux/preamp/rtnsw` (aux in por USB) |
+| Solo | `/-stat/solosw/NN` | 0/1, **se notifica** por `/xremote`. Ademas `/-stat/solo` (0/1) indica si hay algun solo activo: sirve para el boton global "quitar solos" |
 
 Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 `preamp/rtntrim` (`0.5` = 0 dB), `preamp/invert`, `grp/dca`, `grp/mute`.
 
 ## Sin confirmar
 
-- Tabla de nombres de colores y valores exactos de `tap`.
-- Si el solo se notifica por `/xremote`.
+- Tabla de nombres de colores.
+- Numeracion de `/-stat/solosw/NN` para buses, retornos y LR.
 - Gate, compresor y EQ: rangos y tablas de la libreria sin comprobar.
 
 Relacionado: [Direcciones de canal](/protocol/channel-addresses.md), [Medidores](/protocol/meters.md).
