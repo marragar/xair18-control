@@ -59,6 +59,12 @@ Repo: <https://github.com/marragar/xair18-control>. Usar `gh` para issues y PRs.
 - PR con `Closes #N` (plantilla en `.github/`). Al fusionarlo la issue se cierra
   y la epica avanza. No hacer push directo a `master` salvo cambios triviales
   de documentacion.
+- Tablero: <https://github.com/users/marragar/projects/1>. Columnas *Por especificar*
+  (issue sin spec) -> *Lista* (spec escrita) -> *En curso* -> *En revision* (PR)
+  -> *Hecho*. Mover la tarjeta al cambiar de fase
+  (`gh project item-edit`); toda issue nueva se anade al tablero.
+- Las funcionalidades ya estan creadas como sub-issues; la seccion "Depende de"
+  de cada issue indica que debe estar hecho antes.
 - Errores: issue `bug`; si el arreglo no es trivial, tambien lleva spec.
 - Decisiones de arquitectura nuevas o revertidas -> nuevo ADR en `docs/adr/`.
 - Etiquetas: `epic`, `feature`, `bug`, `backend`, `frontend`, `hardware`
