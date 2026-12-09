@@ -12,7 +12,15 @@ verificado contra hardware real.
 
 ## Protocolo
 
-* [Protocolo OSC del X Air](/protocol/index.md) - Transporte, descubrimiento, keepalive, direcciones y curva de fader
+* [Protocolo OSC del X Air](/protocol/index.md) - Transporte, sesion, canales, procesado, efectos, medidores y escenas
+
+## Plataformas
+
+* [Plataformas](/platform/index.md) - Movil y tablet
+
+## Referencias
+
+* [Referencias](/reference/index.md) - Otras aplicaciones de control de la mesa
 
 ## General
 

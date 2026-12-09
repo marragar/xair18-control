@@ -1,0 +1,54 @@
+---
+type: protocol
+title: Escenas (/snap)
+description: Los 64 snapshots internos de la mesa: guardar, cargar, borrar, nombre y alcance de recuperacion.
+tags: [osc, escenas, snapshots]
+status: draft
+generated:
+  by: claude-code/opus-5.5
+  at: 2026-12-09T10:00:00Z
+sources:
+  - id: official
+    resource: https://cdn-media.empowertribe.com/fa303061bf2f48a7b07eba14e1c82271/X%20AIR%20Remote%20Control%20Protocol.pdf
+    title: X AIR Mixer Series Remote Control Protocol (fw 1.11), Music Group
+x-xair-hardware-verified: false
+---
+
+# Escenas (/snap)
+
+Fuente: documento oficial[^official]. La mesa guarda **64 snapshots** internos.
+
+## Comandos
+
+| Direccion | Valor | Efecto |
+|---|---|---|
+| `/-snap/name` | string (31) | Nombre para el proximo guardado / nombre del ultimo cargado |
+| `/-snap/index` | 1..64 | Ultimo snapshot cargado o guardado |
+| `/-snap/load` | 1..64 | Carga el snapshot |
+| `/-snap/save` | 1..64 | Guarda el estado actual en ese hueco |
+| `/-snap/delete` | 1..64 | Borra el snapshot |
+| `/-snap/01..64/name` | string (31) | Cambia el nombre al instante, sin guardar |
+| `/-snap/01..64/scope` | string (59) | Alcance de recuperacion, al instante |
+
+Ojo: el documento escribe la raiz como `/snap/`, pero en la familia X32/X Air
+estos comandos cuelgan de `/-snap/`. Hay que confirmar cual acepta el XR18.
+
+## Alcance (scope)
+
+59 caracteres, uno por bloque, `+` = se recupera y `-` = no. Orden:
+ch1..16, aux 17-18, fxreturn1..4, busmaster1..6, fxsendmaster1..4, main lr,
+dca1..4, fx1..4, source, input, config, eq, dyn, bussend1..6, fxsend1..4,
+fader-pan, mute, routing, console configuration.
+
+## Para la epica de escenas
+
+Hay dos caminos, compatibles entre si:
+
+1. Usar los 64 huecos internos (`/-snap/...`): rapido y funciona sin la app.
+2. Guardar escenas como archivos en el ordenador/movil leyendo todos los
+   parametros: se pueden versionar y compartir, pero requiere conocer todo el
+   arbol de parametros.
+
+Relacionado: [Procesado de canal](/protocol/channel-processing.md), [Efectos](/protocol/effects.md).
+
+[^official]: Music Group, *X AIR Mixer Series Remote Control Protocol* (fw 1.11).

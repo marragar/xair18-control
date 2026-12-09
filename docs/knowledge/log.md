@@ -1,5 +1,11 @@
 # Directory Update Log
 
+## 2026-12-09
+
+* **Update**: nuevos conceptos [routing](/protocol/routing.md) y [herramientas de Mixing Station](/reference/mixing-station-tools.md): casi todas son logica de la app (se pueden implementar aqui); RF devices y SuperRack dependen de equipos o programas externos.
+* **Update**: nuevos conceptos en `draft` a partir de documentacion: [procesado de canal](/protocol/channel-processing.md), [efectos](/protocol/effects.md) (61 algoritmos), [medidores](/protocol/meters.md) y [escenas](/protocol/snapshots.md). Medidores y escenas salen del documento oficial de Music Group; procesado y efectos, de fuentes de la comunidad.
+* **Update**: nuevo concepto [app en movil y tablet](/platform/mobile.md): Android se compila desde Windows; iOS necesita un Mac y el broadcast en iOS necesita un permiso especial de Apple.
+
 ## 2026-12-08
 
 * **Verificado**: primera prueba con hardware real (XR18V2, firmware 1.19, modo punto de acceso en `192.168.1.1`).
