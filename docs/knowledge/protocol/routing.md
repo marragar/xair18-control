@@ -51,7 +51,8 @@ que enumera 6 aux, LR, 16 P16, 18 USB y auriculares):
   y `/config/buslink`).
 - Tablas de valores de `insrc` y `rtnsrc`.
 
-Como averiguarlo: con `/xremote` activo, cambiar el routing en Mixing Station
+Como averiguarlo: con el ejemplo `sniff` (`cargo run -p xair-infra-osc --example sniff`,
+ver la skill `verificar-con-mesa`) en marcha, cambiar el routing en Mixing Station
 o en la app oficial y apuntar las direcciones que llegan.
 
 [^xair-api]: onyx-and-iris, `xair-api-python`.

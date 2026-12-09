@@ -42,16 +42,32 @@ cargo run -p xair-infra-osc --example probe -- 15
 Descubre la mesa, lee fader/mute de las entradas y muestra los cambios que se
 hagan durante 15 s desde otro dispositivo. Es de **solo lectura**.
 
-### Descubrir o confirmar una direccion OSC
+### Descubrir o confirmar una direccion OSC: `sniff`
 
-La mesa avisa de todos los cambios a quien este suscrito con `/xremote`:
+`sniff` imprime **todos** los mensajes OSC que manda la mesa (direccion, tipo
+y valor). Es de solo lectura: solo envia `/xremote` y las consultas que se le
+pidan. Ejecutar desde PowerShell (en Git Bash las direcciones `/...` se
+convierten en rutas de Windows; alli hay que anteponer `MSYS_NO_PATHCONV=1`).
 
-1. Con la app o la sonda conectada, mover el control en cuestion desde
-   Mixing Station o la app oficial.
-2. Apuntar la direccion, el tipo (`f`, `i`, `s`) y los valores que llegan en
-   los extremos y en algun punto intermedio.
-3. Para leer un valor sin cambiarlo: enviar la direccion sin argumentos; la
-   mesa responde con el valor actual.
+```powershell
+cd src-tauri
+# escuchar 60 s y ver todo lo que cambie
+cargo run -p xair-infra-osc --example sniff
+# solo lo que contenga /ch/01, durante 2 minutos
+cargo run -p xair-infra-osc --example sniff -- --secs 120 --filter /ch/01
+# consultar valores actuales al arrancar (sin cambiarlos)
+cargo run -p xair-infra-osc --example sniff -- --secs 5 /ch/01/mix/pan /headamp/01/gain
+# sin descubrimiento, con IP fija
+cargo run -p xair-infra-osc --example sniff -- --ip 192.168.1.1
+```
+
+Procedimiento:
+
+1. Arrancar `sniff` (con `--filter` si hay mucho ruido).
+2. Mover el control en cuestion desde Mixing Station o la app oficial.
+3. Apuntar la direccion, el tipo (`f:`, `i:`, `s:`, `b:` = blob) y los valores
+   en los extremos y en algun punto intermedio.
+4. Si una direccion no responde a la consulta, no existe con ese nombre.
 
 No escribir valores en la mesa durante un ensayo o bolo, y avisar al usuario
 antes de enviar cualquier cambio (puede afectar a lo que suena).

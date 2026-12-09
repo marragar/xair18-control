@@ -112,6 +112,10 @@ cd src-tauri
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
+
+# con la mesa (solo lectura; ver skill verificar-con-mesa)
+cargo run -p xair-infra-osc --example probe     # descubre y lee faders/mutes
+cargo run -p xair-infra-osc --example sniff     # imprime todo lo que manda la mesa
 ```
 
 Antes de dar una tarea por terminada: tests, clippy y `npm run check` en verde.
