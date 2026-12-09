@@ -1,0 +1,22 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node / frontend
+node_modules/
+dist/
+
+# Editores y SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local
+.env
+.env.*
+.claude/settings.local.json
+
+# Tauri (generado al compilar)
+src-tauri/gen/schemas

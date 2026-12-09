@@ -1,0 +1,16 @@
+[package]
+name = "xair-domain"
+description = "Modelo de dominio puro del mezclador X Air (sin dependencias)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Regla de arquitectura: este crate NO tiene dependencias, ni siquiera serde.
+# La serializacion (DTOs para Tauri) se hara en la capa que la necesite.
+[dependencies]
+
+[lints]
+workspace = true

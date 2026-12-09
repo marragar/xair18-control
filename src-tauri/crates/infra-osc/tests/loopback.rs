@@ -1,0 +1,94 @@
+//! Tests contra un "mezclador" falso en loopback (sin hardware).
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::time::Duration;
+
+use rosc::{OscMessage, OscPacket, OscType};
+use tokio::net::UdpSocket;
+use xair_application::{DiscoveryPort, MixerPort};
+use xair_domain::{ChannelId, Fader};
+use xair_infra_osc::{OscDiscovery, OscMixer};
+
+/// Responde una vez al primer mensaje recibido con `reply_args`.
+async fn spawn_responder(reply_args: Vec<OscType>) -> std::net::SocketAddr {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = socket.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut buf = [0_u8; 1024];
+        let (len, from) = socket.recv_from(&mut buf).await.unwrap();
+        let (_, packet) = rosc::decoder::decode_udp(&buf[..len]).unwrap();
+        let OscPacket::Message(query) = packet else {
+            panic!("expected a message");
+        };
+        let reply = OscPacket::Message(OscMessage {
+            addr: query.addr,
+            args: reply_args,
+        });
+        let bytes = rosc::encoder::encode(&reply).unwrap();
+        socket.send_to(&bytes, from).await.unwrap();
+    });
+    addr
+}
+
+#[tokio::test]
+async fn get_fader_queries_and_parses_reply() {
+    let addr = spawn_responder(vec![OscType::Float(0.75)]).await;
+    let mixer = OscMixer::connect(addr).await.unwrap();
+
+    let fader = mixer.get_fader(ChannelId::input(1).unwrap()).await.unwrap();
+
+    assert_eq!(fader, Fader::UNITY);
+}
+
+#[tokio::test]
+async fn discovery_parses_xinfo_reply() {
+    let addr = spawn_responder(vec![
+        OscType::String("127.0.0.1".into()),
+        OscType::String("XR18-TEST".into()),
+        OscType::String("XR18".into()),
+        OscType::String("1.17".into()),
+    ])
+    .await;
+
+    let found = OscDiscovery::with_target(addr)
+        .discover(Duration::from_millis(300))
+        .await
+        .unwrap();
+
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].name(), "XR18-TEST");
+    assert_eq!(found[0].model(), "XR18");
+}
+
+#[tokio::test]
+async fn discovery_remembers_local_interface_per_mixer() {
+    let addr = spawn_responder(vec![
+        OscType::String("127.0.0.1".into()),
+        OscType::String("XR18-TEST".into()),
+        OscType::String("XR18".into()),
+        OscType::String("1.17".into()),
+    ])
+    .await;
+    let discovery = OscDiscovery::with_target(addr);
+
+    discovery
+        .discover(Duration::from_millis(300))
+        .await
+        .unwrap();
+
+    // En modo Target se envia desde un socket sin ligar.
+    assert_eq!(
+        discovery.local_addr_for(addr.ip()),
+        Some(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
+    );
+}
+
+#[tokio::test]
+async fn connect_from_binds_to_given_local_ip() {
+    let addr = spawn_responder(vec![OscType::Float(0.75)]).await;
+    let mixer = OscMixer::connect_from(addr, Some(addr.ip())).await.unwrap();
+
+    let fader = mixer.get_fader(ChannelId::input(1).unwrap()).await.unwrap();
+
+    assert_eq!(fader, Fader::UNITY);
+}

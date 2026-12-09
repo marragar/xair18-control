@@ -1,0 +1,4 @@
+# En tests se permite unwrap/expect/panic para mantenerlos legibles.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

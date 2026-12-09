@@ -1,0 +1,98 @@
+use std::fmt;
+
+use crate::DomainError;
+
+/// Numero de canales de entrada mono del X Air 18.
+pub const INPUT_CHANNELS: u8 = 16;
+/// Numero de retornos de efectos del X Air 18.
+pub const FX_RETURNS: u8 = 4;
+
+/// Tipo de canal. Solo se obtiene a traves de [`ChannelId::kind`], por lo que
+/// los numeros que contiene ya estan validados.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ChannelKind {
+    /// Entrada 1..=16.
+    Input(u8),
+    /// Entrada auxiliar estereo (17/18).
+    AuxReturn,
+    /// Retorno de efectos 1..=4.
+    FxReturn(u8),
+}
+
+/// Identificador validado de un canal del mezclador.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ChannelId(ChannelKind);
+
+impl ChannelId {
+    /// Canal de entrada `1..=16`.
+    pub fn input(number: u8) -> Result<Self, DomainError> {
+        if (1..=INPUT_CHANNELS).contains(&number) {
+            Ok(Self(ChannelKind::Input(number)))
+        } else {
+            Err(DomainError::ChannelOutOfRange {
+                kind: "input",
+                number,
+                max: INPUT_CHANNELS,
+            })
+        }
+    }
+
+    /// Entrada auxiliar estereo.
+    pub const fn aux_return() -> Self {
+        Self(ChannelKind::AuxReturn)
+    }
+
+    /// Retorno de efectos `1..=4`.
+    pub fn fx_return(number: u8) -> Result<Self, DomainError> {
+        if (1..=FX_RETURNS).contains(&number) {
+            Ok(Self(ChannelKind::FxReturn(number)))
+        } else {
+            Err(DomainError::ChannelOutOfRange {
+                kind: "fx return",
+                number,
+                max: FX_RETURNS,
+            })
+        }
+    }
+
+    pub const fn kind(self) -> ChannelKind {
+        self.0
+    }
+}
+
+impl fmt::Display for ChannelId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            ChannelKind::Input(n) => write!(f, "Ch {n:02}"),
+            ChannelKind::AuxReturn => write!(f, "Aux"),
+            ChannelKind::FxReturn(n) => write!(f, "FX {n}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_range_is_validated() {
+        assert!(ChannelId::input(0).is_err());
+        assert!(ChannelId::input(1).is_ok());
+        assert!(ChannelId::input(16).is_ok());
+        assert!(ChannelId::input(17).is_err());
+    }
+
+    #[test]
+    fn fx_return_range_is_validated() {
+        assert!(ChannelId::fx_return(0).is_err());
+        assert!(ChannelId::fx_return(4).is_ok());
+        assert!(ChannelId::fx_return(5).is_err());
+    }
+
+    #[test]
+    fn display_is_human_readable() {
+        assert_eq!(ChannelId::input(3).unwrap().to_string(), "Ch 03");
+        assert_eq!(ChannelId::aux_return().to_string(), "Aux");
+        assert_eq!(ChannelId::fx_return(2).unwrap().to_string(), "FX 2");
+    }
+}

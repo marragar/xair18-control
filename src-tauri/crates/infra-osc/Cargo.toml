@@ -1,0 +1,19 @@
+[package]
+name = "xair-infra-osc"
+description = "Adaptador OSC/UDP (tokio + rosc) para Behringer X Air."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+xair-domain.workspace = true
+xair-application.workspace = true
+tokio = { workspace = true, features = ["net", "time", "sync", "rt", "macros"] }
+rosc.workspace = true
+if-addrs.workspace = true
+
+[lints]
+workspace = true

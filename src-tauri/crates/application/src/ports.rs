@@ -1,0 +1,87 @@
+//! Puertos: contratos que la capa de infraestructura debe implementar.
+//!
+//! Se usa "return position impl Trait in traits" (Rust 1.75+) con `+ Send`
+//! explicito en lugar de `async fn` para que los futures sean `Send` (lo
+//! exige un runtime multihilo como el de Tauri) y para evitar el lint
+//! `async_fn_in_public_trait`. Los implementadores pueden escribir `async fn`.
+//! Consecuencia: los traits no son object-safe; se usan genericos, no `dyn`.
+
+use std::fmt;
+use std::future::Future;
+use std::time::Duration;
+
+use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+
+/// Error de un adaptador. Sin tipos de librerias externas para no filtrar
+/// detalles de infraestructura.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PortError {
+    /// No hubo respuesta a tiempo (o no hay eventos pendientes en el fake).
+    Timeout,
+    /// No hay conexion con el mezclador.
+    NotConnected,
+    /// Error de red / sistema operativo.
+    Transport(String),
+    /// Respuesta inesperada o mal formada.
+    Protocol(String),
+}
+
+impl fmt::Display for PortError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Timeout => write!(f, "timed out waiting for the mixer"),
+            Self::NotConnected => write!(f, "not connected to the mixer"),
+            Self::Transport(e) => write!(f, "transport error: {e}"),
+            Self::Protocol(e) => write!(f, "protocol error: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for PortError {}
+
+/// Cambio de estado notificado por el mezclador (p. ej. otro cliente movio
+/// un fader). Requiere una suscripcion activa (ver [`MixerPort::keepalive`]).
+#[derive(Debug, Clone, PartialEq)]
+pub enum MixerEvent {
+    FaderChanged { channel: ChannelId, fader: Fader },
+    MuteChanged { channel: ChannelId, mute: Mute },
+}
+
+/// Control de un mezclador concreto ya localizado.
+pub trait MixerPort: Send + Sync {
+    fn set_fader(
+        &self,
+        channel: ChannelId,
+        fader: Fader,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_fader(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<Fader, PortError>> + Send;
+
+    fn set_mute(
+        &self,
+        channel: ChannelId,
+        mute: Mute,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_mute(&self, channel: ChannelId) -> impl Future<Output = Result<Mute, PortError>> + Send;
+
+    /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
+    /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad
+    /// de infraestructura.
+    fn keepalive(&self) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Espera el siguiente cambio notificado por el mezclador.
+    fn next_event(&self) -> impl Future<Output = Result<MixerEvent, PortError>> + Send;
+}
+
+/// Descubrimiento de mezcladores en la red local.
+pub trait DiscoveryPort: Send + Sync {
+    /// Busca mezcladores durante `timeout` y devuelve los que respondan.
+    fn discover(
+        &self,
+        timeout: Duration,
+    ) -> impl Future<Output = Result<Vec<MixerInfo>, PortError>> + Send;
+}

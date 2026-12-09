@@ -1,0 +1,17 @@
+[package]
+name = "xair-infra-fake"
+description = "Adaptadores en memoria de los puertos, para tests y desarrollo sin hardware."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Sin runtime async: los futures se resuelven al instante.
+[dependencies]
+xair-domain.workspace = true
+xair-application.workspace = true
+
+[lints]
+workspace = true

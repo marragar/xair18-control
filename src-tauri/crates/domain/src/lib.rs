@@ -1,0 +1,18 @@
+//! Dominio puro del mezclador Behringer X Air.
+//!
+//! Reglas: sin dependencias externas, sin E/S, sin OSC, sin async.
+//! Todo lo que aqui se modela debe estar documentado en `docs/knowledge`.
+
+mod channel;
+mod error;
+mod fader;
+mod mixer;
+mod mute;
+mod name;
+
+pub use channel::{ChannelId, ChannelKind, FX_RETURNS, INPUT_CHANNELS};
+pub use error::DomainError;
+pub use fader::Fader;
+pub use mixer::MixerInfo;
+pub use mute::Mute;
+pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};

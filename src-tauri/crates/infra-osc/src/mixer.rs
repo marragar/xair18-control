@@ -1,0 +1,168 @@
+//! Conexion con un mezclador concreto.
+//!
+//! Un unico socket UDP "conectado" al mezclador. Una tarea lectora reenvia
+//! cada mensaje entrante a un canal `broadcast`; las consultas (`get_*`) se
+//! suscriben antes de enviar y esperan la respuesta con la misma direccion, y
+//! `next_event` consume el resto como eventos de dominio.
+
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use rosc::{OscMessage, OscType};
+use tokio::net::UdpSocket;
+use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
+use xair_application::{MixerEvent, MixerPort, PortError};
+use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+
+use crate::{address, codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
+
+const INCOMING_CAPACITY: usize = 256;
+
+#[derive(Debug)]
+pub struct OscMixer {
+    socket: Arc<UdpSocket>,
+    incoming: broadcast::Sender<OscMessage>,
+    events: Mutex<broadcast::Receiver<OscMessage>>,
+    reader: JoinHandle<()>,
+    request_timeout: Duration,
+}
+
+impl OscMixer {
+    /// Conecta con el mezclador en `addr` (normalmente `ip:10024`).
+    /// Debe llamarse dentro de un runtime tokio.
+    pub async fn connect(addr: SocketAddr) -> Result<Self, PortError> {
+        Self::connect_from(addr, None).await
+    }
+
+    /// Como [`Self::connect`], pero ligando el socket a la IP local `local`
+    /// (la interfaz por la que respondio el mezclador al descubrimiento, ver
+    /// [`crate::OscDiscovery::local_addr_for`]). Con `None` elige el sistema,
+    /// que en Windows puede salir por otra interfaz de la misma subred.
+    pub async fn connect_from(addr: SocketAddr, local: Option<IpAddr>) -> Result<Self, PortError> {
+        let bind = match local {
+            Some(ip) => SocketAddr::new(ip, 0),
+            None if addr.is_ipv4() => SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)),
+            None => SocketAddr::from((Ipv6Addr::UNSPECIFIED, 0)),
+        };
+        let socket = UdpSocket::bind(bind).await.map_err(io_err)?;
+        socket.connect(addr).await.map_err(io_err)?;
+        let socket = Arc::new(socket);
+
+        let (incoming, events) = broadcast::channel(INCOMING_CAPACITY);
+        let reader = tokio::spawn(read_loop(Arc::clone(&socket), incoming.clone()));
+
+        Ok(Self {
+            socket,
+            incoming,
+            events: Mutex::new(events),
+            reader,
+            request_timeout: DEFAULT_REQUEST_TIMEOUT,
+        })
+    }
+
+    /// Atajo: conecta con un mezclador devuelto por el descubrimiento.
+    pub async fn connect_to(info: &MixerInfo) -> Result<Self, PortError> {
+        Self::connect(SocketAddr::new(info.ip(), XAIR_PORT)).await
+    }
+
+    #[must_use]
+    pub fn with_request_timeout(mut self, timeout: Duration) -> Self {
+        self.request_timeout = timeout;
+        self
+    }
+
+    async fn send(&self, addr: &str, args: Vec<OscType>) -> Result<(), PortError> {
+        let bytes = codec::encode(addr, args)?;
+        self.socket.send(&bytes).await.map_err(io_err)?;
+        Ok(())
+    }
+
+    /// Envia `addr` sin argumentos y espera la respuesta con la misma direccion.
+    async fn query(&self, addr: &str) -> Result<OscMessage, PortError> {
+        let mut rx = self.incoming.subscribe();
+        self.send(addr, vec![]).await?;
+        let wait = async {
+            loop {
+                match rx.recv().await {
+                    Ok(msg) if msg.addr == addr => return Ok(msg),
+                    Ok(_) | Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return Err(PortError::NotConnected),
+                }
+            }
+        };
+        tokio::time::timeout(self.request_timeout, wait)
+            .await
+            .map_err(|_| PortError::Timeout)?
+    }
+}
+
+impl Drop for OscMixer {
+    fn drop(&mut self) {
+        self.reader.abort();
+    }
+}
+
+async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<OscMessage>) {
+    let mut buf = vec![0_u8; RECV_BUFFER_SIZE];
+    loop {
+        match socket.recv(&mut buf).await {
+            Ok(len) => {
+                if let Ok(messages) = codec::decode(&buf[..len]) {
+                    for msg in messages {
+                        // Sin receptores no es un error: se descarta.
+                        let _ = tx.send(msg);
+                    }
+                }
+            }
+            // En Windows un ICMP "port unreachable" llega como error de recv
+            // en sockets conectados. Pausa breve para no girar en vacio.
+            Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+        }
+    }
+}
+
+impl MixerPort for OscMixer {
+    async fn set_fader(&self, channel: ChannelId, fader: Fader) -> Result<(), PortError> {
+        self.send(&address::fader(channel), vec![codec::fader_arg(fader)])
+            .await
+    }
+
+    async fn get_fader(&self, channel: ChannelId) -> Result<Fader, PortError> {
+        let reply = self.query(&address::fader(channel)).await?;
+        codec::parse_fader(&reply)
+    }
+
+    async fn set_mute(&self, channel: ChannelId, mute: Mute) -> Result<(), PortError> {
+        self.send(&address::on(channel), vec![codec::on_arg(mute)])
+            .await
+    }
+
+    async fn get_mute(&self, channel: ChannelId) -> Result<Mute, PortError> {
+        let reply = self.query(&address::on(channel)).await?;
+        codec::parse_on(&reply)
+    }
+
+    async fn keepalive(&self) -> Result<(), PortError> {
+        self.send("/xremote", vec![]).await
+    }
+
+    /// Nota: las respuestas a nuestras propias consultas tambien llegan aqui
+    /// como eventos (con el valor actual); es inocuo.
+    async fn next_event(&self) -> Result<MixerEvent, PortError> {
+        let mut rx = self.events.lock().await;
+        loop {
+            match rx.recv().await {
+                Ok(msg) => {
+                    if let Some(event) = codec::to_event(&msg) {
+                        return Ok(event);
+                    }
+                }
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return Err(PortError::NotConnected),
+            }
+        }
+    }
+}

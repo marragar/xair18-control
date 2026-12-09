@@ -1,0 +1,72 @@
+# Crate de la app Tauri: raiz de composicion. Construye adaptadores, los
+# inyecta en los casos de uso y expone comandos finos (CLAUDE.md, regla 5).
+[package]
+name = "xair-control"
+description = "App de escritorio para controlar un Behringer X Air."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# Sufijo _lib para evitar el choque de nombres lib/bin en Windows.
+name = "xair_control_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+xair-domain.workspace = true
+xair-application.workspace = true
+xair-infra-osc.workspace = true
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Solo Mutex/JoinHandle de la sesion; el runtime lo pone Tauri.
+tokio = { workspace = true, features = ["sync", "rt", "time"] }
+
+[lints]
+workspace = true
+
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+publish = false
+license = "GPL-3.0-or-later"
+repository = "https://github.com/marragar/xair18-control"
+
+[workspace.dependencies]
+# Crates internos (arquitectura hexagonal, ver docs/adr/0002).
+xair-domain = { path = "crates/domain" }
+xair-application = { path = "crates/application" }
+xair-infra-osc = { path = "crates/infra-osc" }
+xair-infra-fake = { path = "crates/infra-fake" }
+
+# Externos. Solo los crates infra-* pueden usarlos como dependencia normal.
+tokio = { version = "1", default-features = false }
+rosc = "0.10"
+if-addrs = "0.13"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"

@@ -1,0 +1,22 @@
+[package]
+name = "xair-application"
+description = "Puertos (traits) y casos de uso. Solo depende del dominio."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+xair-domain.workspace = true
+
+# Solo para tests de integracion (tests/). tokio aqui es un runtime de test,
+# NUNCA una dependencia normal de este crate. El ciclo de dev-dependency con
+# infra-fake funciona solo en tests/ (no en #[cfg(test)] dentro de src/).
+[dev-dependencies]
+xair-infra-fake.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,84 @@
+# xair-control
+
+App de escritorio open source para controlar un mezclador digital Behringer
+X Air 18 por OSC/UDP (puerto 10024). Tauri 2: backend Rust + frontend web
+(Svelte 5 + TypeScript + Vite, ver `docs/adr/0004-frontend.md`).
+
+El repo es la UNICA fuente de verdad. Dos desarrolladores trabajan con Claude
+Code en paralelo: todo lo que un agente necesite saber debe estar escrito aqui,
+en `specs/`, en `docs/knowledge/` o en `docs/adr/`, nunca solo en el chat.
+
+## Mapa del repo
+
+- `src-tauri/` workspace Rust (`cargo` se ejecuta aqui)
+  - `crates/domain` tipos puros: ChannelId, Fader (curva dB), Mute, MixerInfo...
+  - `crates/application` puertos (traits) + casos de uso
+  - `crates/infra-osc` adaptador real: tokio UDP + rosc
+  - `crates/infra-fake` adaptador en memoria para tests y desarrollo sin mesa
+  - `src/` + `tauri.conf.json` app Tauri: raiz de composicion (`state.rs`),
+    comandos finos (`commands.rs`) y DTOs serde (`dto.rs`)
+- `src/` frontend Svelte 5: `lib/mixer-client.ts` (unico sitio con `invoke`/`listen`),
+  `lib/stores/*.svelte.ts` (estado con runes), `lib/components/`
+- `specs/` especificaciones SDD; `specs/_template/` para nuevas
+- `docs/knowledge/` conocimiento del dominio/protocolo (bundle OKF v0.3)
+- `docs/adr/` decisiones de arquitectura
+
+## Reglas de capas (hexagonal, impuestas por limites de crate)
+
+1. `domain` no depende de NADA (ni serde). Sin E/S, sin async.
+2. `application` depende solo de `domain`. Define puertos como traits y casos
+   de uso como structs pequenos con `execute`.
+3. Nada de OSC, rosc, tokio ni sockets en `domain` ni `application`
+   (tokio solo como dev-dependency para tests). La app Tauri, como raiz de
+   composicion, puede usar tokio para la sesion (Mutex, JoinHandle).
+4. `infra-*` implementan los puertos. Nunca al reves.
+5. Los comandos Tauri seran finos: convierten DTO <-> dominio y llaman a un
+   caso de uso. Sin logica de negocio ni OSC en ellos.
+6. El frontend no habla OSC: solo invoca comandos Tauri (modulo cliente + store).
+   Los tipos de `src/lib/types.ts` son espejo de `src-tauri/src/dto.rs`: cambiar
+   ambos a la vez. Sin arquitectura hexagonal en el frontend.
+7. Puertos con `fn ... -> impl Future<Output = ...> + Send` (no `dyn`, no
+   async-trait). Los tests de `application` van en `tests/` (ciclo dev-dep).
+
+## Flujo de trabajo (SDD)
+
+- **Ningun cambio sin spec.** Antes de codificar: crear o actualizar
+  `specs/NNN-nombre/` (`spec.md`, `plan.md`, `tasks.md`) desde `_template`.
+- Marcar tareas en `tasks.md` al completarlas, en el mismo commit que el codigo.
+- Decisiones de arquitectura nuevas o revertidas -> nuevo ADR en `docs/adr/`.
+- Commits pequenos; hacer `git pull --rebase` antes de empezar para ver lo que
+  hizo el otro agente.
+
+## Conocimiento del mezclador (OKF)
+
+- `docs/knowledge/` es un bundle OKF v0.3. Empieza por `docs/knowledge/index.md`.
+- Cuando se aprenda algo del mezclador (direcciones, tipos, rarezas de
+  firmware), actualizar el concepto correspondiente, su `index.md` y anadir una
+  entrada en `docs/knowledge/log.md` (fecha mas reciente arriba).
+- Frontmatter YAML con `type` obligatorio; `status: draft` hasta verificar con
+  hardware real; al verificar, pasar a `stable` y anadir
+  `verified: [{by: "human:<id>", at: <fecha>}]`.
+- Enlaces markdown normales con rutas absolutas del bundle (`/protocol/...`).
+  Nada de `[[wikilinks]]`. Claves propias con prefijo `x-xair-`.
+- index.md y log.md no raiz NO llevan frontmatter.
+
+## Comandos
+
+```sh
+npm install              # una vez
+npm run tauri dev        # arrancar la app
+npm run check            # tipos del frontend (svelte-check)
+
+cd src-tauri
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all
+```
+
+Antes de dar una tarea por terminada: tests, clippy y `npm run check` en verde.
+
+## Convenciones
+
+- Documentacion en espanol; identificadores de codigo en ingles.
+- Rust edition 2021, toolchain stable (`src-tauri/rust-toolchain.toml`).
+- Sin `unwrap`/`expect` fuera de tests (lints del workspace).

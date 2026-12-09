@@ -1,0 +1,38 @@
+use std::fmt;
+
+/// Errores de validacion del dominio.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DomainError {
+    /// Numero de canal fuera de rango para su tipo.
+    ChannelOutOfRange {
+        kind: &'static str,
+        number: u8,
+        max: u8,
+    },
+    /// Valor de fader fuera de `0.0..=1.0` o NaN.
+    InvalidFaderValue(f32),
+    /// Valor en dB no representable (NaN).
+    InvalidDecibels(f32),
+    /// Nombre de canal demasiado largo.
+    ChannelNameTooLong { len: usize, max: usize },
+    /// Nombre de canal con caracteres de control.
+    ChannelNameInvalidChars,
+}
+
+impl fmt::Display for DomainError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ChannelOutOfRange { kind, number, max } => {
+                write!(f, "{kind} channel {number} out of range 1..={max}")
+            }
+            Self::InvalidFaderValue(v) => write!(f, "fader value {v} out of range 0.0..=1.0"),
+            Self::InvalidDecibels(v) => write!(f, "invalid decibel value {v}"),
+            Self::ChannelNameTooLong { len, max } => {
+                write!(f, "channel name has {len} chars, max is {max}")
+            }
+            Self::ChannelNameInvalidChars => write!(f, "channel name contains control characters"),
+        }
+    }
+}
+
+impl std::error::Error for DomainError {}

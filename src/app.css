@@ -1,0 +1,41 @@
+:root {
+  --bg: #181a20;
+  --surface: #23262e;
+  --text: #e6e7ea;
+  --muted: #9a9ea8;
+  --accent: #ff8c00;
+  --danger: #e5484d;
+
+  color-scheme: dark;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: #343844;
+  border: none;
+  border-radius: 6px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #414654;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

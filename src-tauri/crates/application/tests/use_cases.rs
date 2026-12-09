@@ -1,0 +1,170 @@
+//! Tests de casos de uso contra el adaptador en memoria.
+//! Van en tests/ (no en src/) por el ciclo de dev-dependency con infra-fake.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use xair_application::{
+    AppError, ChannelSnapshot, DiscoverMixers, GetChannelState, MixerEvent, NextMixerEvent,
+    PortError, SetChannelFader, ToggleMute,
+};
+use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+use xair_infra_fake::{FakeDiscovery, FakeMixer};
+
+fn mixer_at(last_octet: u8, name: &str) -> MixerInfo {
+    MixerInfo::new(
+        IpAddr::V4(Ipv4Addr::new(192, 168, 1, last_octet)),
+        name,
+        "XR18",
+        "1.17",
+    )
+}
+
+#[tokio::test]
+async fn discover_returns_sorted_unique_mixers() {
+    let fake = FakeDiscovery::new(vec![
+        mixer_at(20, "B"),
+        mixer_at(10, "A"),
+        mixer_at(20, "B"),
+    ]);
+    let use_case = DiscoverMixers::new(Arc::new(fake));
+
+    let found = use_case.execute(Duration::from_millis(100)).await.unwrap();
+
+    assert_eq!(found, vec![mixer_at(10, "A"), mixer_at(20, "B")]);
+}
+
+#[tokio::test]
+async fn discover_with_no_mixers_is_empty_not_error() {
+    let use_case = DiscoverMixers::new(Arc::new(FakeDiscovery::default()));
+    let found = use_case.execute(Duration::from_millis(100)).await.unwrap();
+    assert!(found.is_empty());
+}
+
+#[tokio::test]
+async fn discover_rejects_zero_timeout() {
+    let use_case = DiscoverMixers::new(Arc::new(FakeDiscovery::default()));
+    let result = use_case.execute(Duration::ZERO).await;
+    assert!(matches!(result, Err(AppError::InvalidInput(_))));
+}
+
+#[tokio::test]
+async fn discover_propagates_port_errors() {
+    let fake = FakeDiscovery::default();
+    fake.set_offline(true);
+    let use_case = DiscoverMixers::new(Arc::new(fake));
+    let result = use_case.execute(Duration::from_millis(100)).await;
+    assert_eq!(result, Err(AppError::Port(PortError::NotConnected)));
+}
+
+#[tokio::test]
+async fn set_fader_updates_mixer() {
+    let mixer = Arc::new(FakeMixer::new());
+    let channel = ChannelId::input(1).unwrap();
+    let use_case = SetChannelFader::new(Arc::clone(&mixer));
+
+    use_case.execute(channel, Fader::UNITY).await.unwrap();
+
+    assert_eq!(mixer.fader(channel), Fader::UNITY);
+}
+
+#[tokio::test]
+async fn set_fader_db_applies_curve() {
+    let mixer = Arc::new(FakeMixer::new());
+    let channel = ChannelId::input(2).unwrap();
+    let use_case = SetChannelFader::new(Arc::clone(&mixer));
+
+    let fader = use_case.execute_db(channel, -10.0).await.unwrap();
+
+    assert!((fader.value() - 0.5).abs() < 1e-4);
+    assert_eq!(mixer.fader(channel), fader);
+}
+
+#[tokio::test]
+async fn set_fader_fails_when_offline() {
+    let mixer = Arc::new(FakeMixer::new());
+    mixer.set_offline(true);
+    let use_case = SetChannelFader::new(Arc::clone(&mixer));
+
+    let result = use_case
+        .execute(ChannelId::input(1).unwrap(), Fader::MAX)
+        .await;
+
+    assert_eq!(result, Err(AppError::Port(PortError::NotConnected)));
+}
+
+#[tokio::test]
+async fn toggle_mute_flips_state_each_call() {
+    let mixer = Arc::new(FakeMixer::new());
+    let channel = ChannelId::aux_return();
+    let use_case = ToggleMute::new(Arc::clone(&mixer));
+
+    assert_eq!(use_case.execute(channel).await.unwrap(), Mute::MUTED);
+    assert_eq!(mixer.mute(channel), Mute::MUTED);
+    assert_eq!(use_case.execute(channel).await.unwrap(), Mute::UNMUTED);
+    assert_eq!(mixer.mute(channel), Mute::UNMUTED);
+}
+
+#[tokio::test]
+async fn get_channel_state_reads_fader_and_mute() {
+    let fake = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(5).unwrap();
+    let fader = Fader::new(0.3).unwrap();
+    SetChannelFader::new(Arc::clone(&fake))
+        .execute(ch, fader)
+        .await
+        .unwrap();
+    ToggleMute::new(Arc::clone(&fake))
+        .execute(ch)
+        .await
+        .unwrap();
+
+    let snapshot = GetChannelState::new(Arc::clone(&fake))
+        .execute(ch)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        snapshot,
+        ChannelSnapshot {
+            fader,
+            mute: fake.mute(ch),
+        }
+    );
+}
+
+#[tokio::test]
+async fn get_channel_state_fails_when_offline() {
+    let fake = Arc::new(FakeMixer::new());
+    fake.set_offline(true);
+    let err = GetChannelState::new(fake)
+        .execute(ChannelId::input(1).unwrap())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, AppError::Port(_)));
+}
+
+#[tokio::test]
+async fn next_mixer_event_returns_remote_changes() {
+    let fake = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(2).unwrap();
+    let fader = Fader::new(0.5).unwrap();
+    fake.simulate_remote_fader(ch, fader);
+
+    let event = NextMixerEvent::new(Arc::clone(&fake))
+        .execute()
+        .await
+        .unwrap();
+
+    assert_eq!(event, MixerEvent::FaderChanged { channel: ch, fader });
+}
+
+#[tokio::test]
+async fn next_mixer_event_without_events_is_timeout_in_fake() {
+    let event = NextMixerEvent::new(Arc::new(FakeMixer::new()))
+        .execute()
+        .await;
+    assert_eq!(event, Err(AppError::Port(PortError::Timeout)));
+}

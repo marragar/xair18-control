@@ -1,0 +1,15 @@
+//! Capa de aplicacion: puertos (traits) y casos de uso.
+//!
+//! Reglas: depende solo de `xair-domain`. Nada de OSC, tokio ni sockets.
+//! Los adaptadores (`infra-*`) implementan los puertos; la futura capa Tauri
+//! solo construye y llama casos de uso.
+
+mod error;
+pub mod ports;
+pub mod use_cases;
+
+pub use error::AppError;
+pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
+pub use use_cases::{
+    ChannelSnapshot, DiscoverMixers, GetChannelState, NextMixerEvent, SetChannelFader, ToggleMute,
+};

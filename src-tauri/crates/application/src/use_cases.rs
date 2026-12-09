@@ -1,0 +1,117 @@
+//! Casos de uso. Cada uno es un struct pequeno que recibe sus puertos por
+//! constructor y expone `execute`. Los comandos Tauri solo deben llamar aqui.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+
+use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort};
+
+/// Spec: `specs/001-discovery`.
+#[derive(Debug)]
+pub struct DiscoverMixers<D> {
+    discovery: Arc<D>,
+}
+
+impl<D: DiscoveryPort> DiscoverMixers<D> {
+    pub fn new(discovery: Arc<D>) -> Self {
+        Self { discovery }
+    }
+
+    /// Devuelve los mezcladores encontrados, sin duplicados (por IP) y
+    /// ordenados por IP para que la lista sea estable entre busquedas.
+    pub async fn execute(&self, timeout: Duration) -> Result<Vec<MixerInfo>, AppError> {
+        if timeout.is_zero() {
+            return Err(AppError::InvalidInput("discovery timeout must be > 0"));
+        }
+        let mut mixers = self.discovery.discover(timeout).await?;
+        mixers.sort_by_key(MixerInfo::ip);
+        mixers.dedup_by_key(|m| m.ip());
+        Ok(mixers)
+    }
+}
+
+#[derive(Debug)]
+pub struct SetChannelFader<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetChannelFader<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, fader: Fader) -> Result<(), AppError> {
+        self.mixer.set_fader(channel, fader).await?;
+        Ok(())
+    }
+
+    /// Variante en dB (lo que vera el usuario). Aplica la curva del dominio.
+    pub async fn execute_db(&self, channel: ChannelId, db: f32) -> Result<Fader, AppError> {
+        let fader = Fader::from_db(db)?;
+        self.mixer.set_fader(channel, fader).await?;
+        Ok(fader)
+    }
+}
+
+#[derive(Debug)]
+pub struct ToggleMute<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> ToggleMute<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Lee el estado actual, lo invierte y devuelve el nuevo estado.
+    pub async fn execute(&self, channel: ChannelId) -> Result<Mute, AppError> {
+        let current = self.mixer.get_mute(channel).await?;
+        let next = current.toggled();
+        self.mixer.set_mute(channel, next).await?;
+        Ok(next)
+    }
+}
+
+/// Estado actual de un canal leido del mezclador.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChannelSnapshot {
+    pub fader: Fader,
+    pub mute: Mute,
+}
+
+/// Spec: `specs/002-channel-control` (RF-3).
+#[derive(Debug)]
+pub struct GetChannelState<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetChannelState<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId) -> Result<ChannelSnapshot, AppError> {
+        let fader = self.mixer.get_fader(channel).await?;
+        let mute = self.mixer.get_mute(channel).await?;
+        Ok(ChannelSnapshot { fader, mute })
+    }
+}
+
+/// Spec: `specs/002-channel-control` (RF-6). Envuelve el puerto para que la
+/// capa Tauri no llame a puertos directamente.
+#[derive(Debug)]
+pub struct NextMixerEvent<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> NextMixerEvent<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self) -> Result<MixerEvent, AppError> {
+        Ok(self.mixer.next_event().await?)
+    }
+}

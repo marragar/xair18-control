@@ -1,0 +1,7 @@
+# Saltos de linea LF en el repo para todos (Windows, macOS, Linux).
+* text=auto eol=lf
+
+# Binarios
+*.png binary
+*.ico binary
+*.icns binary

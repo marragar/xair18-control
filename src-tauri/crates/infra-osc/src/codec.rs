@@ -1,0 +1,186 @@
+//! Codificacion/decodificacion OSC (rosc) y traduccion a tipos del dominio.
+
+use std::net::IpAddr;
+
+use rosc::{OscMessage, OscPacket, OscType};
+use xair_application::{MixerEvent, PortError};
+use xair_domain::{Fader, MixerInfo, Mute};
+
+use crate::address::{self, ChannelParam};
+
+pub(crate) fn encode(addr: &str, args: Vec<OscType>) -> Result<Vec<u8>, PortError> {
+    let packet = OscPacket::Message(OscMessage {
+        addr: addr.to_owned(),
+        args,
+    });
+    rosc::encoder::encode(&packet).map_err(|e| PortError::Protocol(format!("encode: {e:?}")))
+}
+
+/// Decodifica un datagrama, aplanando bundles.
+pub(crate) fn decode(bytes: &[u8]) -> Result<Vec<OscMessage>, PortError> {
+    let (_rest, packet) = rosc::decoder::decode_udp(bytes)
+        .map_err(|e| PortError::Protocol(format!("decode: {e:?}")))?;
+    let mut out = Vec::new();
+    flatten(packet, &mut out);
+    Ok(out)
+}
+
+fn flatten(packet: OscPacket, out: &mut Vec<OscMessage>) {
+    match packet {
+        OscPacket::Message(m) => out.push(m),
+        OscPacket::Bundle(b) => {
+            for p in b.content {
+                flatten(p, out);
+            }
+        }
+    }
+}
+
+/// Respuesta a `/xinfo`: `,ssss` = ip, nombre, modelo, firmware.
+/// Se usa la IP de origen del datagrama, no la del payload.
+pub(crate) fn parse_xinfo(msg: &OscMessage, from: IpAddr) -> Option<MixerInfo> {
+    if msg.addr != "/xinfo" {
+        return None;
+    }
+    let string_arg = |i: usize| match msg.args.get(i) {
+        Some(OscType::String(s)) => Some(s.clone()),
+        _ => None,
+    };
+    Some(MixerInfo::new(
+        from,
+        string_arg(1)?,
+        string_arg(2)?,
+        string_arg(3)?,
+    ))
+}
+
+pub(crate) fn fader_arg(fader: Fader) -> OscType {
+    OscType::Float(fader.value())
+}
+
+/// `mix/on`: 1 = suena (sin mute), 0 = mute.
+pub(crate) fn on_arg(mute: Mute) -> OscType {
+    OscType::Int(if mute.is_muted() { 0 } else { 1 })
+}
+
+pub(crate) fn parse_fader(msg: &OscMessage) -> Result<Fader, PortError> {
+    match msg.args.first() {
+        Some(OscType::Float(v)) => Fader::new(*v).map_err(|e| PortError::Protocol(e.to_string())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected fader payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+pub(crate) fn parse_on(msg: &OscMessage) -> Result<Mute, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(v)) => Ok(Mute::new(*v == 0)),
+        other => Err(PortError::Protocol(format!(
+            "unexpected mix/on payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+/// Traduce un mensaje entrante a evento de dominio, si lo es.
+pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
+    let (channel, param) = address::parse(&msg.addr)?;
+    match param {
+        ChannelParam::Fader => parse_fader(msg)
+            .ok()
+            .map(|fader| MixerEvent::FaderChanged { channel, fader }),
+        ChannelParam::On => parse_on(msg)
+            .ok()
+            .map(|mute| MixerEvent::MuteChanged { channel, mute }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use xair_domain::ChannelId;
+
+    use super::*;
+
+    fn msg(addr: &str, args: Vec<OscType>) -> OscMessage {
+        OscMessage {
+            addr: addr.to_owned(),
+            args,
+        }
+    }
+
+    #[test]
+    fn encode_decode_round_trip() {
+        let bytes = encode("/ch/01/mix/fader", vec![OscType::Float(0.5)]).unwrap();
+        let decoded = decode(&bytes).unwrap();
+        assert_eq!(
+            decoded,
+            vec![msg("/ch/01/mix/fader", vec![OscType::Float(0.5)])]
+        );
+    }
+
+    #[test]
+    fn query_has_no_args() {
+        let bytes = encode("/xinfo", vec![]).unwrap();
+        // "/xinfo\0\0" (8) + ",\0\0\0" (4)
+        assert_eq!(bytes.len(), 12);
+    }
+
+    #[test]
+    fn parses_xinfo_reply() {
+        let from = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 50));
+        let reply = msg(
+            "/xinfo",
+            vec![
+                OscType::String("192.168.1.50".into()),
+                OscType::String("XR18-12-34-56".into()),
+                OscType::String("XR18".into()),
+                OscType::String("1.17".into()),
+            ],
+        );
+        let info = parse_xinfo(&reply, from).unwrap();
+        assert_eq!(info.ip(), from);
+        assert_eq!(info.name(), "XR18-12-34-56");
+        assert_eq!(info.model(), "XR18");
+        assert_eq!(info.firmware(), "1.17");
+    }
+
+    #[test]
+    fn rejects_incomplete_xinfo() {
+        let from = IpAddr::V4(Ipv4Addr::LOCALHOST);
+        let reply = msg("/xinfo", vec![OscType::String("x".into())]);
+        assert!(parse_xinfo(&reply, from).is_none());
+    }
+
+    #[test]
+    fn on_arg_is_inverse_of_mute() {
+        assert_eq!(on_arg(Mute::MUTED), OscType::Int(0));
+        assert_eq!(on_arg(Mute::UNMUTED), OscType::Int(1));
+    }
+
+    #[test]
+    fn maps_incoming_messages_to_events() {
+        let ch = ChannelId::input(5).unwrap();
+        assert_eq!(
+            to_event(&msg("/ch/05/mix/on", vec![OscType::Int(0)])),
+            Some(MixerEvent::MuteChanged {
+                channel: ch,
+                mute: Mute::MUTED
+            })
+        );
+        assert_eq!(
+            to_event(&msg("/ch/05/mix/fader", vec![OscType::Float(0.75)])),
+            Some(MixerEvent::FaderChanged {
+                channel: ch,
+                fader: Fader::UNITY
+            })
+        );
+        assert_eq!(
+            to_event(&msg("/ch/05/mix/fader", vec![OscType::Int(1)])),
+            None
+        );
+        assert_eq!(to_event(&msg("/xinfo", vec![])), None);
+    }
+}

@@ -1,0 +1,35 @@
+//! App Tauri: raiz de composicion.
+//!
+//! Aqui (y solo aqui) se construyen los adaptadores de `infra-*` y se
+//! inyectan en los casos de uso. Los comandos son finos: DTO <-> dominio y
+//! una llamada a un caso de uso (CLAUDE.md, regla 5).
+
+mod commands;
+mod dto;
+mod state;
+
+use state::AppState;
+
+/// Nombre del evento que recibe el frontend con cada cambio del mezclador.
+pub const MIXER_EVENT: &str = "mixer-event";
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[allow(clippy::print_stderr)] // Si Tauri no arranca no hay otra forma de informar.
+pub fn run() {
+    let result = tauri::Builder::default()
+        .manage(AppState::new())
+        .invoke_handler(tauri::generate_handler![
+            commands::discover_mixers,
+            commands::connect_mixer,
+            commands::disconnect_mixer,
+            commands::get_input_channels,
+            commands::set_fader,
+            commands::toggle_mute,
+        ])
+        .run(tauri::generate_context!());
+
+    if let Err(e) = result {
+        eprintln!("error al arrancar xair-control: {e}");
+        std::process::exit(1);
+    }
+}

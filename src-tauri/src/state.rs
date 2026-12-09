@@ -1,0 +1,115 @@
+//! Estado de la app: casos de uso ya construidos con sus adaptadores.
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter};
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
+use xair_application::{
+    AppError, DiscoverMixers, GetChannelState, NextMixerEvent, PortError, SetChannelFader,
+    ToggleMute,
+};
+use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
+
+use crate::dto::MixerEventDto;
+use crate::MIXER_EVENT;
+
+pub struct AppState {
+    pub discover: DiscoverMixers<OscDiscovery>,
+    /// El mismo adaptador que usa `discover`: recuerda por que interfaz
+    /// respondio cada mezclador (spec 001, RF-10).
+    discovery: Arc<OscDiscovery>,
+    session: Mutex<Option<Arc<Session>>>,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        let discovery = Arc::new(OscDiscovery::broadcast());
+        Self {
+            discover: DiscoverMixers::new(Arc::clone(&discovery)),
+            discovery,
+            session: Mutex::new(None),
+        }
+    }
+
+    /// IP local por la que conviene hablar con el mezclador `ip`.
+    pub fn local_addr_for(&self, ip: IpAddr) -> Option<IpAddr> {
+        self.discovery.local_addr_for(ip)
+    }
+
+    /// Sesion activa. Se clona el `Arc` y se suelta el lock enseguida para
+    /// no bloquear otros comandos mientras se habla con la mesa.
+    pub async fn session(&self) -> Result<Arc<Session>, String> {
+        self.session
+            .lock()
+            .await
+            .clone()
+            .ok_or_else(|| "no hay ningun mezclador conectado".to_owned())
+    }
+
+    /// Sustituye la sesion. La anterior se cierra al soltar su ultimo `Arc`.
+    pub async fn replace_session(&self, session: Option<Session>) {
+        *self.session.lock().await = session.map(Arc::new);
+    }
+}
+
+/// Conexion activa con un mezclador.
+pub struct Session {
+    pub set_fader: SetChannelFader<OscMixer>,
+    pub toggle_mute: ToggleMute<OscMixer>,
+    pub get_state: GetChannelState<OscMixer>,
+    keepalive: JoinHandle<()>,
+    events: JoinHandle<()>,
+}
+
+impl Session {
+    /// Conecta y arranca keepalive (`/xremote`) y reenvio de eventos.
+    /// Debe llamarse desde un comando async (runtime tokio de Tauri).
+    pub async fn connect(
+        app: AppHandle,
+        addr: SocketAddr,
+        local: Option<IpAddr>,
+    ) -> Result<Self, AppError> {
+        let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
+        let keepalive = spawn_keepalive(Arc::clone(&mixer), KEEPALIVE_INTERVAL);
+        let events = tokio::spawn(forward_events(app, NextMixerEvent::new(Arc::clone(&mixer))));
+        Ok(Self {
+            set_fader: SetChannelFader::new(Arc::clone(&mixer)),
+            toggle_mute: ToggleMute::new(Arc::clone(&mixer)),
+            get_state: GetChannelState::new(mixer),
+            keepalive,
+            events,
+        })
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.keepalive.abort();
+        self.events.abort();
+    }
+}
+
+async fn forward_events(app: AppHandle, next: NextMixerEvent<OscMixer>) {
+    loop {
+        match next.execute().await {
+            Ok(event) => {
+                if let Some(dto) = MixerEventDto::from_event(&event) {
+                    // Si no hay ventana escuchando no es un error.
+                    let _ = app.emit(MIXER_EVENT, dto);
+                }
+            }
+            Err(AppError::Port(PortError::NotConnected)) => break,
+            // Errores puntuales: pausa breve para no girar en vacio.
+            Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
