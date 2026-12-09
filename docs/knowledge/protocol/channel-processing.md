@@ -52,21 +52,33 @@ aplica una escala por parametro, lineal (`min + (max-min)*v`) o logaritmica
 | `/fxsend/1..4` | config, mezcla y grupos |
 | `/lr` | config, compresor, insert, GEQ, EQ de 6 bandas, mezcla |
 
-## Sin confirmar (hay que mirarlo en la mesa)
+## Verificado con la mesa (2026-12-09, XR18V2 fw 1.19)
 
-- **Ganancia del preamp**: probablemente `/headamp/01..16/gain` y
-  `/headamp/01..16/phantom`; rango y escala desconocidos.
-- **Panorama**: probablemente `/ch/NN/mix/pan`.
-- **Envios a buses**: probablemente `/ch/NN/mix/01..06/level` (y pan de envio
-  en buses enlazados), y el punto pre/post (tap).
-- **Solo**: probablemente `/-stat/solosw/NN`.
-- Tablas de colores, de tipos de banda de EQ y de fuentes de key.
-- La escala de la libreria para `gate/range`, `attack` y `hold` no indica
-  unidades.
+Con el ejemplo `sniff`: consultas sin argumentos y cambios hechos desde
+Mixing Station.
 
-Truco para confirmarlo: con la mesa conectada, consultar cada direccion sin
-argumentos y ver que devuelve; tambien mover el control en Mixing Station
-con `/xremote` activo y apuntar que direccion llega.
+| Control | Direccion | Valor comprobado |
+|---|---|---|
+| Ganancia de preamp | `/headamp/01..16/gain` | **lineal -12..+60 dB**, pasos de 0,5 dB (v = k/144). `0.4444` = +20 dB, comprobado en Mixing Station |
+| Phantom | `/headamp/01..16/phantom` | entero 0/1 (existe; no se ha conmutado) |
+| Panorama | `/ch/NN/mix/pan` | 0..1, centro `0.5`, extremos `0.0` y `1.0` |
+| Envio a bus | `/ch/NN/mix/01..06/level` | 0..1 (llega a `1.0` en el maximo) |
+| Envio a efecto | `/ch/NN/mix/07..10/level` | envios a FX 1..4 |
+| Punto de envio | `/ch/NN/mix/01..10/tap` | entero; Mixing Station ofrece 6 opciones: **In, Pre EQ, Post EQ, Pre fader, Post fader, Group**. Probablemente 0..5 en ese orden (Pre EQ = 1 observado) |
+| Pan de envio | `/ch/NN/mix/01..06/pan` | existe (para buses enlazados) |
+| Color | `/ch/NN/config/color` | **entero 0..15** (16 colores); recorriendolos en Mixing Station llegan 1..15 y vuelve a 0. Nombres sin confirmar (en X32: off, rojo, verde, amarillo, azul, magenta, cian, blanco y sus 8 inversos) |
+| Low-cut | `/ch/NN/preamp/hpon`, `/ch/NN/preamp/hpf` | 0/1; `hpf` ~0.53 ≈ 98-100 Hz, coherente con log 20..400 Hz |
+| Entrada USB | `/ch/NN/preamp/rtnsw` | 0 analogica / 1 USB |
+| Solo | `/-stat/solosw/NN` | existe (0/1). Al pulsar solo en Mixing Station **no llego ningun evento**: sin confirmar si la mesa lo notifica |
+
+Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
+`preamp/rtntrim` (`0.5` = 0 dB), `preamp/invert`, `grp/dca`, `grp/mute`.
+
+## Sin confirmar
+
+- Tabla de nombres de colores y valores exactos de `tap`.
+- Si el solo se notifica por `/xremote`.
+- Gate, compresor y EQ: rangos y tablas de la libreria sin comprobar.
 
 Relacionado: [Direcciones de canal](/protocol/channel-addresses.md), [Medidores](/protocol/meters.md).
 

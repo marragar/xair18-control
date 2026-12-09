@@ -57,9 +57,13 @@ cargo run -p xair-infra-osc --example sniff
 cargo run -p xair-infra-osc --example sniff -- --secs 120 --filter /ch/01
 # consultar valores actuales al arrancar (sin cambiarlos)
 cargo run -p xair-infra-osc --example sniff -- --secs 5 /ch/01/mix/pan /headamp/01/gain
-# sin descubrimiento, con IP fija
+# sin descubrimiento, con IP fija (evitar si el PC tiene Ethernet y Wi-Fi
+# en la misma subred: sale por la interfaz equivocada y no recibe nada)
 cargo run -p xair-infra-osc --example sniff -- --ip 192.168.1.1
 ```
+
+- Antes de tocar nada, consultar y guardar los valores actuales de lo que se
+  vaya a mover, para poder dejarlo todo como estaba al terminar.
 
 Procedimiento:
 

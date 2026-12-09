@@ -10,7 +10,9 @@
 //! ```sh
 //! cargo run -p xair-infra-osc --example sniff -- [opciones] [direccion...]
 //!   --secs N       segundos escuchando (por defecto 60; 0 = sin limite)
-//!   --ip A.B.C.D   no buscar la mesa: usar esta IP
+//!   --ip A.B.C.D   no buscar la mesa: usar esta IP (sale por la interfaz por
+//!                  defecto; con Ethernet y Wi-Fi en la misma subred puede no
+//!                  llegar: mejor sin --ip)
 //!   --filter TXT   mostrar solo direcciones que contengan TXT
 //! ```
 //!
@@ -32,6 +34,9 @@ use rosc::{OscMessage, OscPacket, OscType};
 use tokio::net::UdpSocket;
 use xair_application::DiscoveryPort;
 use xair_infra_osc::{OscDiscovery, KEEPALIVE_INTERVAL, XAIR_PORT};
+
+/// Pausa entre consultas consecutivas.
+const QUERY_GAP: Duration = Duration::from_millis(30);
 
 struct Args {
     secs: u64,
@@ -150,8 +155,10 @@ async fn main() {
         .send(&encode("/xremote"))
         .await
         .expect("enviar /xremote");
+    // La mesa descarta consultas enviadas en rafaga: espaciarlas.
     for q in &args.queries {
         socket.send(&encode(q)).await.expect("enviar consulta");
+        tokio::time::sleep(QUERY_GAP).await;
     }
 
     let start = Instant::now();

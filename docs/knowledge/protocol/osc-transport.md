@@ -62,3 +62,10 @@ argumento `0x3F400000`.
 Relacionado: [Descubrimiento](/protocol/discovery.md),
 [Keepalive](/protocol/keepalive.md),
 [Direcciones de canal](/protocol/channel-addresses.md).
+
+## Verificado con hardware (2026-12-09)
+
+- **La mesa descarta consultas enviadas en rafaga**: 46 consultas seguidas sin
+  pausa solo obtuvieron respuesta a la ultima. Con 30 ms entre consultas
+  respondieron todas. Al leer el estado inicial de muchos parametros hay que
+  espaciar las peticiones o limitar las que estan en vuelo.

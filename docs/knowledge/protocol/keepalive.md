@@ -58,3 +58,11 @@ XR18V2, firmware 1.19, en modo punto de acceso:
   tenerlo en cuenta al interpretar eventos.
 - Renovar cada 8 s mantiene la suscripcion durante sesiones de varios minutos.
 - Pendiente: si la mesa devuelve eco de nuestros propios `set` (spec 002).
+
+## Verificado con hardware (2026-12-09)
+
+- Durante una sesion con `sniff`, **cada cambio hecho desde Mixing Station
+  llego dos veces** (mismo mensaje, mismo instante). Los consumidores de
+  eventos deben ser idempotentes. Sin confirmar si es por haber dos clientes
+  conectados o es siempre asi.
+- Mixing Station envia `/-action/setclock` al conectar; llega como evento.

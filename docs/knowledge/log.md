@@ -2,6 +2,7 @@
 
 ## 2026-12-09
 
+* **Verificado** con la mesa y el ejemplo `sniff`: ganancia de preamp (lineal -12..+60 dB, pasos de 0,5 dB), panorama, envios a buses y efectos y su punto de envio, color (0..15), low-cut y entrada USB en [procesado de canal](/protocol/channel-processing.md); existen las direcciones de [routing](/protocol/routing.md) y de enlaces estereo. La mesa descarta consultas en rafaga ([transporte](/protocol/osc-transport.md)) y los eventos pueden llegar duplicados ([keepalive](/protocol/keepalive.md)).
 * **Update**: nuevos conceptos [routing](/protocol/routing.md) y [herramientas de Mixing Station](/reference/mixing-station-tools.md): casi todas son logica de la app (se pueden implementar aqui); RF devices y SuperRack dependen de equipos o programas externos.
 * **Update**: nuevos conceptos en `draft` a partir de documentacion: [procesado de canal](/protocol/channel-processing.md), [efectos](/protocol/effects.md) (61 algoritmos), [medidores](/protocol/meters.md) y [escenas](/protocol/snapshots.md). Medidores y escenas salen del documento oficial de Music Group; procesado y efectos, de fuentes de la comunidad.
 * **Update**: nuevo concepto [app en movil y tablet](/platform/mobile.md): Android se compila desde Windows; iOS necesita un Mac y el broadcast en iOS necesita un permiso especial de Apple.

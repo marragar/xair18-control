@@ -43,12 +43,28 @@ que enumera 6 aux, LR, 16 P16, 18 USB y auriculares):
 - 18 envios USB al ordenador (grabacion).
 - Auriculares / monitor.
 
+## Verificado con la mesa (2026-12-09, XR18V2 fw 1.19)
+
+Responden a consulta (valores de la mesa de prueba):
+
+| Direccion | Valor |
+|---|---|
+| `/ch/01/config/insrc` | `0` |
+| `/ch/01/config/rtnsrc` | `0` |
+| `/ch/01/preamp/rtnsw` | `0` analogica / `1` USB (conmutado desde Mixing Station) |
+| `/routing/main/01` | `0` |
+| `/routing/aux/01/src` | `26` |
+| `/routing/aux/01/pos` | `10` |
+| `/routing/p16/01/src` | `0` |
+| `/routing/usb/01/src` | `0` |
+| `/config/chlink/1-2` | `0` (pares de canales enlazados) |
+| `/config/buslink/1-2` | `0` (pares de buses enlazados) |
+
 ## Pendiente de confirmar en la mesa
 
-- El arbol OSC exacto de las salidas (probablemente bajo `/routing/...`: main,
-  aux, p16, usb) y la lista de fuentes de cada una.
-- Enlace estereo de pares de canales y buses (probablemente `/config/chlink`
-  y `/config/buslink`).
+- Tablas de fuentes de cada salida (que significa `26` en `aux/01/src`) y de
+  `pos` (punto de toma). Cambiar la fuente de Aux 1 desde Mixing Station no
+  genero eventos en la primera sesion: repetir.
 - Tablas de valores de `insrc` y `rtnsrc`.
 
 Como averiguarlo: con el ejemplo `sniff` (`cargo run -p xair-infra-osc --example sniff`,
