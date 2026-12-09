@@ -1,0 +1,41 @@
+name: Funcionalidad
+description: Una funcionalidad entregable en un PR. Tendrá su spec en specs/.
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta issue es el **qué** y el seguimiento. El **cómo** (requisitos, plan y
+        tareas) va en `specs/NNN-nombre/`, donde **NNN es el número de esta issue**
+        con tres cifras (issue #7 → `specs/007-...`). Añádela como sub-issue de su
+        épica.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: Qué necesita el usuario y por qué. Sin soluciones todavía.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Resultado esperado
+      description: Cómo sabremos que está hecho (se detalla en los criterios de aceptación de la spec).
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      multiple: true
+      options:
+        - backend
+        - frontend
+        - protocolo / hardware
+        - documentación
+  - type: checkboxes
+    id: hardware
+    attributes:
+      label: Hardware
+      options:
+        - label: Hay que verificarlo con una mesa real

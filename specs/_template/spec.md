@@ -1,5 +1,7 @@
 # Spec NNN: <titulo>
 
+- Issue: [#N](https://github.com/marragar/xair18-control/issues/N) (NNN = N con tres cifras)
+- Epica: [#E](https://github.com/marragar/xair18-control/issues/E)
 - Estado: borrador | aprobada | implementada | obsoleta
 - Autor: <persona o agente>
 - Fecha: AAAA-MM-DD

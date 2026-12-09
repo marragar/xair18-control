@@ -1,5 +1,7 @@
 # Spec 001: Descubrir el mezclador en la red local
 
+- Issue: [#1](https://github.com/marragar/xair18-control/issues/1)
+- Epica: [#3](https://github.com/marragar/xair18-control/issues/3)
 - Estado: implementada
 - Autor: claude-code/opus-5.5 (esqueleto inicial)
 - Fecha: 2026-12-08

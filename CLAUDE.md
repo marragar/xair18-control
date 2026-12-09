@@ -40,14 +40,29 @@ en `specs/`, en `docs/knowledge/` o en `docs/adr/`, nunca solo en el chat.
 7. Puertos con `fn ... -> impl Future<Output = ...> + Send` (no `dyn`, no
    async-trait). Los tests de `application` van en `tests/` (ciclo dev-dep).
 
-## Flujo de trabajo (SDD)
+## Flujo de trabajo: epicas, issues y specs
 
-- **Ningun cambio sin spec.** Antes de codificar: crear o actualizar
-  `specs/NNN-nombre/` (`spec.md`, `plan.md`, `tasks.md`) desde `_template`.
+Repo: <https://github.com/marragar/xair18-control>. Usar `gh` para issues y PRs.
+
+- **GitHub = que y seguimiento. Repo = como.** Dos niveles en GitHub:
+  - Epica: issue con etiqueta `epic`; sus funcionalidades son **sub-issues**.
+  - Funcionalidad: issue con etiqueta `feature` = **una spec** = un PR.
+  - Los requisitos, el plan y las tareas viven SOLO en `specs/`; nunca se
+    duplican en la issue ni como sub-issues.
+- **Numero de spec = numero de issue** con tres cifras: issue #7 ->
+  `specs/007-nombre/`. Evita que dos personas usen el mismo numero.
+- **Ningun cambio sin spec.** Antes de codificar: issue -> `specs/NNN-nombre/`
+  (`spec.md`, `plan.md`, `tasks.md`) desde `_template`, con el enlace a la issue.
+- Antes de empezar: `git pull --rebase`, asignarse la issue
+  (`gh issue edit N --add-assignee @me`) y crear la rama `NNN-nombre`.
 - Marcar tareas en `tasks.md` al completarlas, en el mismo commit que el codigo.
+- PR con `Closes #N` (plantilla en `.github/`). Al fusionarlo la issue se cierra
+  y la epica avanza. No hacer push directo a `master` salvo cambios triviales
+  de documentacion.
+- Errores: issue `bug`; si el arreglo no es trivial, tambien lleva spec.
 - Decisiones de arquitectura nuevas o revertidas -> nuevo ADR en `docs/adr/`.
-- Commits pequenos; hacer `git pull --rebase` antes de empezar para ver lo que
-  hizo el otro agente.
+- Etiquetas: `epic`, `feature`, `bug`, `backend`, `frontend`, `hardware`
+  (requiere verificar con mesa real), `docs`.
 
 ## Conocimiento del mezclador (OKF)
 

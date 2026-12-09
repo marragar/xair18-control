@@ -1,0 +1,38 @@
+name: Épica
+description: Bloque grande de funcionalidad que agrupa varias issues (sub-issues).
+title: "[Épica] "
+labels: ["epic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una épica agrupa funcionalidades relacionadas. Cada funcionalidad es una
+        issue `feature` añadida como **sub-issue** de esta épica, y cada una tiene
+        su spec en `specs/NNN-nombre/` (NNN = número de esa issue).
+  - type: textarea
+    id: goal
+    attributes:
+      label: Objetivo
+      description: Qué podrá hacer el usuario cuando la épica esté terminada.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Alcance
+      description: Qué entra y qué queda fuera.
+      value: |
+        **Incluido**
+        -
+
+        **Excluido**
+        -
+    validations:
+      required: true
+  - type: textarea
+    id: features
+    attributes:
+      label: Funcionalidades previstas
+      description: Ideas iniciales. Cada una se convierte en una sub-issue de tipo Funcionalidad.
+      value: |
+        -

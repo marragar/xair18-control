@@ -1,5 +1,7 @@
 # Spec 002: Conectar y controlar faders y mutes de las entradas
 
+- Issue: [#2](https://github.com/marragar/xair18-control/issues/2)
+- Epica: [#3](https://github.com/marragar/xair18-control/issues/3)
 - Estado: implementada
 - Autor: claude-code/opus-5.5
 - Fecha: 2026-12-08

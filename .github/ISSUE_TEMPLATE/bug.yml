@@ -1,0 +1,35 @@
+name: Error
+description: Algo no funciona como debería.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasa
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducirlo
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Qué debería pasar
+    validations:
+      required: true
+  - type: input
+    id: mixer
+    attributes:
+      label: Mezclador y firmware
+      placeholder: "XR18V2, 1.19"
+  - type: input
+    id: os
+    attributes:
+      label: Sistema operativo y red
+      placeholder: "Windows 11, Wi-Fi de la mesa + Ethernet al router"
