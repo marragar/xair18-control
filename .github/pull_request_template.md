@@ -13,3 +13,7 @@ Spec: `specs/NNN-nombre/`
 - [ ] `npm run check` en verde
 - [ ] Lo aprendido del mezclador está en `docs/knowledge` (+ `log.md`)
 - [ ] Probado con una mesa real (si aplica): modelo y firmware:
+
+## Pendiente de verificar con la mesa
+
+<!-- Solo si la issue es `hardware` y no se ha probado con la mesa: lista de lo que hay que comprobar. Si no aplica, borrar esta seccion. -->

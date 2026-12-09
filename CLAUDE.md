@@ -70,6 +70,24 @@ Repo: <https://github.com/marragar/xair18-control>. Usar `gh` para issues y PRs.
 - Etiquetas: `epic`, `feature`, `bug`, `backend`, `frontend`, `hardware`
   (requiere verificar con mesa real), `docs`.
 
+## Skills y MCP del proyecto
+
+- `.claude/skills/` (se cargan solas en Claude Code):
+  - `nueva-funcionalidad`: receta issue -> spec -> rama -> PR y tablero
+    (`move-card.sh`).
+  - `verificar-con-mesa`: trabajo con o sin el mezclador real. Solo una
+    persona tiene la mesa: quien no la tiene implementa contra `infra-fake` y
+    deja la verificacion pendiente en `tasks.md` y en el PR.
+  - `svelte-core-bestpractices`, `svelte-code-writer` (oficiales de Svelte) y
+    `tauri-v2` (comunidad): copias sin cambios; origen y commit en su
+    `SOURCE.md`. No editarlas: si hace falta, volver a copiarlas.
+- `.mcp.json`: `context7` (documentacion actualizada de librerias: Tauri,
+  Svelte, tokio, rosc...), `grep` (buscar codigo en GitHub con grep.app) y
+  `playwright` (probar el frontend en el navegador con `npm run dev`; fuera de
+  Tauri los `invoke` fallan).
+- Plugins por persona (no van en el repo): `rust-analyzer-lsp` (requiere
+  `rustup component add rust-analyzer`).
+
 ## Conocimiento del mezclador (OKF)
 
 - `docs/knowledge/` es un bundle OKF v0.3. Empieza por `docs/knowledge/index.md`.

@@ -47,6 +47,13 @@ partir de una imagen: `npm run tauri icon ruta/al/icono.png`.
 La primera vez Windows pedira permiso de firewall para la app: hay que
 permitirlo en redes privadas o el descubrimiento no recibira respuestas.
 
+### Claude Code
+
+El repo trae skills (`.claude/skills/`) y servidores MCP (`.mcp.json`:
+context7, grep y playwright). Al abrir el proyecto, Claude Code pide aprobar
+los MCP del proyecto. Cada uno instala aparte el plugin `rust-analyzer-lsp`
+y ejecuta `rustup component add rust-analyzer`.
+
 Las normas de colaboracion (tambien para agentes de IA) estan en
 [CLAUDE.md](CLAUDE.md).
 
