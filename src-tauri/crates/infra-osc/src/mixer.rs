@@ -3,10 +3,12 @@
 //! Un unico socket UDP "conectado" al mezclador. Una tarea lectora reenvia
 //! cada mensaje entrante a un canal `broadcast`; las consultas (`get_*`) se
 //! suscriben antes de enviar y esperan la respuesta con la misma direccion, y
-//! `next_event` consume el resto como eventos de dominio.
+//! `next_event` consume el resto como eventos de dominio. Lo que responde a una
+//! consulta no es un cambio: si se diera como tal, quien consulta antes de
+//! escribir veria volver el valor viejo.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as Lock, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rosc::{OscMessage, OscType};
@@ -28,11 +30,49 @@ const INCOMING_CAPACITY: usize = 256;
 /// mesa son cientos de consultas y basta perder una.
 const QUERY_ATTEMPTS: u8 = 3;
 
+/// Un mensaje de la mesa.
+#[derive(Debug, Clone)]
+struct Incoming {
+    msg: OscMessage,
+    /// Llego mientras se consultaba esa direccion.
+    reply: bool,
+}
+
+/// Direcciones con una consulta en curso, una vez por consulta.
+type Asked = Arc<Lock<Vec<String>>>;
+
+fn lock(asked: &Asked) -> MutexGuard<'_, Vec<String>> {
+    asked.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Apunta una consulta mientras exista.
+struct Asking<'a> {
+    asked: &'a Asked,
+    addr: &'a str,
+}
+
+impl<'a> Asking<'a> {
+    fn new(asked: &'a Asked, addr: &'a str) -> Self {
+        lock(asked).push(addr.to_owned());
+        Self { asked, addr }
+    }
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        let mut asked = lock(self.asked);
+        if let Some(at) = asked.iter().position(|a| a == self.addr) {
+            asked.swap_remove(at);
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct OscMixer {
     socket: Arc<UdpSocket>,
-    incoming: broadcast::Sender<OscMessage>,
-    events: Mutex<broadcast::Receiver<OscMessage>>,
+    incoming: broadcast::Sender<Incoming>,
+    events: Mutex<broadcast::Receiver<Incoming>>,
+    asked: Asked,
     reader: JoinHandle<()>,
     request_timeout: Duration,
 }
@@ -59,12 +99,18 @@ impl OscMixer {
         let socket = Arc::new(socket);
 
         let (incoming, events) = broadcast::channel(INCOMING_CAPACITY);
-        let reader = tokio::spawn(read_loop(Arc::clone(&socket), incoming.clone()));
+        let asked = Asked::default();
+        let reader = tokio::spawn(read_loop(
+            Arc::clone(&socket),
+            incoming.clone(),
+            Arc::clone(&asked),
+        ));
 
         Ok(Self {
             socket,
             incoming,
             events: Mutex::new(events),
+            asked,
             reader,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
         })
@@ -90,12 +136,13 @@ impl OscMixer {
     /// Envia `addr` sin argumentos y espera la respuesta con la misma direccion.
     async fn query(&self, addr: &str) -> Result<OscMessage, PortError> {
         let mut rx = self.incoming.subscribe();
+        let _asking = Asking::new(&self.asked, addr);
         for _ in 0..QUERY_ATTEMPTS {
             self.send(addr, vec![]).await?;
             let wait = async {
                 loop {
                     match rx.recv().await {
-                        Ok(msg) if msg.addr == addr => return Ok(msg),
+                        Ok(Incoming { msg, .. }) if msg.addr == addr => return Ok(msg),
                         Ok(_) | Err(RecvError::Lagged(_)) => continue,
                         Err(RecvError::Closed) => return Err(PortError::NotConnected),
                     }
@@ -115,7 +162,7 @@ impl Drop for OscMixer {
     }
 }
 
-async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<OscMessage>) {
+async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<Incoming>, asked: Asked) {
     let mut buf = vec![0_u8; RECV_BUFFER_SIZE];
     loop {
         match socket.recv(&mut buf).await {
@@ -123,7 +170,8 @@ async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<OscMessage>) {
                 if let Ok(messages) = codec::decode(&buf[..len]) {
                     for msg in messages {
                         // Sin receptores no es un error: se descarta.
-                        let _ = tx.send(msg);
+                        let reply = lock(&asked).contains(&msg.addr);
+                        let _ = tx.send(Incoming { msg, reply });
                     }
                 }
             }
@@ -301,7 +349,8 @@ impl MixerPort for OscMixer {
         let mut rx = self.events.lock().await;
         loop {
             match rx.recv().await {
-                Ok(msg) => {
+                Ok(Incoming { reply: true, .. }) => {}
+                Ok(Incoming { msg, .. }) => {
                     if let Some(event) = codec::to_event(&msg) {
                         return Ok(event);
                     }

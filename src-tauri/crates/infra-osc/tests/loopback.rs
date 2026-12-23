@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use rosc::{OscMessage, OscPacket, OscType};
 use tokio::net::UdpSocket;
-use xair_application::{DiscoveryPort, MixerPort};
+use xair_application::{DiscoveryPort, MixerEvent, MixerPort};
 use xair_domain::{ChannelId, Fader};
 use xair_infra_osc::{OscDiscovery, OscMixer};
 
@@ -153,4 +153,35 @@ async fn query_is_repeated_when_the_first_one_is_lost() {
     let name = mixer.get_name(ChannelId::input(1).unwrap()).await.unwrap();
 
     assert_eq!(name.as_str(), "Bombo");
+}
+
+#[tokio::test]
+async fn the_reply_to_a_query_is_not_reported_as_a_change() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = socket.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut buf = [0_u8; 1024];
+        let (_, from) = socket.recv_from(&mut buf).await.unwrap();
+        // La respuesta a la consulta y, detras, un cambio que nadie ha pedido.
+        for (addr, value) in [("/ch/01/mix/fader", 0.75), ("/ch/02/mix/fader", 0.5)] {
+            let message = OscPacket::Message(OscMessage {
+                addr: addr.into(),
+                args: vec![OscType::Float(value)],
+            });
+            let bytes = rosc::encoder::encode(&message).unwrap();
+            socket.send_to(&bytes, from).await.unwrap();
+        }
+    });
+    let mixer = OscMixer::connect(addr).await.unwrap();
+
+    mixer.get_fader(ChannelId::input(1).unwrap()).await.unwrap();
+    let event = tokio::time::timeout(Duration::from_secs(2), mixer.next_event())
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert!(
+        matches!(event, MixerEvent::FaderChanged { channel, .. } if channel == ChannelId::input(2).unwrap()),
+        "{event:?}"
+    );
 }

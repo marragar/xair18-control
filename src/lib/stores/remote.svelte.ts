@@ -58,6 +58,8 @@ class RemoteStore {
 
   #reload(): void {
     this.#queue = this.#queue.then(async () => {
+      // La vista se quita: al volver a montarse pide otra vez los envios.
+      this.status = "joining";
       await mixer.disconnect();
       await mixer.connect(BEHIND);
       if (mixer.connected) {
