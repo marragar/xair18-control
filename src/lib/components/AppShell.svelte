@@ -1,0 +1,63 @@
+<script lang="ts">
+  // Spec 067: barra superior, navegacion y la seccion elegida.
+  import { MediaQuery } from "svelte/reactivity";
+  import { SECTIONS } from "../sections";
+  import type { SectionId } from "../sections";
+  import { nav } from "../stores/nav.svelte";
+  import MixerView from "./MixerView.svelte";
+  import MoreView from "./MoreView.svelte";
+  import PendingView from "./PendingView.svelte";
+  import SectionNav from "./SectionNav.svelte";
+  import TopBar from "./TopBar.svelte";
+
+  const narrow = new MediaQuery("max-width: 699.98px");
+
+  // "Mas" solo existe en estrecho: al ensanchar se vuelve a la mezcla.
+  let current = $derived<SectionId>(
+    !narrow.current && nav.section === "more" ? "mix" : nav.section,
+  );
+</script>
+
+<TopBar title={SECTIONS[current].title} />
+
+<div class={["body", { narrow: narrow.current }]}>
+  {#if !narrow.current}
+    <SectionNav {current} bottom={false} />
+  {/if}
+
+  <main>
+    {#if current === "mix"}
+      <MixerView />
+    {:else if current === "more"}
+      <MoreView />
+    {:else}
+      <PendingView />
+    {/if}
+  </main>
+
+  {#if narrow.current}
+    <SectionNav {current} bottom={true} />
+  {/if}
+</div>
+
+<style>
+  .body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .narrow {
+    flex-direction: column;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+  }
+  .narrow main {
+    padding: 8px;
+  }
+</style>
