@@ -8,14 +8,20 @@ export interface MixerInfo {
 }
 
 export interface ChannelState {
-  channel: number;
+  /** Identificador de tira: `ch1`..`ch16`. */
+  id: string;
   /** Normalizado 0..1. */
   fader: number;
   /** dB; null = -inf. */
   db: number | null;
   muted: boolean;
+  name: string;
+  /** Indice de color de la mesa, 0..15. */
+  color: number;
 }
 
 export type MixerEvent =
-  | { kind: "fader"; channel: number; fader: number; db: number | null }
-  | { kind: "mute"; channel: number; muted: boolean };
+  | { kind: "fader"; id: string; fader: number; db: number | null }
+  | { kind: "mute"; id: string; muted: boolean }
+  | { kind: "name"; id: string; name: string }
+  | { kind: "color"; id: string; color: number };

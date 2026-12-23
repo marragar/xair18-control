@@ -6,9 +6,16 @@ class NavStore {
   section = $state<SectionId>("mix");
   /** Pantalla de conexion abierta sin haber cortado la sesion (RF-8). */
   showConnection = $state(false);
+  /** Tira que se ve en "Canal" (spec 012). */
+  selected = $state("ch1");
 
   go(section: SectionId): void {
     this.section = section;
+  }
+
+  openChannel(id: string): void {
+    this.selected = id;
+    this.section = "channel";
   }
 
   openConnection(): void {

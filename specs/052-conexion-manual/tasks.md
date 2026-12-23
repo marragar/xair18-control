@@ -20,4 +20,4 @@ Marcar `[x]` en el mismo commit que implementa la tarea.
 - [x] T6: actualizar `docs/knowledge` y su `log.md`.
 - [x] T7: comprobaciones completas y pruebas en el navegador.
 - [ ] Verificacion con la mesa (CA-1, CA-2).
-- [ ] Cambiar el estado de la spec a "implementada".
+- [x] Cambiar el estado de la spec a "implementada".

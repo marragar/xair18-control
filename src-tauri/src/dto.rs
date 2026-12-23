@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 use xair_application::{ChannelSnapshot, MixerEvent};
-use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo};
+use xair_domain::{ChannelId, ChannelKind, DomainError, Fader, MixerInfo, INPUT_CHANNELS};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MixerInfoDto {
@@ -24,64 +24,99 @@ impl From<&MixerInfo> for MixerInfoDto {
     }
 }
 
+/// Identificador de tira en el frontend: `ch1`..`ch16`. `None` si la tira
+/// todavia no se muestra.
+pub fn strip_id(channel: ChannelId) -> Option<String> {
+    match channel.kind() {
+        ChannelKind::Input(n) => Some(format!("ch{n}")),
+        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
+    }
+}
+
+/// Las tiras que se muestran, en orden.
+pub fn strips() -> Result<Vec<ChannelId>, DomainError> {
+    (1..=INPUT_CHANNELS).map(ChannelId::input).collect()
+}
+
+pub fn parse_strip(id: &str) -> Result<ChannelId, String> {
+    strips()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|c| strip_id(*c).as_deref() == Some(id))
+        .ok_or_else(|| format!("tira desconocida: {id}"))
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ChannelStateDto {
-    pub channel: u8,
+    pub id: String,
     /// Valor normalizado `0.0..=1.0`.
     pub fader: f32,
     /// dB; `None` (null en JSON) significa -inf.
     pub db: Option<f32>,
     pub muted: bool,
+    pub name: String,
+    /// Indice de color de la mesa, `0..=15`.
+    pub color: u8,
 }
 
 impl ChannelStateDto {
-    pub fn new(channel: u8, snapshot: ChannelSnapshot) -> Self {
+    pub fn new(id: String, snapshot: &ChannelSnapshot) -> Self {
         Self {
-            channel,
+            id,
             fader: snapshot.fader.value(),
             db: finite_db(snapshot.fader),
             muted: snapshot.mute.is_muted(),
+            name: snapshot.name.as_str().to_owned(),
+            color: snapshot.color.index(),
         }
     }
 }
 
-/// Evento para el frontend. JSON: `{ "kind": "fader", ... }` o
-/// `{ "kind": "mute", ... }`.
+/// Evento para el frontend. JSON: `{ "kind": "fader", "id": "ch1", ... }`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum MixerEventDto {
     Fader {
-        channel: u8,
+        id: String,
         fader: f32,
         db: Option<f32>,
     },
     Mute {
-        channel: u8,
+        id: String,
         muted: bool,
+    },
+    Name {
+        id: String,
+        name: String,
+    },
+    Color {
+        id: String,
+        color: u8,
     },
 }
 
 impl MixerEventDto {
-    /// De momento solo se reenvian entradas 1..=16 (spec 002).
+    /// `None` si la tira no se muestra.
     pub fn from_event(event: &MixerEvent) -> Option<Self> {
         match *event {
             MixerEvent::FaderChanged { channel, fader } => Some(Self::Fader {
-                channel: input_number(channel)?,
+                id: strip_id(channel)?,
                 fader: fader.value(),
                 db: finite_db(fader),
             }),
             MixerEvent::MuteChanged { channel, mute } => Some(Self::Mute {
-                channel: input_number(channel)?,
+                id: strip_id(channel)?,
                 muted: mute.is_muted(),
             }),
+            MixerEvent::NameChanged { channel, ref name } => Some(Self::Name {
+                id: strip_id(channel)?,
+                name: name.as_str().to_owned(),
+            }),
+            MixerEvent::ColorChanged { channel, color } => Some(Self::Color {
+                id: strip_id(channel)?,
+                color: color.index(),
+            }),
         }
-    }
-}
-
-fn input_number(channel: ChannelId) -> Option<u8> {
-    match channel.kind() {
-        ChannelKind::Input(n) => Some(n),
-        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
     }
 }
 

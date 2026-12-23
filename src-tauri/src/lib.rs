@@ -23,9 +23,11 @@ pub fn run() {
             commands::find_mixer,
             commands::connect_mixer,
             commands::disconnect_mixer,
-            commands::get_input_channels,
+            commands::get_strips,
             commands::set_fader,
             commands::toggle_mute,
+            commands::set_name,
+            commands::set_color,
         ])
         .run(tauri::generate_context!());
 

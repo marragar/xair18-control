@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
-use xair_domain::{Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelName, Fader, MixerInfo, Mute, CHANNEL_NAME_MAX_CHARS};
 
 use crate::address::{self, ChannelParam};
 
@@ -83,6 +83,39 @@ pub(crate) fn parse_on(msg: &OscMessage) -> Result<Mute, PortError> {
     }
 }
 
+/// El nombre que manda la mesa se recorta en vez de rechazarlo: un nombre raro
+/// no debe impedir leer la tira.
+pub(crate) fn parse_name(msg: &OscMessage) -> Result<ChannelName, PortError> {
+    match msg.args.first() {
+        Some(OscType::String(s)) => ChannelName::new(
+            s.chars()
+                .filter(|c| !c.is_control())
+                .take(CHANNEL_NAME_MAX_CHARS)
+                .collect::<String>(),
+        )
+        .map_err(|e| PortError::Protocol(e.to_string())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected name payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+pub(crate) fn parse_color(msg: &OscMessage) -> Result<ChannelColor, PortError> {
+    let index = match msg.args.first() {
+        Some(OscType::Int(v)) => u8::try_from(*v).ok(),
+        _ => None,
+    };
+    index
+        .and_then(|i| ChannelColor::new(i).ok())
+        .ok_or_else(|| {
+            PortError::Protocol(format!(
+                "unexpected color payload on {}: {:?}",
+                msg.addr, msg.args
+            ))
+        })
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     let (channel, param) = address::parse(&msg.addr)?;
@@ -93,6 +126,12 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         ChannelParam::On => parse_on(msg)
             .ok()
             .map(|mute| MixerEvent::MuteChanged { channel, mute }),
+        ChannelParam::Name => parse_name(msg)
+            .ok()
+            .map(|name| MixerEvent::NameChanged { channel, name }),
+        ChannelParam::Color => parse_color(msg)
+            .ok()
+            .map(|color| MixerEvent::ColorChanged { channel, color }),
     }
 }
 

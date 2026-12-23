@@ -1,4 +1,4 @@
-// Estado de la conexion y de las entradas (spec 002).
+// Estado de la conexion y de las tiras (specs 002 y 012).
 
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
 import type { ChannelState, MixerEvent, MixerInfo } from "../types";
@@ -9,11 +9,11 @@ class MixerStore {
   error = $state<string | null>(null);
   channels = $state<ChannelState[]>([]);
 
-  /** Canales que el usuario esta arrastrando (RF-7). */
-  #dragging = new Set<number>();
-  /** Envio de fader en curso por canal y ultimo valor pendiente. */
-  #inFlight = new Set<number>();
-  #pending = new Map<number, number>();
+  /** Tiras que el usuario esta arrastrando (RF-7). */
+  #dragging = new Set<string>();
+  /** Envios continuos en curso por clave y ultimo envio pendiente. */
+  #inFlight = new Set<string>();
+  #pending = new Map<string, () => Promise<void>>();
   #unlisten: UnlistenFn | null = null;
 
   async connect(info: MixerInfo): Promise<void> {
@@ -22,7 +22,7 @@ class MixerStore {
     try {
       await mixerClient.connect(info.ip);
       this.#unlisten ??= await mixerClient.onMixerEvent((e) => this.#apply(e));
-      this.channels = await mixerClient.getInputChannels();
+      this.channels = await mixerClient.getStrips();
       this.connected = info;
     } catch (e) {
       this.error = errorMessage(e);
@@ -40,70 +40,109 @@ class MixerStore {
     this.channels = [];
   }
 
-  beginDrag(channel: number): void {
-    this.#dragging.add(channel);
+  strip(id: string): ChannelState | undefined {
+    return this.channels.find((c) => c.id === id);
   }
 
-  endDrag(channel: number): void {
-    this.#dragging.delete(channel);
+  beginDrag(id: string): void {
+    this.#dragging.add(id);
   }
 
-  /**
-   * Actualiza la UI al instante y envia a la mesa. Si ya hay un envio en
-   * curso para ese canal, solo se guarda el ultimo valor (sin cola).
-   */
-  setFader(channel: number, value: number): void {
-    const ch = this.#find(channel);
+  endDrag(id: string): void {
+    this.#dragging.delete(id);
+  }
+
+  /** Actualiza la UI al instante y envia a la mesa. */
+  setFader(id: string, value: number): void {
+    const ch = this.strip(id);
     if (ch) ch.fader = value;
-    if (this.#inFlight.has(channel)) {
-      this.#pending.set(channel, value);
-      return;
-    }
-    void this.#send(channel, value);
+    void this.#latest(`fader:${id}`, async () => {
+      const db = await mixerClient.setFader(id, value);
+      const strip = this.strip(id);
+      if (strip && strip.fader === value) strip.db = db;
+    });
   }
 
-  async toggleMute(channel: number): Promise<void> {
+  async toggleMute(id: string): Promise<void> {
     try {
-      const muted = await mixerClient.toggleMute(channel);
-      const ch = this.#find(channel);
+      const muted = await mixerClient.toggleMute(id);
+      const ch = this.strip(id);
       if (ch) ch.muted = muted;
     } catch (e) {
       this.error = errorMessage(e);
     }
   }
 
-  async #send(channel: number, value: number): Promise<void> {
-    this.#inFlight.add(channel);
+  async setName(id: string, name: string): Promise<void> {
+    await this.#optimistic(id, "name", name, () => mixerClient.setName(id, name));
+  }
+
+  async setColor(id: string, color: number): Promise<void> {
+    await this.#optimistic(id, "color", color, () => mixerClient.setColor(id, color));
+  }
+
+  /** Cambia la pantalla y, si la mesa no lo acepta, vuelve atras. */
+  async #optimistic<K extends keyof ChannelState>(
+    id: string,
+    key: K,
+    value: ChannelState[K],
+    send: () => Promise<void>,
+  ): Promise<void> {
+    const ch = this.strip(id);
+    if (!ch) return;
+    const before = ch[key];
+    ch[key] = value;
     try {
-      const db = await mixerClient.setFader(channel, value);
-      const ch = this.#find(channel);
-      if (ch && ch.fader === value) ch.db = db;
+      await send();
+    } catch (e) {
+      ch[key] = before;
+      this.error = errorMessage(e);
+    }
+  }
+
+  /**
+   * Para controles que se arrastran: si ya hay un envio en curso con la misma
+   * clave, solo se guarda el ultimo (sin cola).
+   */
+  async #latest(key: string, send: () => Promise<void>): Promise<void> {
+    if (this.#inFlight.has(key)) {
+      this.#pending.set(key, send);
+      return;
+    }
+    this.#inFlight.add(key);
+    try {
+      await send();
     } catch (e) {
       this.error = errorMessage(e);
     } finally {
-      this.#inFlight.delete(channel);
+      this.#inFlight.delete(key);
     }
-    const next = this.#pending.get(channel);
-    if (next !== undefined) {
-      this.#pending.delete(channel);
-      await this.#send(channel, next);
+    const next = this.#pending.get(key);
+    if (next) {
+      this.#pending.delete(key);
+      await this.#latest(key, next);
     }
   }
 
   #apply(event: MixerEvent): void {
-    const ch = this.#find(event.channel);
+    const ch = this.strip(event.id);
     if (!ch) return;
-    if (event.kind === "fader") {
-      if (this.#dragging.has(event.channel)) return;
-      ch.fader = event.fader;
-      ch.db = event.db;
-    } else {
-      ch.muted = event.muted;
+    switch (event.kind) {
+      case "fader":
+        if (this.#dragging.has(event.id)) return;
+        ch.fader = event.fader;
+        ch.db = event.db;
+        break;
+      case "mute":
+        ch.muted = event.muted;
+        break;
+      case "name":
+        ch.name = event.name;
+        break;
+      case "color":
+        ch.color = event.color;
+        break;
     }
-  }
-
-  #find(channel: number): ChannelState | undefined {
-    return this.channels.find((c) => c.channel === channel);
   }
 }
 

@@ -11,7 +11,7 @@ use std::future::Future;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
 /// detalles de infraestructura.
@@ -44,8 +44,22 @@ impl std::error::Error for PortError {}
 /// un fader). Requiere una suscripcion activa (ver [`MixerPort::keepalive`]).
 #[derive(Debug, Clone, PartialEq)]
 pub enum MixerEvent {
-    FaderChanged { channel: ChannelId, fader: Fader },
-    MuteChanged { channel: ChannelId, mute: Mute },
+    FaderChanged {
+        channel: ChannelId,
+        fader: Fader,
+    },
+    MuteChanged {
+        channel: ChannelId,
+        mute: Mute,
+    },
+    NameChanged {
+        channel: ChannelId,
+        name: ChannelName,
+    },
+    ColorChanged {
+        channel: ChannelId,
+        color: ChannelColor,
+    },
 }
 
 /// Control de un mezclador concreto ya localizado.
@@ -68,6 +82,28 @@ pub trait MixerPort: Send + Sync {
     ) -> impl Future<Output = Result<(), PortError>> + Send;
 
     fn get_mute(&self, channel: ChannelId) -> impl Future<Output = Result<Mute, PortError>> + Send;
+
+    fn set_name(
+        &self,
+        channel: ChannelId,
+        name: ChannelName,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_name(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<ChannelName, PortError>> + Send;
+
+    fn set_color(
+        &self,
+        channel: ChannelId,
+        color: ChannelColor,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_color(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<ChannelColor, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

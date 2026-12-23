@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort};
 
@@ -100,10 +100,12 @@ impl<M: MixerPort> ToggleMute<M> {
 }
 
 /// Estado actual de un canal leido del mezclador.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChannelSnapshot {
     pub fader: Fader,
     pub mute: Mute,
+    pub name: ChannelName,
+    pub color: ChannelColor,
 }
 
 /// Spec: `specs/002-channel-control` (RF-3).
@@ -120,7 +122,14 @@ impl<M: MixerPort> GetChannelState<M> {
     pub async fn execute(&self, channel: ChannelId) -> Result<ChannelSnapshot, AppError> {
         let fader = self.mixer.get_fader(channel).await?;
         let mute = self.mixer.get_mute(channel).await?;
-        Ok(ChannelSnapshot { fader, mute })
+        let name = self.mixer.get_name(channel).await?;
+        let color = self.mixer.get_color(channel).await?;
+        Ok(ChannelSnapshot {
+            fader,
+            mute,
+            name,
+            color,
+        })
     }
 }
 
@@ -138,5 +147,42 @@ impl<M: MixerPort> NextMixerEvent<M> {
 
     pub async fn execute(&self) -> Result<MixerEvent, AppError> {
         Ok(self.mixer.next_event().await?)
+    }
+}
+
+/// Spec: `specs/012-nombre-color`.
+#[derive(Debug)]
+pub struct SetChannelName<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetChannelName<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Valida el nombre (12 caracteres, sin controles) y lo envia.
+    pub async fn execute(&self, channel: ChannelId, name: &str) -> Result<(), AppError> {
+        let name = ChannelName::new(name)?;
+        self.mixer.set_name(channel, name).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/012-nombre-color`.
+#[derive(Debug)]
+pub struct SetChannelColor<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetChannelColor<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, color: u8) -> Result<(), AppError> {
+        let color = ChannelColor::new(color)?;
+        self.mixer.set_color(channel, color).await?;
+        Ok(())
     }
 }

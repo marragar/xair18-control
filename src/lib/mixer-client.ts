@@ -27,17 +27,25 @@ export const mixerClient = {
     return invoke("disconnect_mixer");
   },
 
-  getInputChannels(): Promise<ChannelState[]> {
-    return invoke("get_input_channels");
+  getStrips(): Promise<ChannelState[]> {
+    return invoke("get_strips");
   },
 
   /** Devuelve los dB resultantes (null = -inf). */
-  setFader(channel: number, value: number): Promise<number | null> {
-    return invoke("set_fader", { channel, value });
+  setFader(id: string, value: number): Promise<number | null> {
+    return invoke("set_fader", { id, value });
   },
 
-  toggleMute(channel: number): Promise<boolean> {
-    return invoke("toggle_mute", { channel });
+  toggleMute(id: string): Promise<boolean> {
+    return invoke("toggle_mute", { id });
+  },
+
+  setName(id: string, name: string): Promise<void> {
+    return invoke("set_name", { id, name });
+  },
+
+  setColor(id: string, color: number): Promise<void> {
+    return invoke("set_color", { id, color });
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

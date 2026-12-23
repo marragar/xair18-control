@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use xair_application::{
     AppError, ChannelSnapshot, DiscoverMixers, FindMixer, GetChannelState, MixerEvent,
-    NextMixerEvent, PortError, SetChannelFader, ToggleMute,
+    NextMixerEvent, PortError, SetChannelColor, SetChannelFader, SetChannelName, ToggleMute,
 };
-use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
 fn mixer_at(last_octet: u8, name: &str) -> MixerInfo {
@@ -131,6 +131,8 @@ async fn get_channel_state_reads_fader_and_mute() {
         ChannelSnapshot {
             fader,
             mute: fake.mute(ch),
+            name: ChannelName::new("").unwrap(),
+            color: ChannelColor::default(),
         }
     );
 }
@@ -204,4 +206,24 @@ async fn find_mixer_rejects_zero_timeout_and_propagates_port_errors() {
 
     assert!(matches!(zero, Err(AppError::InvalidInput(_))));
     assert_eq!(offline, Err(AppError::Port(PortError::NotConnected)));
+}
+
+#[tokio::test]
+async fn name_and_color_are_validated_and_stored() {
+    let fake = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(2).unwrap();
+    let set_name = SetChannelName::new(Arc::clone(&fake));
+    let set_color = SetChannelColor::new(Arc::clone(&fake));
+
+    set_name.execute(ch, "Bombo").await.unwrap();
+    set_color.execute(ch, 3).await.unwrap();
+    assert!(set_name
+        .execute(ch, "Nombre demasiado largo")
+        .await
+        .is_err());
+    assert!(set_color.execute(ch, 16).await.is_err());
+
+    let snapshot = GetChannelState::new(fake).execute(ch).await.unwrap();
+    assert_eq!(snapshot.name.as_str(), "Bombo");
+    assert_eq!(snapshot.color.index(), 3);
 }

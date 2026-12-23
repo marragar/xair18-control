@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { STRIP_COLORS } from "../colors";
   import { formatDb } from "../fader";
   import { mixer } from "../stores/mixer.svelte";
+  import { nav } from "../stores/nav.svelte";
+  import { stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
   let { channel }: { channel: ChannelState } = $props();
@@ -20,13 +23,26 @@
     { top: 93.75, label: "60" },
   ];
 
+  const color = $derived(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]);
+  const title = $derived(stripTitle(channel.id));
+
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
   // eventos de la mesa quedarian ignorados para este canal.
-  onDestroy(() => mixer.endDrag(channel.channel));
+  onDestroy(() => mixer.endDrag(channel.id));
 </script>
 
 <div class="strip" class:muted={channel.muted}>
-  <span class="label mono">{String(channel.channel).padStart(2, "0")}</span>
+  <button
+    class={["head", { inverted: color.inverted }]}
+    style:--hue={color.hue}
+    aria-label={`Abrir ${title}${channel.name ? `: ${channel.name}` : ""}`}
+    onclick={() => nav.openChannel(channel.id)}
+  >
+    <span class="number mono">{stripLabel(channel.id)}</span>
+    {#if channel.name}
+      <span class="name">{channel.name}</span>
+    {/if}
+  </button>
 
   <div class="fader">
     <div class="scale mono" aria-hidden="true">
@@ -41,12 +57,12 @@
       max="1"
       step="0.001"
       value={channel.fader}
-      aria-label={`Fader canal ${channel.channel}`}
+      aria-label={`Fader ${title}`}
       aria-valuetext={`${formatDb(channel.db)} dB`}
-      oninput={(e) => mixer.setFader(channel.channel, e.currentTarget.valueAsNumber)}
-      onpointerdown={() => mixer.beginDrag(channel.channel)}
-      onpointerup={() => mixer.endDrag(channel.channel)}
-      onpointercancel={() => mixer.endDrag(channel.channel)}
+      oninput={(e) => mixer.setFader(channel.id, e.currentTarget.valueAsNumber)}
+      onpointerdown={() => mixer.beginDrag(channel.id)}
+      onpointerup={() => mixer.endDrag(channel.id)}
+      onpointercancel={() => mixer.endDrag(channel.id)}
     />
     <!-- El mando que se ve. WebKitGTK pinta descolocado el del propio input, asi
          que el input queda invisible y solo atiende raton, dedo y teclado. -->
@@ -57,9 +73,9 @@
 
   <button
     class="mute"
-    aria-label={`Mute canal ${channel.channel}`}
+    aria-label={`Mute ${title}`}
     aria-pressed={channel.muted}
-    onclick={() => mixer.toggleMute(channel.channel)}
+    onclick={() => mixer.toggleMute(channel.id)}
   >
     Mute
   </button>
@@ -78,15 +94,41 @@
     overflow: hidden;
     min-height: 0;
   }
-  .label {
-    display: grid;
-    place-items: center;
+  .head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
     min-height: 48px;
     margin: 0 -5px;
-    background: var(--p2);
+    padding: 4px;
+    border-radius: 0;
+    background: var(--hue);
+    color: var(--ch-ink);
     font-weight: 600;
+    line-height: 1.15;
   }
-  .muted .label {
+  .head:hover:not(:disabled) {
+    background: var(--hue);
+    filter: brightness(1.1);
+  }
+  .head.inverted,
+  .head.inverted:hover:not(:disabled) {
+    background: var(--p2);
+    color: var(--hue);
+    box-shadow: inset 0 -3px var(--hue);
+  }
+  .number {
+    font-size: 13px;
+  }
+  .name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .muted .head {
     opacity: 0.62;
   }
   .fader {
