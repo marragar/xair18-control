@@ -1,5 +1,7 @@
 // Ajustes de la app, guardados en el dispositivo (specs 019 y 070).
 
+import { DEFAULT_SHORTCUTS, type ActionId, type Shortcuts } from "../shortcuts";
+
 export interface Settings {
   theme: "noche" | "escenario" | "dia";
   /** Color de seleccion. */
@@ -15,6 +17,9 @@ export interface Settings {
   fineKeys: boolean;
   doubleTapZero: boolean;
   confirmPhantom: boolean;
+  /** Atajos de teclado (spec 072). */
+  useShortcuts: boolean;
+  shortcuts: Shortcuts;
   /** Identificadores de las tiras de "Mi capa" (spec 019). */
   myLayer: string[];
   /** Bus en cuya escucha esta bloqueado el dispositivo; 0 = sin bloqueo (spec 048). */
@@ -39,6 +44,8 @@ export const DEFAULT_SETTINGS: Settings = {
   fineKeys: false,
   doubleTapZero: true,
   confirmPhantom: true,
+  useShortcuts: true,
+  shortcuts: DEFAULT_SHORTCUTS,
   myLayer: [],
   lockedBus: 0,
   role: "tecnico",
@@ -98,6 +105,20 @@ function fits(key: keyof Settings, value: unknown): boolean {
   return typeof value === "boolean";
 }
 
+/** Las acciones nuevas toman su tecla de fabrica, si nadie la usa ya. */
+function loadShortcuts(saved: unknown): Shortcuts {
+  const known = typeof saved === "object" && saved !== null ? (saved as Partial<Shortcuts>) : {};
+  const out = { ...DEFAULT_SHORTCUTS };
+  const ids = Object.keys(out) as ActionId[];
+  const used = Object.values(known);
+  for (const id of ids) {
+    const key = known[id];
+    if (typeof key === "string") out[id] = key;
+    else if (used.includes(out[id])) out[id] = "";
+  }
+  return out;
+}
+
 /** Lo guardado puede ser de otra version o estar roto: solo se toma lo que encaja. */
 function load(): Settings {
   const out: Settings = structuredClone(DEFAULT_SETTINGS);
@@ -106,6 +127,10 @@ function load(): Settings {
     if (typeof saved !== "object" || saved === null) return out;
     for (const key of Object.keys(out) as (keyof Settings)[]) {
       const value = (saved as Record<string, unknown>)[key];
+      if (key === "shortcuts") {
+        out.shortcuts = loadShortcuts(value);
+        continue;
+      }
       if (fits(key, value)) Object.assign(out, { [key]: value });
     }
   } catch {
@@ -127,6 +152,11 @@ class SettingsStore {
 
   constructor() {
     apply(this.values);
+  }
+
+  /** Cuanto mueve un fader cada pulsacion de una flecha, de 0 a 1. */
+  get fineStep(): number {
+    return this.values.fineKeys ? 0.002 : 0.01;
   }
 
   set<K extends keyof Settings>(key: K, value: Settings[K]): void {

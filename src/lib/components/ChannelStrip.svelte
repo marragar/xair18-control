@@ -41,6 +41,11 @@
   const reading = $derived(sending && !send);
   const what = $derived(sending ? `Envío de ${title} al bus ${bus}` : `Fader ${title}`);
 
+  // Spec 072: la tira sobre la que actua el teclado.
+  const marked = $derived(
+    nav.section === "mix" && nav.marked && nav.selected === channel.id && settings.values.useShortcuts,
+  );
+
   // Spec 020: los niveles se piden mientras haya alguna tira a la vista.
   $effect(() => meters.watch("strips"));
 
@@ -109,7 +114,7 @@
     const sign = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
     if (!sign) return;
     event.preventDefault();
-    set(level + sign * (settings.values.fineKeys ? 0.002 : 0.01));
+    set(level + sign * settings.fineStep);
   }
 
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
@@ -117,7 +122,12 @@
   onDestroy(() => dragging(false));
 </script>
 
-<div class="strip" class:muted={channel.muted}>
+<div
+  class={["strip", { muted: channel.muted, marked }]}
+  {@attach (node) => {
+    if (marked) node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }}
+>
   <button
     class={["head", { inverted: color.inverted }]}
     style:--hue={color.hue}
@@ -238,6 +248,9 @@
     border-radius: 8px;
     overflow: hidden;
     min-height: 0;
+  }
+  .marked {
+    box-shadow: inset 0 0 0 2px var(--ac);
   }
   .head {
     display: flex;

@@ -4,6 +4,7 @@
   import { SECTIONS } from "../sections";
   import type { SectionId } from "../sections";
   import { mixer } from "../stores/mixer.svelte";
+  import { runShortcut } from "../stores/keyboard.svelte";
   import { nav } from "../stores/nav.svelte";
   import ChannelStrip from "./ChannelStrip.svelte";
   import ChannelView from "./ChannelView.svelte";
@@ -26,6 +27,8 @@
   // Spec 017: en ancho, el master queda fijo a la derecha en todas las secciones.
   const master = $derived(mixer.strip("lr"));
 </script>
+
+<svelte:window onkeydown={runShortcut} />
 
 <TopBar title={SECTIONS[current].title} />
 
