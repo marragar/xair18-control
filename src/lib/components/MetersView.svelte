@@ -1,11 +1,17 @@
 <script lang="ts">
   // Spec 031: "Niveles". Todos los medidores por grupos.
-  import { meterGroups } from "../meter-groups";
+  import { meterGroups, type MeterGroup } from "../meter-groups";
   import { meters } from "../stores/meters.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import Meter from "./Meter.svelte";
 
   const groups = $derived(meterGroups((id) => mixer.strip(id)));
+
+  function watch(group: MeterGroup): () => void {
+    const blocks = [...new Set(group.items.map((item) => item.block))];
+    const stops = blocks.map((block) => meters.watch(block));
+    return () => stops.forEach((stop) => stop());
+  }
 </script>
 
 <section class="groups">
@@ -13,7 +19,7 @@
     <div
       class="card"
       style:--count={group.items.length}
-      {@attach () => meters.watch(group.block)}
+      {@attach () => watch(group)}
     >
       <h2>{group.title}</h2>
       <ul>
@@ -21,9 +27,9 @@
           <li>
             <div class="bar">
               <Meter
-                levels={meters.levels(group.block, item.id)}
+                levels={meters.levels(item.block, item.id)}
                 label={`${group.title} ${item.label}`}
-                channels={item.stereo ? 2 : 1}
+                channels={item.channels}
               />
             </div>
             <span class="mono">{item.label}</span>
@@ -68,7 +74,7 @@
   }
   .bar {
     width: 16px;
-    height: clamp(90px, 22vh, 220px);
+    height: clamp(90px, 16vh, 180px);
   }
   .mono {
     margin-top: 4px;

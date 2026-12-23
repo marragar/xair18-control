@@ -22,6 +22,7 @@ const fn address(block: MeterBlock) -> &'static str {
     match block {
         MeterBlock::Strips => "/meters/1",
         MeterBlock::Inputs => "/meters/2",
+        MeterBlock::Outputs => "/meters/5",
     }
 }
 

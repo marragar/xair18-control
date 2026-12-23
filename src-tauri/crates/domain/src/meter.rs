@@ -7,6 +7,8 @@ use crate::{ChannelId, ChannelKind, INPUT_CHANNELS};
 const FX_SENDS: u8 = 4;
 /// Canales de audio USB en cada sentido.
 const USB_CHANNELS: u8 = 18;
+const AUX_OUTPUTS: u8 = 6;
+const P16_CHANNELS: u8 = 16;
 
 /// Nivel en dB (0 = fondo de escala).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
@@ -36,6 +38,14 @@ pub enum MeterPoint {
     AuxInput,
     /// Lo que manda el ordenador, `1..=18`.
     UsbInput(u8),
+    /// Salida auxiliar `1..=6`.
+    AuxOutput(u8),
+    MainOutput,
+    /// Canal de Ultranet `1..=16`.
+    P16Output(u8),
+    /// Lo que recibe el ordenador, `1..=18`.
+    UsbOutput(u8),
+    Phones,
 }
 
 /// Grupo de medidores que la mesa manda junto.
@@ -45,10 +55,12 @@ pub enum MeterBlock {
     Strips,
     /// Lo que entra en la mesa.
     Inputs,
+    /// Lo que sale por cada conector.
+    Outputs,
 }
 
 impl MeterBlock {
-    pub const ALL: [Self; 2] = [Self::Strips, Self::Inputs];
+    pub const ALL: [Self; 3] = [Self::Strips, Self::Inputs, Self::Outputs];
 
     /// Los puntos del bloque, en el orden de la mesa, y cuantos valores seguidos
     /// tiene cada uno (1 = mono, 2 = izquierda y derecha).
@@ -77,6 +89,13 @@ impl MeterBlock {
                 .map(|n| (MeterPoint::Input(n), 1))
                 .chain([(MeterPoint::AuxInput, 2)])
                 .chain((1..=USB_CHANNELS).map(|n| (MeterPoint::UsbInput(n), 1)))
+                .collect(),
+            Self::Outputs => (1..=AUX_OUTPUTS)
+                .map(|n| (MeterPoint::AuxOutput(n), 1))
+                .chain([(MeterPoint::MainOutput, 2)])
+                .chain((1..=P16_CHANNELS).map(|n| (MeterPoint::P16Output(n), 1)))
+                .chain((1..=USB_CHANNELS).map(|n| (MeterPoint::UsbOutput(n), 1)))
+                .chain([(MeterPoint::Phones, 2)])
                 .collect(),
         }
     }
@@ -146,6 +165,7 @@ mod tests {
     fn blocks_have_the_documented_size() {
         assert_eq!(MeterBlock::Strips.value_count(), 40);
         assert_eq!(MeterBlock::Inputs.value_count(), 36);
+        assert_eq!(MeterBlock::Outputs.value_count(), 44);
     }
 
     #[test]
@@ -169,6 +189,16 @@ mod tests {
         assert_eq!(at(&frame, MeterPoint::AuxInput), [-16.0, -17.0]);
         assert_eq!(at(&frame, MeterPoint::UsbInput(1)), [-18.0]);
         assert_eq!(at(&frame, MeterPoint::UsbInput(18)), [-35.0]);
+    }
+
+    #[test]
+    fn outputs_follow_the_documented_order() {
+        let frame = MeterFrame::new(MeterBlock::Outputs, &levels(44)).unwrap();
+        assert_eq!(at(&frame, MeterPoint::AuxOutput(6)), [-5.0]);
+        assert_eq!(at(&frame, MeterPoint::MainOutput), [-6.0, -7.0]);
+        assert_eq!(at(&frame, MeterPoint::P16Output(1)), [-8.0]);
+        assert_eq!(at(&frame, MeterPoint::UsbOutput(18)), [-41.0]);
+        assert_eq!(at(&frame, MeterPoint::Phones), [-42.0, -43.0]);
     }
 
     #[test]

@@ -230,6 +230,7 @@ fn block_id(block: MeterBlock) -> &'static str {
     match block {
         MeterBlock::Strips => "strips",
         MeterBlock::Inputs => "inputs",
+        MeterBlock::Outputs => "outputs",
     }
 }
 
@@ -249,6 +250,11 @@ fn point_id(point: MeterPoint) -> String {
         MeterPoint::Input(n) => format!("in{n}"),
         MeterPoint::AuxInput => "inaux".to_owned(),
         MeterPoint::UsbInput(n) => format!("usb{n}"),
+        MeterPoint::AuxOutput(n) => format!("auxout{n}"),
+        MeterPoint::MainOutput => "mainout".to_owned(),
+        MeterPoint::P16Output(n) => format!("p16-{n}"),
+        MeterPoint::UsbOutput(n) => format!("usbout{n}"),
+        MeterPoint::Phones => "phones".to_owned(),
     }
 }
 
