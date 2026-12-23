@@ -8,6 +8,7 @@ import type {
   ChannelState,
   Copies,
   CopySummary,
+  Difference,
   MeterBlock,
   Meters,
   MixerEvent,
@@ -172,6 +173,19 @@ export const mixerClient = {
 
   applyCopy(content: string): Promise<Applied> {
     return invoke("apply_copy", { content });
+  },
+
+  /** El estado de ahora pasa a ser la referencia. Devuelve cuantos valores faltan. */
+  rememberDesk(): Promise<number> {
+    return invoke("remember_desk");
+  },
+
+  getDifferences(): Promise<Difference[]> {
+    return invoke("get_differences");
+  },
+
+  restoreStrips(ids: string[]): Promise<Applied> {
+    return invoke("restore_strips", { ids });
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

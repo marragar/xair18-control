@@ -55,6 +55,9 @@ pub fn run() {
             commands::open_copy,
             commands::check_copy,
             commands::apply_copy,
+            commands::remember_desk,
+            commands::get_differences,
+            commands::restore_strips,
         ])
         .run(tauri::generate_context!());
 

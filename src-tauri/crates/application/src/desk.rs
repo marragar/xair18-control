@@ -1,7 +1,7 @@
 //! Leer la mesa entera y dejarla como estaba (specs 046 y 085).
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use xair_domain::{Change, ChannelId, Control, ControlValue, Desk};
 
@@ -52,33 +52,45 @@ impl<M: MixerPort> ReadDesk<M> {
     /// Las entradas tienen que contestar al fader y al mute; lo demas, si falta,
     /// se cuenta y se sigue.
     pub async fn execute(&self) -> Result<DeskReading, AppError> {
+        self.strips(ChannelId::strips().collect()).await
+    }
+
+    /// Solo esas tiras. Lo basico de todas va antes que envios y procesado: es
+    /// lo que mas se mueve mientras se lee.
+    pub async fn strips(&self, channels: Vec<ChannelId>) -> Result<DeskReading, AppError> {
         let mixer = self.mixer.as_ref();
         let mut desk = Desk::default();
         let mut missing = 0;
         let mut silent: HashMap<(bool, Family), usize> = HashMap::new();
-        for channel in ChannelId::strips() {
-            let input = channel.is_input();
-            let preamp = uses_own_preamp(mixer, channel).await?;
-            for control in Control::all(channel) {
-                if matches!(control, Control::Gain | Control::Phantom) && !preamp {
-                    continue;
-                }
-                let failures = silent.entry((input, control.into())).or_default();
-                let essential = input && matches!(control, Control::Fader | Control::Mute);
-                if *failures >= Self::MAX_MISSING && !essential {
-                    missing += 1;
-                    continue;
-                }
-                match read(mixer, channel, control).await {
-                    Ok(value) => {
-                        *failures = 0;
-                        desk.push(channel, value);
+        for basic in [true, false] {
+            for &channel in &channels {
+                let input = channel.is_input();
+                let preamp = basic && uses_own_preamp(mixer, channel).await?;
+                for control in Control::all(channel) {
+                    let family = Family::from(control);
+                    if (family == Family::Basic) != basic {
+                        continue;
                     }
-                    Err(PortError::Timeout) if !essential => {
-                        *failures += 1;
+                    if matches!(control, Control::Gain | Control::Phantom) && !preamp {
+                        continue;
+                    }
+                    let failures = silent.entry((input, family)).or_default();
+                    let essential = input && matches!(control, Control::Fader | Control::Mute);
+                    if *failures >= Self::MAX_MISSING && !essential {
                         missing += 1;
+                        continue;
                     }
-                    Err(e) => return Err(e.into()),
+                    match read(mixer, channel, control).await {
+                        Ok(value) => {
+                            *failures = 0;
+                            desk.push(channel, value);
+                        }
+                        Err(PortError::Timeout) if !essential => {
+                            *failures += 1;
+                            missing += 1;
+                        }
+                        Err(e) => return Err(e.into()),
+                    }
                 }
             }
         }
@@ -144,6 +156,73 @@ impl<M: MixerPort> ApplyDesk<M> {
             changed: total - changes.len(),
             failed: changes.len(),
         })
+    }
+}
+
+#[derive(Debug, Default)]
+struct Reference {
+    /// Sube con cada peticion de recordar: solo vale la ultima.
+    turn: u64,
+    desk: Option<Arc<Desk>>,
+}
+
+/// Spec: `specs/085-diferencias`. Recuerda como estaba la mesa y dice que ha
+/// cambiado.
+#[derive(Debug)]
+pub struct CompareDesk<M> {
+    mixer: Arc<M>,
+    reference: Mutex<Reference>,
+}
+
+impl<M: MixerPort> CompareDesk<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self {
+            mixer,
+            reference: Mutex::default(),
+        }
+    }
+
+    /// Lee la mesa y la toma como referencia. La anterior deja de valer desde
+    /// ahora mismo. Devuelve los valores sin respuesta.
+    pub async fn remember(&self) -> Result<usize, AppError> {
+        let turn = {
+            let mut reference = self.lock();
+            reference.turn += 1;
+            reference.desk = None;
+            reference.turn
+        };
+        let reading = ReadDesk::new(Arc::clone(&self.mixer)).execute().await?;
+        let mut reference = self.lock();
+        if reference.turn == turn {
+            reference.desk = Some(Arc::new(reading.desk));
+        }
+        Ok(reading.missing)
+    }
+
+    /// Lo que habria que cambiar para volver a la referencia.
+    pub async fn differences(&self) -> Result<Vec<Change>, AppError> {
+        self.changes(ChannelId::strips().collect()).await
+    }
+
+    /// Deja esas tiras como en la referencia.
+    pub async fn restore(&self, channels: Vec<ChannelId>) -> Result<Applied, AppError> {
+        let changes = self.changes(channels).await?;
+        ApplyDesk::new(Arc::clone(&self.mixer)).write(changes).await
+    }
+
+    async fn changes(&self, channels: Vec<ChannelId>) -> Result<Vec<Change>, AppError> {
+        let reference = self.lock().desk.clone();
+        let reference = reference.ok_or(AppError::InvalidInput("nothing to compare with"))?;
+        let now = ReadDesk::new(Arc::clone(&self.mixer))
+            .strips(channels)
+            .await?;
+        Ok(reference.changes_from(&now.desk).0)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Reference> {
+        self.reference
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 

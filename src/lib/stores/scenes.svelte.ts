@@ -14,6 +14,9 @@ const ECHO_MS = 1000;
 type Work = "list" | "load" | "save" | "rename" | "delete" | "backup" | "restore";
 
 class ScenesStore {
+  /** Avisos para la spec 085: mesa nueva, y mesa igual que una escena. */
+  onEnter: () => void = () => {};
+  onSettled: (scene: Scene) => void = () => {};
   /** La ultima cargada o guardada. */
   current = $state<Scene | null>(null);
   /** Los 64 huecos; null si aun no se han leido. */
@@ -29,6 +32,7 @@ class ScenesStore {
     this.#listening ??= mixerClient.onMixerEvent((e) => void this.#apply(e));
     this.current = null;
     this.list = null;
+    this.onEnter();
     void this.#readCurrent();
   }
 
@@ -60,6 +64,7 @@ class ScenesStore {
       const saved = await mixerClient.saveSnapshot(number, name);
       this.#rename(number, saved);
       this.current = { number, name: saved };
+      if (saved === name) this.onSettled(this.current);
       if (saved !== name) {
         mixer.error = `La mesa no confirma que haya guardado la escena ${number}. Compruébalo.`;
       }
@@ -111,6 +116,7 @@ class ScenesStore {
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
     await this.reread();
     if (!name) await this.#readCurrent();
+    this.onSettled(this.current ?? { number, name });
   }
 
   #rename(number: number, name: string): void {

@@ -91,6 +91,20 @@ export interface Applied {
   failed: number;
 }
 
+/** Niveles en dB (null = -inf); lo demas, en su unidad. */
+export type ControlValue = number | boolean | string | null;
+
+/** Un control que no esta como en la referencia (spec 085). */
+export interface Difference {
+  id: string;
+  /** "fader", "muted", "name", "color", "pan", "gain", "phantom", "send", "tap" o un parametro. */
+  control: string;
+  /** Solo en "send" y "tap". */
+  bus: number | null;
+  before: ControlValue;
+  now: ControlValue;
+}
+
 export type MixerEvent =
   | { kind: "scene"; number: number }
   | { kind: "scenename"; number: number; name: string }

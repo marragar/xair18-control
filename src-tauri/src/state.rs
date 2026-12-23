@@ -8,11 +8,11 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ApplyDesk, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer, GetCurrentSnapshot,
-    GetParams, GetSends, GetSnapshots, GetStrips, LoadSnapshot, NextMeters, NextMixerEvent,
-    PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelFader,
-    SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetSendLevel, SetSendTap,
-    SetSolo, ToggleMute, WatchMeters,
+    AppError, ApplyDesk, ClearSolos, CompareDesk, DeleteSnapshot, DiscoverMixers, FindMixer,
+    GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips, LoadSnapshot, NextMeters,
+    NextMixerEvent, PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor,
+    SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetSendLevel,
+    SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -86,6 +86,7 @@ pub struct Session {
     pub delete_snapshot: DeleteSnapshot<OscMixer>,
     pub read_desk: ReadDesk<OscMixer>,
     pub apply_desk: ApplyDesk<OscMixer>,
+    pub compare_desk: CompareDesk<OscMixer>,
     keepalive: JoinHandle<()>,
     events: JoinHandle<()>,
     meters: JoinHandle<()>,
@@ -131,6 +132,7 @@ impl Session {
             delete_snapshot: DeleteSnapshot::new(Arc::clone(&mixer)),
             read_desk: ReadDesk::new(Arc::clone(&mixer)),
             apply_desk: ApplyDesk::new(Arc::clone(&mixer)),
+            compare_desk: CompareDesk::new(Arc::clone(&mixer)),
             get_strips: GetStrips::new(mixer),
             keepalive,
             events,

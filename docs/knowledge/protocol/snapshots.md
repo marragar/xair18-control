@@ -53,6 +53,12 @@ Hay dos caminos, compatibles entre si:
    1300 valores, de uno en uno); efectos, routing, enlaces y el procesado de buses y
    master no entran. Sin medir cuanto tarda con la mesa.
 
+## Leer una escena sin cargarla
+
+El documento oficial no tiene ninguna direccion para ello. La app (spec 085) recuerda como
+esta la mesa justo despues de cargar o guardar una escena y compara con eso. Falta
+probar con la mesa que leer unos 1300 valores tras cada carga no moleste.
+
 Relacionado: [Procesado de canal](/protocol/channel-processing.md), [Efectos](/protocol/effects.md).
 
 [^official]: Music Group, *X AIR Mixer Series Remote Control Protocol* (fw 1.11).

@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: no hay forma publicada de leer una escena sin cargarla ([escenas](/protocol/snapshots.md), spec 085): se compara con el estado al cargarla.
 * **Update**: la app guarda la mesa en un archivo y la recupera ([escenas](/protocol/snapshots.md), spec 046). Sin probar con la mesa.
 * **Update**: la app lista, carga, guarda, renombra y borra escenas con `/-snap/...` ([escenas](/protocol/snapshots.md), specs 043 y 044). Sin probar con la mesa.
 * **Update**: la app separa 10 ms sus escrituras ([transporte](/protocol/osc-transport.md), spec 074): un preset son unos 45 valores seguidos. Falta comprobar con la mesa que baste.

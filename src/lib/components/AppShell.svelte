@@ -16,6 +16,7 @@
   import ScenesView from "./ScenesView.svelte";
   import SectionNav from "./SectionNav.svelte";
   import SettingsView from "./SettingsView.svelte";
+  import ToolsView from "./ToolsView.svelte";
   import TopBar from "./TopBar.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
@@ -49,6 +50,8 @@
       <MetersView />
     {:else if current === "scenes"}
       <ScenesView />
+    {:else if current === "tools"}
+      <ToolsView />
     {:else if current === "settings"}
       <SettingsView />
     {:else if current === "more"}

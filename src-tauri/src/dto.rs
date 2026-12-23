@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use xair_application::{Applied, ChannelSnapshot, MixerEvent, SendState, Snapshot};
 use xair_domain::{
-    ChannelId, ChannelKind, ControlValue, Desk, Fader, MeterBlock, MeterFrame, MeterPoint,
-    MixerInfo, Pan, Param, ParamBlock, Setting,
+    Change, ChannelId, ChannelKind, Control, ControlValue, Desk, Fader, MeterBlock, MeterFrame,
+    MeterPoint, MixerInfo, Pan, Param, ParamBlock, Setting,
 };
 
 use crate::desk_file::CopyFile;
@@ -260,6 +260,70 @@ impl From<Applied> for AppliedDto {
     }
 }
 
+/// Un control que no esta como en la referencia (spec 085).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DifferenceDto {
+    pub id: String,
+    /// `fader`, `muted`, `name`, `color`, `pan`, `gain`, `phantom`, `send`,
+    /// `tap` o el nombre de un parametro.
+    pub control: &'static str,
+    /// Solo en `send` y `tap`.
+    pub bus: Option<u8>,
+    pub before: ValueDto,
+    pub now: ValueDto,
+}
+
+/// Niveles en dB (`null` = -inf); lo demas, en su unidad.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum ValueDto {
+    Number(Option<f32>),
+    Flag(bool),
+    Text(String),
+}
+
+impl From<&ControlValue> for ValueDto {
+    fn from(value: &ControlValue) -> Self {
+        match value {
+            ControlValue::Fader(level) | ControlValue::SendLevel(_, level) => {
+                Self::Number(finite_db(*level))
+            }
+            ControlValue::Mute(mute) => Self::Flag(mute.is_muted()),
+            ControlValue::Name(name) => Self::Text(name.as_str().to_owned()),
+            ControlValue::Color(color) => Self::Number(Some(color.index().into())),
+            ControlValue::Pan(pan) => Self::Number(Some(pan.value())),
+            ControlValue::Gain(gain) => Self::Number(Some(gain.db())),
+            ControlValue::Phantom(on) => Self::Flag(*on),
+            ControlValue::SendTap(_, tap) => Self::Number(Some(tap.index().into())),
+            ControlValue::Param(setting) => Self::Number(Some(setting.value())),
+        }
+    }
+}
+
+impl From<&Change> for DifferenceDto {
+    fn from(change: &Change) -> Self {
+        let (control, bus) = match change.to.control() {
+            Control::Fader => ("fader", None),
+            Control::Mute => ("muted", None),
+            Control::Name => ("name", None),
+            Control::Color => ("color", None),
+            Control::Pan => ("pan", None),
+            Control::Gain => ("gain", None),
+            Control::Phantom => ("phantom", None),
+            Control::SendLevel(bus) => ("send", Some(bus.number())),
+            Control::SendTap(bus) => ("tap", Some(bus.number())),
+            Control::Param(param) => (param_id(param), None),
+        };
+        Self {
+            id: strip_id(change.channel),
+            control,
+            bus,
+            before: ValueDto::from(&change.to),
+            now: ValueDto::from(&change.from),
+        }
+    }
+}
+
 /// Valor de un parametro de procesado (spec 022).
 #[derive(Debug, Clone, Serialize)]
 pub struct SettingDto {
@@ -506,6 +570,22 @@ mod tests {
             serde_json::json!({
                 "kind": "param", "id": "lr", "param": "lowcut.on",
                 "value": 1.0, "position": 1.0, "min": 0.0, "max": 1.0,
+            })
+        );
+    }
+
+    #[test]
+    fn a_difference_says_before_and_now() {
+        let level = |value| ControlValue::Fader(Fader::new(value).unwrap());
+        let change = Change {
+            channel: ChannelId::main(),
+            from: level(0.75),
+            to: level(0.0),
+        };
+        assert_eq!(
+            serde_json::to_value(DifferenceDto::from(&change)).unwrap(),
+            serde_json::json!({
+                "id": "lr", "control": "fader", "bus": null, "before": null, "now": 0.0,
             })
         );
     }

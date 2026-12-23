@@ -13,7 +13,8 @@ use xair_infra_osc::XAIR_PORT;
 use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
     finite_db, parse_block, parse_param, parse_param_block, parse_strip, strip_id, AppliedDto,
-    ChannelStateDto, CopiesDto, CopySummaryDto, MixerInfoDto, SceneDto, SendDto, SettingDto,
+    ChannelStateDto, CopiesDto, CopySummaryDto, DifferenceDto, MixerInfoDto, SceneDto, SendDto,
+    SettingDto,
 };
 use crate::state::{AppState, Session};
 
@@ -418,5 +419,33 @@ pub async fn apply_copy(state: State<'_, AppState>, content: String) -> CmdResul
     let desk = desk_file::decode(&content)?;
     let session = state.session().await?;
     let applied = session.apply_desk.execute(&desk).await.map_err(msg)?;
+    Ok(applied.into())
+}
+
+/// Spec 085. El estado de ahora pasa a ser la referencia. Devuelve cuantos
+/// valores no ha contestado la mesa.
+#[tauri::command]
+pub async fn remember_desk(state: State<'_, AppState>) -> CmdResult<usize> {
+    let session = state.session().await?;
+    session.compare_desk.remember().await.map_err(msg)
+}
+
+/// Spec 085. Lo que ha cambiado desde la referencia.
+#[tauri::command]
+pub async fn get_differences(state: State<'_, AppState>) -> CmdResult<Vec<DifferenceDto>> {
+    let session = state.session().await?;
+    let changes = session.compare_desk.differences().await.map_err(msg)?;
+    Ok(changes.iter().map(DifferenceDto::from).collect())
+}
+
+/// Spec 085. Devuelve esas tiras a la referencia: despues hay que releerlas.
+#[tauri::command]
+pub async fn restore_strips(state: State<'_, AppState>, ids: Vec<String>) -> CmdResult<AppliedDto> {
+    let session = state.session().await?;
+    let channels = ids
+        .iter()
+        .map(|id| parse_strip(id))
+        .collect::<CmdResult<_>>()?;
+    let applied = session.compare_desk.restore(channels).await.map_err(msg)?;
     Ok(applied.into())
 }

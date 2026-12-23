@@ -9,7 +9,7 @@ mod error;
 pub mod ports;
 pub mod use_cases;
 
-pub use desk::{Applied, ApplyDesk, DeskReading, ReadDesk};
+pub use desk::{Applied, ApplyDesk, CompareDesk, DeskReading, ReadDesk};
 pub use error::AppError;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use xair_application::{AppError, Applied, ApplyDesk, MixerPort, PortError, ReadDesk};
+use xair_application::{AppError, Applied, ApplyDesk, CompareDesk, MixerPort, PortError, ReadDesk};
 use xair_domain::{
     BusId, ChannelId, ChannelName, Control, Fader, Gain, Mute, Param, SendTap, Setting,
 };
@@ -97,4 +97,44 @@ async fn without_connection_nothing_is_read() {
     mixer.set_offline(true);
     let result = ReadDesk::new(mixer).execute().await;
     assert_eq!(result, Err(AppError::Port(PortError::NotConnected)));
+}
+
+#[tokio::test]
+async fn differences_are_listed_and_restored_by_strip() {
+    let mixer = Arc::new(FakeMixer::new());
+    let compare = CompareDesk::new(Arc::clone(&mixer));
+    let without = compare.differences().await;
+    assert!(matches!(without, Err(AppError::InvalidInput(_))));
+
+    assert_eq!(compare.remember().await, Ok(0));
+    assert_eq!(compare.differences().await, Ok(Vec::new()));
+    let threshold = Setting::new(Param::CompThreshold, -12.0).unwrap();
+    mixer.set_param(ch(1), threshold).await.unwrap();
+    mixer.set_fader(ch(1), Fader::UNITY).await.unwrap();
+    mixer.set_mute(ch(2), Mute::MUTED).await.unwrap();
+    assert_eq!(compare.differences().await.unwrap().len(), 3);
+
+    let done = compare.restore(vec![ch(1)]).await;
+    assert_eq!(
+        done,
+        Ok(Applied {
+            changed: 2,
+            failed: 0
+        })
+    );
+    let left = compare.differences().await.unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].channel, ch(2));
+}
+
+#[tokio::test]
+async fn a_failed_reading_leaves_no_reference() {
+    let mixer = Arc::new(FakeMixer::new());
+    let compare = CompareDesk::new(Arc::clone(&mixer));
+    compare.remember().await.unwrap();
+    mixer.set_offline(true);
+    assert!(compare.remember().await.is_err());
+    mixer.set_offline(false);
+    let result = compare.differences().await;
+    assert!(matches!(result, Err(AppError::InvalidInput(_))));
 }
