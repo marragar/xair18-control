@@ -33,6 +33,8 @@ export interface Settings {
   ownChannels: string[][];
   /** Escuchas enlazadas; las mantiene esta app, no la mesa (spec 060). */
   links: Link[];
+  /** Efectos marcados en el catalogo, por su numero en la mesa (spec 036). */
+  favoriteFx: number[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   concert: false,
   ownChannels: [[], [], [], [], [], []],
   links: [],
+  favoriteFx: [],
 };
 
 export const CHOICES = {
@@ -102,6 +105,7 @@ function fits(key: keyof Settings, value: unknown): boolean {
   if (key === "lastMixer") return typeof value === "string";
   const ids = (v: unknown) => Array.isArray(v) && v.every((id) => typeof id === "string");
   if (key === "myLayer") return ids(value);
+  if (key === "favoriteFx") return Array.isArray(value) && value.every(Number.isInteger);
   if (key === "links") return Array.isArray(value) && value.every(isLink);
   if (key === "ownChannels") return Array.isArray(value) && value.length === 6 && value.every(ids);
   if (key === "lockedBus") {

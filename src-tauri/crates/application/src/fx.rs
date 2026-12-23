@@ -1,8 +1,8 @@
-//! Efectos: lo que se les manda (spec 028).
+//! Efectos: lo que se les manda (spec 028) y que algoritmo tienen (spec 036).
 
 use std::sync::Arc;
 
-use xair_domain::{ChannelId, Fader, FxId, SendTap};
+use xair_domain::{ChannelId, EffectType, Fader, FxId, SendTap};
 
 use crate::{AppError, MixerPort, PortError};
 
@@ -79,6 +79,37 @@ impl<M: MixerPort> FxSends<M> {
             Err(PortError::Timeout) if !channel.is_input() => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+/// Los 4 procesadores.
+#[derive(Debug)]
+pub struct FxRack<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> FxRack<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// El algoritmo de cada procesador. El que no conteste se omite.
+    pub async fn effects(&self) -> Result<Vec<(FxId, EffectType)>, AppError> {
+        let mut out = Vec::new();
+        for fx in FxId::all() {
+            match self.mixer.get_effect_type(fx).await {
+                Ok(effect) => out.push((fx, effect)),
+                Err(PortError::Timeout) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(out)
+    }
+
+    pub async fn load(&self, fx: FxId, effect: u8) -> Result<(), AppError> {
+        let effect = EffectType::new(effect)?;
+        self.mixer.set_effect_type(fx, effect).await?;
+        Ok(())
     }
 }
 

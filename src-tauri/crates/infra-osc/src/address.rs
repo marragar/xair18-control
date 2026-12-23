@@ -81,6 +81,16 @@ pub(crate) fn parse_fx_send(addr: &str) -> Option<(ChannelId, FxId, &str)> {
     Some((channel, FxId::new(fx).ok()?, param))
 }
 
+/// El algoritmo cargado en un procesador de efectos.
+pub(crate) fn effect_type(fx: FxId) -> String {
+    format!("/fx/{}/type", fx.number())
+}
+
+pub(crate) fn parse_effect_type(addr: &str) -> Option<FxId> {
+    let number = addr.strip_prefix("/fx/")?.strip_suffix("/type")?;
+    FxId::new(number.parse().ok()?).ok()
+}
+
 /// Los envios 07..10 son a efectos ([`parse_fx_send`]) y aqui no se reconocen.
 pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     let (rest, param) = addr.rsplit_once('/')?;
@@ -266,6 +276,15 @@ mod tests {
         assert_eq!(parse_fx_send("/ch/03/mix/06/level"), None);
         assert_eq!(parse_fx_send("/ch/03/mix/11/level"), None);
         assert_eq!(parse_fx_send("/rtn/1/mix/07/level"), None);
+    }
+
+    #[test]
+    fn effect_type_addresses_round_trip() {
+        let fx = FxId::new(2).unwrap();
+        assert_eq!(effect_type(fx), "/fx/2/type");
+        assert_eq!(parse_effect_type("/fx/2/type"), Some(fx));
+        assert_eq!(parse_effect_type("/fx/5/type"), None);
+        assert_eq!(parse_effect_type("/fx/2/par/01"), None);
     }
 
     #[test]

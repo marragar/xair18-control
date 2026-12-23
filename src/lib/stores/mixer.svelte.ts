@@ -30,6 +30,8 @@ class MixerStore {
   sends = $state<Record<string, SendState>>({});
   /** Lo mismo para los envios a efectos, por `tira:efecto` (spec 028). */
   fxSends = $state<Record<string, FxSendState>>({});
+  /** Algoritmo de cada procesador, por su numero (spec 036). */
+  effects = $state<Record<number, number>>({});
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
@@ -62,6 +64,7 @@ class MixerStore {
     this.channels = [];
     this.sends = {};
     this.fxSends = {};
+    this.effects = {};
   }
 
   strip(id: string): ChannelState | undefined {
@@ -119,6 +122,29 @@ class MixerStore {
       await mixerClient.setFxSendTap(id, fx, tap);
     } catch (e) {
       send.tap = before;
+      this.error = errorMessage(e);
+    }
+  }
+
+  async loadEffects(): Promise<void> {
+    const session = this.connected;
+    try {
+      const effects = await mixerClient.getEffects();
+      if (this.connected !== session) return;
+      for (const { fx, effect } of effects) this.effects[fx] = effect;
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
+  async setEffect(fx: number, effect: number): Promise<void> {
+    if (this.#locked()) return;
+    const before = this.effects[fx];
+    this.effects[fx] = effect;
+    try {
+      await mixerClient.setEffect(fx, effect);
+    } catch (e) {
+      this.effects[fx] = before;
       this.error = errorMessage(e);
     }
   }
@@ -365,6 +391,10 @@ class MixerStore {
     if (event.kind === "tap") {
       const send = this.send(event.id, event.bus);
       if (send) send.tap = event.tap;
+      return;
+    }
+    if (event.kind === "fxtype") {
+      this.effects[event.fx] = event.effect;
       return;
     }
     if (event.kind === "fxsend") {

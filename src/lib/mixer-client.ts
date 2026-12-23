@@ -7,6 +7,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
   ChannelState,
+  EffectState,
   FxSendState,
   Link,
   MixerEvent,
@@ -144,6 +145,15 @@ export const mixerClient = {
 
   setFxSendTap(id: string, fx: number, tap: number): Promise<void> {
     return invoke("set_fx_send_tap", { id, fx, tap });
+  },
+
+  getEffects(): Promise<EffectState[]> {
+    return invoke("get_effects");
+  },
+
+  /** Carga un algoritmo (0..60) en un procesador. */
+  setEffect(fx: number, effect: number): Promise<void> {
+    return invoke("set_effect", { fx, effect });
   },
 
   serverStart(): Promise<ServerInfo> {

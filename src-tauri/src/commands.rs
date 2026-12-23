@@ -16,7 +16,8 @@ use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
     finite_db, parse_bus, parse_source, parse_strip, strip_id, ChannelStateDto, DeviceDto,
-    FxSendDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, SendDto, ServerDto,
+    EffectDto, FxSendDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, SendDto,
+    ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -326,6 +327,28 @@ pub async fn set_fx_send_tap(
         .set_tap(channel, fx, tap)
         .await
         .map_err(msg)
+}
+
+/// Spec 036. El algoritmo de cada procesador.
+#[tauri::command]
+pub async fn get_effects(state: State<'_, AppState>) -> CmdResult<Vec<EffectDto>> {
+    let session = state.session().await?;
+    let effects = session.fx_rack.effects().await.map_err(msg)?;
+    Ok(effects
+        .into_iter()
+        .map(|(fx, effect)| EffectDto {
+            fx: fx.number(),
+            effect: effect.index(),
+        })
+        .collect())
+}
+
+/// Spec 036.
+#[tauri::command]
+pub async fn set_effect(state: State<'_, AppState>, fx: u8, effect: u8) -> CmdResult<()> {
+    let session = state.session().await?;
+    let fx = FxId::new(fx).map_err(msg)?;
+    session.fx_rack.load(fx, effect).await.map_err(msg)
 }
 
 async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {

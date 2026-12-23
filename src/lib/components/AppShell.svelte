@@ -7,6 +7,7 @@
   import { nav } from "../stores/nav.svelte";
   import ChannelStrip from "./ChannelStrip.svelte";
   import ChannelView from "./ChannelView.svelte";
+  import EffectsView from "./EffectsView.svelte";
   import MixerView from "./MixerView.svelte";
   import MonitorView from "./MonitorView.svelte";
   import MusiciansView from "./MusiciansView.svelte";
@@ -42,6 +43,8 @@
       <ChannelView />
     {:else if current === "monitors"}
       <MonitorView />
+    {:else if current === "effects"}
+      <EffectsView />
     {:else if current === "musicians"}
       <MusiciansView />
     {:else if current === "tools"}
