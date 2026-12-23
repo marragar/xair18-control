@@ -15,6 +15,8 @@ class NavStore {
   layer = $state<LayerId>("inputs");
   /** Bus cuyos envios mueven los faders de "Mezcla"; null = el fader principal. */
   sendBus = $state<number | null>(null);
+  /** Bus que se ve en "Escuchas" (spec 047). */
+  monitorBus = $state(1);
   /** Por donde iba el desplazamiento de cada capa (spec 019). */
   readonly scroll: Partial<Record<LayerId, number>> = {};
 

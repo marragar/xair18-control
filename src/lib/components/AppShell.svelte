@@ -8,6 +8,7 @@
   import ChannelStrip from "./ChannelStrip.svelte";
   import ChannelView from "./ChannelView.svelte";
   import MixerView from "./MixerView.svelte";
+  import MonitorView from "./MonitorView.svelte";
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
   import SectionNav from "./SectionNav.svelte";
@@ -37,6 +38,8 @@
       <MixerView />
     {:else if current === "channel"}
       <ChannelView />
+    {:else if current === "monitors"}
+      <MonitorView />
     {:else if current === "settings"}
       <SettingsView />
     {:else if current === "more"}
