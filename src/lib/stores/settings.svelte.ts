@@ -17,6 +17,14 @@ export interface Settings {
   myLayer: string[];
   /** Bus en cuya escucha esta bloqueado el dispositivo; 0 = sin bloqueo (spec 048). */
   lockedBus: number;
+  /** Quien usa el dispositivo: el de un musico entra directo a su escucha (spec 049). */
+  role: "tecnico" | "musico";
+  /** Recordar la mesa y el bus. */
+  remember: boolean;
+  /** IP de la ultima mesa; "" = ninguna. */
+  lastMixer: string;
+  /** Escucha de este dispositivo, 1..6. */
+  myBus: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +38,10 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmPhantom: true,
   myLayer: [],
   lockedBus: 0,
+  role: "tecnico",
+  remember: true,
+  lastMixer: "",
+  myBus: 1,
 };
 
 export const CHOICES = {
@@ -48,14 +60,27 @@ export const CHOICES = {
     ["normal", "Normal"],
     ["ancho", "Ancho"],
   ],
+  role: [
+    ["tecnico", "Técnico"],
+    ["musico", "Músico"],
+  ],
+  myBus: [
+    [1, "B1"],
+    [2, "B2"],
+    [3, "B3"],
+    [4, "B4"],
+    [5, "B5"],
+    [6, "B6"],
+  ],
 } as const;
 
 const KEY = "xair-control.settings";
 
 function fits(key: keyof Settings, value: unknown): boolean {
-  if (key === "theme" || key === "accent" || key === "stripWidth") {
-    return CHOICES[key].some(([choice]) => choice === value);
+  if (key in CHOICES) {
+    return CHOICES[key as keyof typeof CHOICES].some(([choice]) => choice === value);
   }
+  if (key === "lastMixer") return typeof value === "string";
   if (key === "myLayer") {
     return Array.isArray(value) && value.every((id) => typeof id === "string");
   }
@@ -98,6 +123,7 @@ class SettingsStore {
 
   set<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.values[key] = value;
+    if (key === "remember" && !value) this.values.lastMixer = "";
     apply(this.values);
     try {
       localStorage.setItem(KEY, JSON.stringify(this.values));
