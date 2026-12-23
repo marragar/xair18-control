@@ -108,10 +108,8 @@ async fn forward_events(app: AppHandle, next: NextMixerEvent<OscMixer>) {
     loop {
         match next.execute().await {
             Ok(event) => {
-                if let Some(dto) = MixerEventDto::from_event(&event) {
-                    // Si no hay ventana escuchando no es un error.
-                    let _ = app.emit(MIXER_EVENT, dto);
-                }
+                // Si no hay ventana escuchando no es un error.
+                let _ = app.emit(MIXER_EVENT, MixerEventDto::from_event(&event));
             }
             Err(AppError::Port(PortError::NotConnected)) => break,
             // Errores puntuales: pausa breve para no girar en vacio.

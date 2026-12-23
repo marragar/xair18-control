@@ -293,3 +293,18 @@ async fn strips_include_six_buses_with_their_link() {
         .collect();
     assert_eq!(linked, [true, false, false, false, false, false]);
 }
+
+#[tokio::test]
+async fn strips_include_aux_in_and_the_four_fx_returns() {
+    let strips = GetStrips::new(Arc::new(FakeMixer::new()))
+        .execute()
+        .await
+        .unwrap();
+    let ids: Vec<ChannelId> = strips.iter().map(|(id, _)| *id).collect();
+
+    assert!(ids.contains(&ChannelId::aux_return()));
+    for n in 1..=4 {
+        assert!(ids.contains(&ChannelId::fx_return(n).unwrap()));
+    }
+    assert_eq!(ids.len(), 16 + 1 + 4 + 6 + 1);
+}

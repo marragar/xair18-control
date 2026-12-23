@@ -83,6 +83,8 @@ impl ChannelId {
     pub fn strips() -> impl Iterator<Item = Self> {
         (1..=INPUT_CHANNELS)
             .map(|n| Self(ChannelKind::Input(n)))
+            .chain([Self::aux_return()])
+            .chain((1..=FX_RETURNS).map(|n| Self(ChannelKind::FxReturn(n))))
             .chain((1..=BUSES).map(|n| Self(ChannelKind::Bus(n))))
             .chain([Self::main()])
     }

@@ -80,7 +80,7 @@ pub async fn get_strips(state: State<'_, AppState>) -> CmdResult<Vec<ChannelStat
     let strips = session.get_strips.execute().await.map_err(msg)?;
     Ok(strips
         .iter()
-        .filter_map(|(channel, snapshot)| Some(ChannelStateDto::new(strip_id(*channel)?, snapshot)))
+        .map(|(channel, snapshot)| ChannelStateDto::new(strip_id(*channel), snapshot))
         .collect())
 }
 

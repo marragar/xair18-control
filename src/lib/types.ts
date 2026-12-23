@@ -8,7 +8,7 @@ export interface MixerInfo {
 }
 
 export interface ChannelState {
-  /** Identificador de tira: `ch1`..`ch16`, `bus1`..`bus6` o `lr`. */
+  /** Identificador de tira: `ch1`..`ch16`, `aux`, `fx1`..`fx4`, `bus1`..`bus6` o `lr`. */
   id: string;
   /** Normalizado 0..1. */
   fader: number;

@@ -24,20 +24,21 @@ impl From<&MixerInfo> for MixerInfoDto {
     }
 }
 
-/// Identificador de tira en el frontend: `ch1`..`ch16`, `bus1`..`bus6` y `lr`. `None` si la
-/// tira todavia no se muestra.
-pub fn strip_id(channel: ChannelId) -> Option<String> {
+/// Identificador de tira en el frontend: `ch1`..`ch16`, `aux`, `fx1`..`fx4`,
+/// `bus1`..`bus6` y `lr`.
+pub fn strip_id(channel: ChannelId) -> String {
     match channel.kind() {
-        ChannelKind::Input(n) => Some(format!("ch{n}")),
-        ChannelKind::Main => Some("lr".to_owned()),
-        ChannelKind::Bus(n) => Some(format!("bus{n}")),
-        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
+        ChannelKind::Input(n) => format!("ch{n}"),
+        ChannelKind::AuxReturn => "aux".to_owned(),
+        ChannelKind::FxReturn(n) => format!("fx{n}"),
+        ChannelKind::Bus(n) => format!("bus{n}"),
+        ChannelKind::Main => "lr".to_owned(),
     }
 }
 
 pub fn parse_strip(id: &str) -> Result<ChannelId, String> {
     ChannelId::strips()
-        .find(|c| strip_id(*c).as_deref() == Some(id))
+        .find(|c| strip_id(*c) == id)
         .ok_or_else(|| format!("tira desconocida: {id}"))
 }
 
@@ -113,38 +114,37 @@ pub enum MixerEventDto {
 }
 
 impl MixerEventDto {
-    /// `None` si la tira no se muestra.
-    pub fn from_event(event: &MixerEvent) -> Option<Self> {
+    pub fn from_event(event: &MixerEvent) -> Self {
         match *event {
-            MixerEvent::FaderChanged { channel, fader } => Some(Self::Fader {
-                id: strip_id(channel)?,
+            MixerEvent::FaderChanged { channel, fader } => Self::Fader {
+                id: strip_id(channel),
                 fader: fader.value(),
                 db: finite_db(fader),
-            }),
-            MixerEvent::MuteChanged { channel, mute } => Some(Self::Mute {
-                id: strip_id(channel)?,
+            },
+            MixerEvent::MuteChanged { channel, mute } => Self::Mute {
+                id: strip_id(channel),
                 muted: mute.is_muted(),
-            }),
-            MixerEvent::NameChanged { channel, ref name } => Some(Self::Name {
-                id: strip_id(channel)?,
+            },
+            MixerEvent::NameChanged { channel, ref name } => Self::Name {
+                id: strip_id(channel),
                 name: name.as_str().to_owned(),
-            }),
-            MixerEvent::ColorChanged { channel, color } => Some(Self::Color {
-                id: strip_id(channel)?,
+            },
+            MixerEvent::ColorChanged { channel, color } => Self::Color {
+                id: strip_id(channel),
                 color: color.index(),
-            }),
-            MixerEvent::PanChanged { channel, pan } => Some(Self::Pan {
-                id: strip_id(channel)?,
+            },
+            MixerEvent::PanChanged { channel, pan } => Self::Pan {
+                id: strip_id(channel),
                 pan: pan.value(),
-            }),
-            MixerEvent::SoloChanged { channel, on } => Some(Self::Solo {
-                id: strip_id(channel)?,
+            },
+            MixerEvent::SoloChanged { channel, on } => Self::Solo {
+                id: strip_id(channel),
                 on,
-            }),
-            MixerEvent::BusLinkChanged { channel, linked } => Some(Self::Link {
-                id: strip_id(channel)?,
+            },
+            MixerEvent::BusLinkChanged { channel, linked } => Self::Link {
+                id: strip_id(channel),
                 linked,
-            }),
+            },
         }
     }
 }
