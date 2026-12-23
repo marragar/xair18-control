@@ -11,12 +11,12 @@ use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, State};
 use xair_application::Grant;
-use xair_domain::{BusId, Fader};
+use xair_domain::{BusId, Fader, FxId};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
     finite_db, parse_bus, parse_source, parse_strip, strip_id, ChannelStateDto, DeviceDto,
-    InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, SendDto, ServerDto,
+    FxSendDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, SendDto, ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -265,6 +265,65 @@ pub async fn set_send_tap(
     session
         .set_send_tap
         .execute(channel, bus, tap)
+        .await
+        .map_err(msg)
+}
+
+/// Spec 028. Lo que manda una tira a cada efecto.
+#[tauri::command]
+pub async fn get_channel_fx_sends(
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<Vec<FxSendDto>> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let sends = session.fx_sends.of_channel(channel).await.map_err(msg)?;
+    Ok(sends.iter().map(FxSendDto::from).collect())
+}
+
+/// Spec 028. Quien manda a un efecto.
+#[tauri::command]
+pub async fn get_fx_sends(state: State<'_, AppState>, fx: u8) -> CmdResult<Vec<FxSendDto>> {
+    let session = state.session().await?;
+    let fx = FxId::new(fx).map_err(msg)?;
+    let sends = session.fx_sends.to_fx(fx).await.map_err(msg)?;
+    Ok(sends.iter().map(FxSendDto::from).collect())
+}
+
+/// Spec 028. Devuelve los dB resultantes (`null` = -inf).
+#[tauri::command]
+pub async fn set_fx_send_level(
+    state: State<'_, AppState>,
+    id: String,
+    fx: u8,
+    value: f32,
+) -> CmdResult<Option<f32>> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let fx = FxId::new(fx).map_err(msg)?;
+    let level = Fader::new(value).map_err(msg)?;
+    session
+        .fx_sends
+        .set_level(channel, fx, level)
+        .await
+        .map_err(msg)?;
+    Ok(finite_db(level))
+}
+
+/// Spec 028.
+#[tauri::command]
+pub async fn set_fx_send_tap(
+    state: State<'_, AppState>,
+    id: String,
+    fx: u8,
+    tap: u8,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let fx = FxId::new(fx).map_err(msg)?;
+    session
+        .fx_sends
+        .set_tap(channel, fx, tap)
         .await
         .map_err(msg)
 }

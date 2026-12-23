@@ -1,7 +1,7 @@
 // Seccion visible (spec 067). La sesion con la mesa vive en mixer.svelte.ts.
 
 import type { SectionId } from "../sections";
-import type { BlockId, LayerId } from "../strips";
+import type { BlockId, LayerId, SendTarget } from "../strips";
 
 class NavStore {
   section = $state<SectionId>("mix");
@@ -13,8 +13,8 @@ class NavStore {
   block = $state<BlockId>("general");
   /** Capa de tiras que se ve en "Mezcla" (spec 016). */
   layer = $state<LayerId>("inputs");
-  /** Bus cuyos envios mueven los faders de "Mezcla"; null = el fader principal. */
-  sendBus = $state<number | null>(null);
+  /** A donde van los envios que mueven los faders de "Mezcla"; null = el fader principal. */
+  sendTo = $state<SendTarget | null>(null);
   /** Bus que se ve en "Escuchas" (spec 047). */
   monitorBus = $state(1);
   /** Por donde iba el desplazamiento de cada capa (spec 019). */
@@ -40,7 +40,7 @@ class NavStore {
   reset(): void {
     this.section = "mix";
     this.block = "general";
-    this.sendBus = null;
+    this.sendTo = null;
     this.showConnection = false;
   }
 }

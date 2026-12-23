@@ -42,6 +42,16 @@ export interface SendState {
   tap: number;
 }
 
+/** Envio de una tira a un efecto (spec 028). */
+export interface FxSendState {
+  id: string;
+  /** 1..4. */
+  fx: number;
+  level: number;
+  db: number | null;
+  tap: number;
+}
+
 /** El servidor de musicos en marcha (spec 076). */
 export interface ServerInfo {
   port: number;
@@ -101,4 +111,6 @@ export type MixerEvent =
   | { kind: "gain"; id: string; gain: number }
   | { kind: "phantom"; id: string; on: boolean }
   | { kind: "send"; id: string; bus: number; level: number; db: number | null }
-  | { kind: "tap"; id: string; bus: number; tap: number };
+  | { kind: "tap"; id: string; bus: number; tap: number }
+  | { kind: "fxsend"; id: string; fx: number; level: number; db: number | null }
+  | { kind: "fxtap"; id: string; fx: number; tap: number };

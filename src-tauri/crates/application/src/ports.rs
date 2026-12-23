@@ -12,7 +12,7 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, FxId, Gain, MixerInfo, Mute, Pan, SendTap,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -91,6 +91,16 @@ pub enum MixerEvent {
     SendTapChanged {
         channel: ChannelId,
         bus: BusId,
+        tap: SendTap,
+    },
+    FxSendLevelChanged {
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    },
+    FxSendTapChanged {
+        channel: ChannelId,
+        fx: FxId,
         tap: SendTap,
     },
 }
@@ -217,6 +227,33 @@ pub trait MixerPort: Send + Sync {
         &self,
         channel: ChannelId,
         bus: BusId,
+    ) -> impl Future<Output = Result<SendTap, PortError>> + Send;
+
+    /// Cuanto manda `channel` al efecto `fx`.
+    fn set_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+    ) -> impl Future<Output = Result<Fader, PortError>> + Send;
+
+    fn set_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
     ) -> impl Future<Output = Result<SendTap, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente

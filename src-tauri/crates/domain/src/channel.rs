@@ -119,6 +119,12 @@ impl ChannelId {
         )
     }
 
+    /// Entradas y aux in mandan a los efectos. Los retornos no: un efecto
+    /// alimentandose a si mismo se acopla (spec 028).
+    pub const fn has_fx_sends(self) -> bool {
+        matches!(self.0, ChannelKind::Input(_) | ChannelKind::AuxReturn)
+    }
+
     /// Si la app ofrece solo en esta tira (spec 014). De momento las entradas:
     /// es lo unico cuya numeracion en la mesa esta comprobada.
     pub const fn has_solo(self) -> bool {

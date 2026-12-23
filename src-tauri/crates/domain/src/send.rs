@@ -1,4 +1,4 @@
-use crate::{ChannelId, DomainError, BUSES};
+use crate::{ChannelId, DomainError, BUSES, FX_RETURNS};
 
 /// Uno de los 6 buses como destino de un envio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -24,6 +24,35 @@ impl BusId {
     /// La tira del propio bus.
     pub fn channel(self) -> Result<ChannelId, DomainError> {
         ChannelId::bus(self.0)
+    }
+}
+
+/// Uno de los 4 procesadores de efectos, como destino de un envio (spec 028).
+/// Aparte de [`BusId`] a proposito: lo que se puede hacer con un bus (enlazar,
+/// copiar, darselo a un musico) no vale para un efecto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FxId(u8);
+
+impl FxId {
+    pub fn new(number: u8) -> Result<Self, DomainError> {
+        if (1..=FX_RETURNS).contains(&number) {
+            Ok(Self(number))
+        } else {
+            Err(DomainError::ChannelOutOfRange {
+                kind: "fx",
+                number,
+                max: FX_RETURNS,
+            })
+        }
+    }
+
+    pub const fn number(self) -> u8 {
+        self.0
+    }
+
+    /// Los cuatro, en orden.
+    pub fn all() -> impl Iterator<Item = Self> {
+        (1..=FX_RETURNS).map(Self)
     }
 }
 
@@ -71,6 +100,14 @@ mod tests {
         assert!(BusId::new(0).is_err());
         assert!(BusId::new(6).is_ok());
         assert!(BusId::new(7).is_err());
+    }
+
+    #[test]
+    fn fx_is_validated() {
+        assert!(FxId::new(0).is_err());
+        assert!(FxId::new(4).is_ok());
+        assert!(FxId::new(5).is_err());
+        assert_eq!(FxId::all().count(), 4);
     }
 
     #[test]

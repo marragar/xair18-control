@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind};
+use xair_domain::{BusId, ChannelId, ChannelKind, FxId, BUSES};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +64,24 @@ pub(crate) fn send(channel: ChannelId, bus: BusId, param: &str) -> String {
     format!("{}/mix/{:02}/{param}", prefix(channel), bus.number())
 }
 
-/// Los envios 07..10 son a efectos (spec 028) y aqui no se reconocen.
+/// Parametro de un envio a efecto: en la mesa siguen a los de los buses, del
+/// 07 al 10.
+pub(crate) fn fx_send(channel: ChannelId, fx: FxId, param: &str) -> String {
+    format!("{}/mix/{:02}/{param}", prefix(channel), BUSES + fx.number())
+}
+
+pub(crate) fn parse_fx_send(addr: &str) -> Option<(ChannelId, FxId, &str)> {
+    let (rest, param) = addr.rsplit_once('/')?;
+    let (strip, number) = rest.rsplit_once("/mix/")?;
+    if number.len() != 2 {
+        return None;
+    }
+    let channel = parse_prefix(strip).filter(|c| c.has_fx_sends())?;
+    let fx = number.parse::<u8>().ok()?.checked_sub(BUSES)?;
+    Some((channel, FxId::new(fx).ok()?, param))
+}
+
+/// Los envios 07..10 son a efectos ([`parse_fx_send`]) y aqui no se reconocen.
 pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     let (rest, param) = addr.rsplit_once('/')?;
     let (strip, number) = rest.rsplit_once("/mix/")?;
@@ -230,6 +247,25 @@ mod tests {
         assert_eq!(parse("/rtn/5/mix/on"), None);
         assert_eq!(parse("/ch/01/config/insrc"), None);
         assert_eq!(parse("/xinfo"), None);
+    }
+
+    #[test]
+    fn fx_send_addresses_follow_the_bus_ones() {
+        let ch = ChannelId::input(3).unwrap();
+        let fx = FxId::new(1).unwrap();
+        assert_eq!(fx_send(ch, fx, "level"), "/ch/03/mix/07/level");
+        assert_eq!(
+            parse_fx_send("/ch/03/mix/07/level"),
+            Some((ch, fx, "level"))
+        );
+        assert_eq!(
+            parse_fx_send("/rtn/aux/mix/10/tap"),
+            Some((ChannelId::aux_return(), FxId::new(4).unwrap(), "tap"))
+        );
+        // A un bus, fuera de rango o desde un retorno de efectos.
+        assert_eq!(parse_fx_send("/ch/03/mix/06/level"), None);
+        assert_eq!(parse_fx_send("/ch/03/mix/11/level"), None);
+        assert_eq!(parse_fx_send("/rtn/1/mix/07/level"), None);
     }
 
     #[test]

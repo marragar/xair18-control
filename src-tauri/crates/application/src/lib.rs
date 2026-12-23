@@ -6,6 +6,7 @@
 
 pub mod access;
 mod error;
+pub mod fx;
 pub mod mixes;
 pub mod observed;
 pub mod ports;
@@ -13,6 +14,7 @@ pub mod use_cases;
 
 pub use access::{Grant, MusicianMix, Nudge, StripLabel};
 pub use error::AppError;
+pub use fx::{FxSendState, FxSends};
 pub use mixes::{Link, LinkMode, Links, MixSource, TechnicianMix};
 pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
