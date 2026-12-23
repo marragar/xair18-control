@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
 
-use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort};
+use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
 
 /// Spec: `specs/001-discovery`.
 #[derive(Debug)]
@@ -106,7 +106,8 @@ pub struct ChannelSnapshot {
     pub mute: Mute,
     pub name: ChannelName,
     pub color: ChannelColor,
-    pub pan: Pan,
+    /// `None` si la tira no tiene paneo o la mesa no lo dice.
+    pub pan: Option<Pan>,
     /// `None` si la tira no tiene solo.
     pub solo: Option<bool>,
 }
@@ -122,12 +123,29 @@ impl<M: MixerPort> GetChannelState<M> {
         Self { mixer }
     }
 
+    /// Fader y mute son imprescindibles. En las tiras que no son entradas, cuyas
+    /// direcciones no estan todas comprobadas, lo demas se rellena con valores
+    /// vacios si la mesa no responde.
     pub async fn execute(&self, channel: ChannelId) -> Result<ChannelSnapshot, AppError> {
         let fader = self.mixer.get_fader(channel).await?;
         let mute = self.mixer.get_mute(channel).await?;
-        let name = self.mixer.get_name(channel).await?;
-        let color = self.mixer.get_color(channel).await?;
-        let pan = self.mixer.get_pan(channel).await?;
+        let optional = !channel.is_input();
+        let name = match self.mixer.get_name(channel).await {
+            Err(PortError::Timeout) if optional => ChannelName::new("")?,
+            other => other?,
+        };
+        let color = match self.mixer.get_color(channel).await {
+            Err(PortError::Timeout) if optional => ChannelColor::default(),
+            other => other?,
+        };
+        let pan = if channel.has_pan() {
+            match self.mixer.get_pan(channel).await {
+                Err(PortError::Timeout) if optional => None,
+                other => Some(other?),
+            }
+        } else {
+            None
+        };
         let solo = if channel.has_solo() {
             Some(self.mixer.get_solo(channel).await?)
         } else {
@@ -141,6 +159,34 @@ impl<M: MixerPort> GetChannelState<M> {
             pan,
             solo,
         })
+    }
+}
+
+/// Spec: `specs/017-master-lr`. El estado de toda la mesa.
+#[derive(Debug)]
+pub struct GetStrips<M> {
+    state: GetChannelState<M>,
+}
+
+impl<M: MixerPort> GetStrips<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self {
+            state: GetChannelState::new(mixer),
+        }
+    }
+
+    /// Las entradas tienen que responder todas. Cualquier otra tira que no
+    /// conteste se omite, para no dejar sin conexion por una direccion que la
+    /// mesa no tenga.
+    pub async fn execute(&self) -> Result<Vec<(ChannelId, ChannelSnapshot)>, AppError> {
+        let mut out = Vec::new();
+        for channel in ChannelId::strips() {
+            match self.state.execute(channel).await {
+                Err(AppError::Port(PortError::Timeout)) if !channel.is_input() => {}
+                other => out.push((channel, other?)),
+            }
+        }
+        Ok(out)
     }
 }
 

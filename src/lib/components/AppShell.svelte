@@ -3,7 +3,9 @@
   import { MediaQuery } from "svelte/reactivity";
   import { SECTIONS } from "../sections";
   import type { SectionId } from "../sections";
+  import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import ChannelStrip from "./ChannelStrip.svelte";
   import ChannelView from "./ChannelView.svelte";
   import MixerView from "./MixerView.svelte";
   import MoreView from "./MoreView.svelte";
@@ -17,6 +19,9 @@
   let current = $derived<SectionId>(
     !narrow.current && nav.section === "more" ? "mix" : nav.section,
   );
+
+  // Spec 017: en ancho, el master queda fijo a la derecha en todas las secciones.
+  const master = $derived(mixer.strip("lr"));
 </script>
 
 <TopBar title={SECTIONS[current].title} />
@@ -37,6 +42,12 @@
       <PendingView />
     {/if}
   </main>
+
+  {#if !narrow.current && master}
+    <aside aria-label="Principal">
+      <ChannelStrip channel={master} />
+    </aside>
+  {/if}
 
   {#if narrow.current}
     <SectionNav {current} bottom={true} />
@@ -59,6 +70,15 @@
     min-width: 0;
     min-height: 0;
     padding: 12px;
+  }
+  aside {
+    flex: none;
+    display: flex;
+    width: 116px;
+    padding: 12px 12px 12px 0;
+  }
+  aside > :global(.strip) {
+    flex: 1;
   }
   .narrow main {
     padding: 8px;

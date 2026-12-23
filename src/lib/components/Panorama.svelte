@@ -7,7 +7,10 @@
   import { stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
-  let { channels }: { channels: ChannelState[] } = $props();
+  let { channels: all }: { channels: ChannelState[] } = $props();
+
+  type Panned = ChannelState & { pan: number };
+  const channels = $derived(all.filter((c): c is Panned => c.pan !== null));
 
   const CHIP = 92;
   const ROW = 30;
@@ -51,7 +54,7 @@
     frozen = null;
   }
 
-  function nudge(event: KeyboardEvent, c: ChannelState): void {
+  function nudge(event: KeyboardEvent, c: Panned): void {
     const by = event.key === "ArrowLeft" ? -0.02 : event.key === "ArrowRight" ? 0.02 : 0;
     if (!by) return;
     event.preventDefault();

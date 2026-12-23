@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app controla el master por `/lr` (spec 017). Direcciones sin verificar.
 * **Update**: solo de las entradas y «quitar solos» en la app (spec 014). Sin probar con la mesa.
 * **Update**: la app lee y escribe el paneo de las entradas (spec 013). La escritura no se ha probado con la mesa.
 * **Update**: la app lee y escribe nombre y color de las entradas (spec 012). La escritura no se ha probado con la mesa.

@@ -5,7 +5,7 @@
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import PanControl from "./PanControl.svelte";
-  import { stripLabel, stripTitle } from "../strips";
+  import { defaultName, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
   let { channel }: { channel: ChannelState } = $props();
@@ -26,6 +26,7 @@
 
   const color = $derived(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]);
   const title = $derived(stripTitle(channel.id));
+  const name = $derived(channel.name || defaultName(channel.id));
 
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
   // eventos de la mesa quedarian ignorados para este canal.
@@ -40,12 +41,17 @@
     onclick={() => nav.openChannel(channel.id)}
   >
     <span class="number mono">{stripLabel(channel.id)}</span>
-    {#if channel.name}
-      <span class="name">{channel.name}</span>
+    {#if name}
+      <span class="name">{name}</span>
     {/if}
   </button>
 
-  <PanControl {channel} />
+  <!-- Los huecos alinean la escala del LR con la de las demas tiras. -->
+  {#if channel.pan !== null}
+    <PanControl {channel} />
+  {:else}
+    <div class="pan-gap"></div>
+  {/if}
 
   <div class="fader">
     <div class="scale mono" aria-hidden="true">
@@ -83,6 +89,8 @@
     >
       Solo
     </button>
+  {:else}
+    <div class="solo-gap"></div>
   {/if}
 
   <button
@@ -144,6 +152,14 @@
   }
   .muted .head {
     opacity: 0.62;
+  }
+  .pan-gap {
+    flex: none;
+    height: 40px;
+  }
+  .solo-gap {
+    flex: none;
+    height: 40px;
   }
   .fader {
     position: relative;
@@ -242,6 +258,12 @@
   }
 
   @media (max-width: 699.98px) {
+    .pan-gap {
+      height: 58px;
+    }
+    .solo-gap {
+      height: 44px;
+    }
     .strip {
       flex: 0 0 78px;
     }

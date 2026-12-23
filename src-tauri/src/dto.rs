@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 use xair_application::{ChannelSnapshot, MixerEvent};
-use xair_domain::{ChannelId, ChannelKind, DomainError, Fader, MixerInfo, INPUT_CHANNELS};
+use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MixerInfoDto {
@@ -24,24 +24,18 @@ impl From<&MixerInfo> for MixerInfoDto {
     }
 }
 
-/// Identificador de tira en el frontend: `ch1`..`ch16`. `None` si la tira
-/// todavia no se muestra.
+/// Identificador de tira en el frontend: `ch1`..`ch16` y `lr`. `None` si la
+/// tira todavia no se muestra.
 pub fn strip_id(channel: ChannelId) -> Option<String> {
     match channel.kind() {
         ChannelKind::Input(n) => Some(format!("ch{n}")),
+        ChannelKind::Main => Some("lr".to_owned()),
         ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
     }
 }
 
-/// Las tiras que se muestran, en orden.
-pub fn strips() -> Result<Vec<ChannelId>, DomainError> {
-    (1..=INPUT_CHANNELS).map(ChannelId::input).collect()
-}
-
 pub fn parse_strip(id: &str) -> Result<ChannelId, String> {
-    strips()
-        .map_err(|e| e.to_string())?
-        .into_iter()
+    ChannelId::strips()
         .find(|c| strip_id(*c).as_deref() == Some(id))
         .ok_or_else(|| format!("tira desconocida: {id}"))
 }
@@ -57,8 +51,8 @@ pub struct ChannelStateDto {
     pub name: String,
     /// Indice de color de la mesa, `0..=15`.
     pub color: u8,
-    /// 0 = izquierda, 0.5 = centro, 1 = derecha.
-    pub pan: f32,
+    /// 0 = izquierda, 0.5 = centro, 1 = derecha. `None` si no tiene paneo.
+    pub pan: Option<f32>,
     /// `None` (null en JSON) si la tira no tiene solo.
     pub solo: Option<bool>,
 }
@@ -72,7 +66,7 @@ impl ChannelStateDto {
             muted: snapshot.mute.is_muted(),
             name: snapshot.name.as_str().to_owned(),
             color: snapshot.color.index(),
-            pan: snapshot.pan.value(),
+            pan: snapshot.pan.map(Pan::value),
             solo: snapshot.solo,
         }
     }

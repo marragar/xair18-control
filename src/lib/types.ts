@@ -8,7 +8,7 @@ export interface MixerInfo {
 }
 
 export interface ChannelState {
-  /** Identificador de tira: `ch1`..`ch16`. */
+  /** Identificador de tira: `ch1`..`ch16` o `lr`. */
   id: string;
   /** Normalizado 0..1. */
   fader: number;
@@ -18,8 +18,8 @@ export interface ChannelState {
   name: string;
   /** Indice de color de la mesa, 0..15. */
   color: number;
-  /** 0 = izquierda, 0.5 = centro, 1 = derecha. */
-  pan: number;
+  /** 0 = izquierda, 0.5 = centro, 1 = derecha. null = sin paneo. */
+  pan: number | null;
   /** null = la tira no tiene solo. */
   solo: boolean | null;
 }

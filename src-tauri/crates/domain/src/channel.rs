@@ -17,6 +17,8 @@ pub enum ChannelKind {
     AuxReturn,
     /// Retorno de efectos 1..=4.
     FxReturn(u8),
+    /// Master L/R.
+    Main,
 }
 
 /// Identificador validado de un canal del mezclador.
@@ -55,6 +57,27 @@ impl ChannelId {
         }
     }
 
+    /// Master L/R.
+    pub const fn main() -> Self {
+        Self(ChannelKind::Main)
+    }
+
+    /// Las tiras que la app muestra, en orden.
+    pub fn strips() -> impl Iterator<Item = Self> {
+        (1..=INPUT_CHANNELS)
+            .map(|n| Self(ChannelKind::Input(n)))
+            .chain([Self::main()])
+    }
+
+    pub const fn is_input(self) -> bool {
+        matches!(self.0, ChannelKind::Input(_))
+    }
+
+    /// El paneo del master queda fuera (spec 017).
+    pub const fn has_pan(self) -> bool {
+        !matches!(self.0, ChannelKind::Main)
+    }
+
     pub const fn kind(self) -> ChannelKind {
         self.0
     }
@@ -72,6 +95,7 @@ impl fmt::Display for ChannelId {
             ChannelKind::Input(n) => write!(f, "Ch {n:02}"),
             ChannelKind::AuxReturn => write!(f, "Aux"),
             ChannelKind::FxReturn(n) => write!(f, "FX {n}"),
+            ChannelKind::Main => write!(f, "LR"),
         }
     }
 }

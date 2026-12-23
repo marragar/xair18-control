@@ -3,7 +3,7 @@
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
-  import { stripLabel, stripTitle } from "../strips";
+  import { defaultName, stripLabel, stripTitle } from "../strips";
 
   const channel = $derived(mixer.strip(nav.selected) ?? mixer.channels[0]);
 
@@ -25,7 +25,7 @@
         onchange={(e) => (nav.selected = e.currentTarget.value)}
       >
         {#each mixer.channels as c (c.id)}
-          <option value={c.id}>{stripLabel(c.id)} {c.name}</option>
+          <option value={c.id}>{stripLabel(c.id)} {c.name || defaultName(c.id)}</option>
         {/each}
       </select>
       <button aria-label="Canal siguiente" onclick={() => step(1)}>›</button>
