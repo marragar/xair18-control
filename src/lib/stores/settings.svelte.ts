@@ -1,15 +1,63 @@
 // Ajustes de la app, guardados en el dispositivo (specs 019 y 070).
 
 export interface Settings {
+  theme: "noche" | "escenario" | "dia";
+  /** Color de seleccion. */
+  accent: "verde" | "azul" | "naranja";
+  stripWidth: "estrecho" | "normal" | "ancho";
+  /** Escala de dB junto al fader. */
+  dbScale: boolean;
+  /** El fader solo se mueve si se agarra el mando. */
+  guardFaders: boolean;
+  /** Pasos mas pequenos con las flechas del teclado. */
+  fineKeys: boolean;
+  doubleTapZero: boolean;
+  confirmPhantom: boolean;
   /** Identificadores de las tiras de "Mi capa" (spec 019). */
   myLayer: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  theme: "noche",
+  accent: "verde",
+  stripWidth: "normal",
+  dbScale: true,
+  guardFaders: true,
+  fineKeys: false,
+  doubleTapZero: true,
+  confirmPhantom: true,
   myLayer: [],
 };
 
+export const CHOICES = {
+  theme: [
+    ["noche", "Noche"],
+    ["escenario", "Escenario"],
+    ["dia", "Día"],
+  ],
+  accent: [
+    ["verde", "Verde"],
+    ["azul", "Azul"],
+    ["naranja", "Naranja"],
+  ],
+  stripWidth: [
+    ["estrecho", "Estrecho"],
+    ["normal", "Normal"],
+    ["ancho", "Ancho"],
+  ],
+} as const;
+
 const KEY = "xair-control.settings";
+
+function fits(key: keyof Settings, value: unknown): boolean {
+  if (key === "theme" || key === "accent" || key === "stripWidth") {
+    return CHOICES[key].some(([choice]) => choice === value);
+  }
+  if (key === "myLayer") {
+    return Array.isArray(value) && value.every((id) => typeof id === "string");
+  }
+  return typeof value === "boolean";
+}
 
 /** Lo guardado puede ser de otra version o estar roto: solo se toma lo que encaja. */
 function load(): Settings {
@@ -19,8 +67,7 @@ function load(): Settings {
     if (typeof saved !== "object" || saved === null) return out;
     for (const key of Object.keys(out) as (keyof Settings)[]) {
       const value = (saved as Record<string, unknown>)[key];
-      const sameKind = typeof value === typeof out[key] && Array.isArray(value) === Array.isArray(out[key]);
-      if (sameKind) Object.assign(out, { [key]: value });
+      if (fits(key, value)) Object.assign(out, { [key]: value });
     }
   } catch {
     // Sin almacenamiento o con datos ilegibles: valores por defecto.
@@ -28,11 +75,24 @@ function load(): Settings {
   return out;
 }
 
+/** El aspecto se aplica en la raiz del documento; los colores, en app.css. */
+function apply(values: Settings): void {
+  const root = document.documentElement.dataset;
+  root.theme = values.theme;
+  root.accent = values.accent;
+  root.stripWidth = values.stripWidth;
+}
+
 class SettingsStore {
   values = $state<Settings>(load());
 
+  constructor() {
+    apply(this.values);
+  }
+
   set<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.values[key] = value;
+    apply(this.values);
     try {
       localStorage.setItem(KEY, JSON.stringify(this.values));
     } catch {

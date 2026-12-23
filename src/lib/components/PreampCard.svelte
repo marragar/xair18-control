@@ -1,6 +1,7 @@
 <script lang="ts">
   // Spec 015: ganancia de preamp y 48 V de una entrada.
   import { mixer } from "../stores/mixer.svelte";
+  import { settings } from "../stores/settings.svelte";
   import type { ChannelState } from "../types";
 
   let { channel }: { channel: ChannelState } = $props();
@@ -14,9 +15,10 @@
   }
 
   function togglePhantom(): void {
-    // Dar 48 V pide confirmacion; quitarlos, no.
+    // Dar 48 V pide confirmacion (salvo que se quite en Ajustes); quitarlos, no.
     if (channel.phantom) void mixer.setPhantom(channel.id, false);
-    else asking = true;
+    else if (settings.values.confirmPhantom) asking = true;
+    else give();
   }
 
   function give(): void {

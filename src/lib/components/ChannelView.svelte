@@ -124,13 +124,16 @@
     padding: 0;
     border: 3px solid var(--p);
     background: var(--hue);
+    /* Para que el blanco se distinga en el tema Dia. */
+    box-shadow: inset 0 0 0 1px var(--ln);
   }
   .color:hover:not(:disabled) {
     background: var(--hue);
     filter: brightness(1.15);
   }
-  .color.inverted {
-    background: var(--p2);
+  .color.inverted,
+  .color.inverted:hover:not(:disabled) {
+    background: var(--ch-inv-bg);
     box-shadow: inset 0 0 0 3px var(--hue);
   }
   .color[aria-pressed="true"] {

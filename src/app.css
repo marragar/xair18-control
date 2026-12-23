@@ -1,4 +1,5 @@
-/* Colores y controles comunes de la maqueta (spec 067). Tema Noche. */
+/* Colores y controles comunes de la maqueta (spec 067). Por defecto, tema
+   Noche; los demas temas y colores de seleccion, al final (spec 070). */
 :root {
   --bg: #0c0f0d;
   --p: #141916;
@@ -27,6 +28,9 @@
   --ch6: #4fb9c4;
   --ch7: #d9dfda;
   --ch-ink: #0b0f0c;
+  /* Fondo de la cabecera de los colores invertidos. */
+  --ch-inv-bg: var(--p2);
+  --strip-w: 68px;
 
   --font: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -165,4 +169,62 @@ button.danger:hover:not(:disabled) {
 .muted-text {
   color: var(--mu);
   font-size: 14px;
+}
+
+/* Temas y color de seleccion de la maqueta (spec 070). */
+:root[data-theme="escenario"] {
+  --bg: #000;
+  --p: #0a0a0a;
+  --p2: #171717;
+  --p3: #2b2b2b;
+  --ln: #333;
+  --tx: #fff;
+  --mu: #b8b8b8;
+  --pz: #000;
+  --cap: #fff;
+}
+
+:root[data-theme="dia"] {
+  --bg: #dfe4e0;
+  --p: #f7f9f7;
+  --p2: #e6ebe7;
+  --p3: #cfd7d1;
+  --ln: #bcc6bf;
+  --tx: #101512;
+  --mu: #4c5850;
+  --pz: #c4cdc7;
+  --cap: #1b231e;
+  --ok: #23844c;
+  --ch-inv-bg: #1b231e;
+  color-scheme: light;
+}
+
+:root[data-accent="azul"] {
+  --ac: #74b2f5;
+}
+
+:root[data-accent="naranja"] {
+  --ac: #ff9d42;
+}
+
+:root[data-strip-width="estrecho"] {
+  --strip-w: 58px;
+}
+
+:root[data-strip-width="ancho"] {
+  --strip-w: 104px;
+}
+
+@media (max-width: 699.98px) {
+  :root {
+    --strip-w: 78px;
+  }
+
+  :root[data-strip-width="estrecho"] {
+    --strip-w: 64px;
+  }
+
+  :root[data-strip-width="ancho"] {
+    --strip-w: 104px;
+  }
 }
