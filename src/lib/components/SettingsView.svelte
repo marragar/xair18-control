@@ -1,10 +1,55 @@
 <script lang="ts">
-  // Spec 019: que canales forman "Mi capa".
+  // Specs 019 y 070: ajustes guardados en el dispositivo.
   import { mixer } from "../stores/mixer.svelte";
-  import { settings } from "../stores/settings.svelte";
+  import { CHOICES, settings, type Settings } from "../stores/settings.svelte";
   import { defaultName, stripLabel } from "../strips";
 
   const choosable = $derived(mixer.channels.filter((c) => c.id !== "lr"));
+
+  type Choice = keyof typeof CHOICES;
+  type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+  type Row =
+    | { kind: "choice"; key: Choice; label: string; note?: string }
+    | { kind: "switch"; key: Switch; label: string; note?: string };
+
+  const GROUPS: { title: string; rows: Row[] }[] = [
+    {
+      title: "Aspecto",
+      rows: [
+        { kind: "choice", key: "theme", label: "Tema", note: "Día se lee mejor a pleno sol" },
+        { kind: "choice", key: "accent", label: "Color de selección" },
+        {
+          kind: "choice",
+          key: "stripWidth",
+          label: "Ancho de las tiras",
+          note: "Más anchas para dedos, más estrechas para ver todo",
+        },
+        { kind: "switch", key: "dbScale", label: "Escala de dB junto al fader" },
+      ],
+    },
+    {
+      title: "Faders",
+      rows: [
+        {
+          kind: "switch",
+          key: "guardFaders",
+          label: "Evitar saltos",
+          note: "El fader solo se mueve si agarras el mando",
+        },
+        {
+          kind: "switch",
+          key: "fineKeys",
+          label: "Ajuste fino",
+          note: "Con las flechas del teclado, pasos más pequeños",
+        },
+        { kind: "switch", key: "doubleTapZero", label: "Doble toque para ir a 0 dB" },
+      ],
+    },
+    {
+      title: "Seguridad",
+      rows: [{ kind: "switch", key: "confirmPhantom", label: "Preguntar antes de dar phantom" }],
+    },
+  ];
 
   function toggle(id: string): void {
     const mine = settings.values.myLayer;
@@ -13,6 +58,42 @@
 </script>
 
 <section class="settings">
+  {#each GROUPS as group (group.title)}
+    <div class="card">
+      <h2>{group.title}</h2>
+      {#each group.rows as row (row.key)}
+        <div class="row">
+          <span>
+            {row.label}
+            {#if row.note}<small class="muted-text">{row.note}</small>{/if}
+          </span>
+          {#if row.kind === "choice"}
+            <div class="segmented" role="group" aria-label={row.label}>
+              {#each CHOICES[row.key] as [value, text] (value)}
+                <button
+                  aria-pressed={settings.values[row.key] === value}
+                  onclick={() => settings.set(row.key, value)}
+                >
+                  {text}
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <button
+              class="switch"
+              role="switch"
+              aria-label={row.label}
+              aria-checked={settings.values[row.key]}
+              onclick={() => settings.set(row.key, !settings.values[row.key])}
+            >
+              {settings.values[row.key] ? "Sí" : "No"}
+            </button>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/each}
+
   <div class="card">
     <h2>Mi capa</h2>
     <p class="muted-text">Las tiras que quieres tener juntas en Mezcla. Se guarda en este dispositivo.</p>
@@ -43,6 +124,27 @@
     flex-direction: column;
     gap: 10px;
     max-width: 800px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
+  .row > span {
+    flex: 1 1 180px;
+  }
+  .row small {
+    display: block;
+  }
+  .switch {
+    min-width: 64px;
+  }
+  .switch[aria-checked="true"] {
+    background: var(--ac);
+    color: var(--ink);
+    font-weight: 600;
   }
   .chips {
     display: flex;

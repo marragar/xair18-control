@@ -4,6 +4,7 @@
   import { formatDb } from "../fader";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import { settings } from "../stores/settings.svelte";
   import PanControl from "./PanControl.svelte";
   import { defaultName, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
@@ -27,6 +28,64 @@
   const color = $derived(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]);
   const title = $derived(stripTitle(channel.id));
   const name = $derived(channel.name || defaultName(channel.id));
+
+  const ZERO_DB = 0.75;
+  /** Pixeles que hay que mover el mando para que empiece el arrastre. */
+  const THRESHOLD = 4;
+  const DOUBLE_TAP_MS = 350;
+
+  let input: HTMLInputElement;
+  let drag: { y: number; value: number; moved: boolean } | null = null;
+  let lastTap = -DOUBLE_TAP_MS;
+
+  function set(value: number): void {
+    mixer.setFader(channel.id, Math.min(1, Math.max(0, value)));
+  }
+
+  // Spec 070, "Evitar saltos": solo se mueve arrastrando el mando, y en
+  // relativo, para que agarrarlo por un borde no lo cambie.
+  function grab(event: PointerEvent & { currentTarget: HTMLElement }): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    input.focus({ preventScroll: true });
+    drag = { y: event.clientY, value: channel.fader, moved: false };
+    mixer.beginDrag("fader", channel.id);
+  }
+
+  function move(event: PointerEvent & { currentTarget: HTMLElement }): void {
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.abs(drag.y - event.clientY) < THRESHOLD) return;
+      drag.moved = true;
+      drag.y = event.clientY;
+      return;
+    }
+    const cap = event.currentTarget;
+    const travel = (cap.parentElement?.clientHeight ?? 0) - cap.offsetHeight;
+    if (travel > 0) set(drag.value + (drag.y - event.clientY) / travel);
+  }
+
+  function release(event: PointerEvent): void {
+    if (!drag) return;
+    const tapped = !drag.moved && event.type === "pointerup";
+    drag = null;
+    mixer.endDrag("fader", channel.id);
+    if (!tapped || !settings.values.doubleTapZero) return;
+    if (event.timeStamp - lastTap < DOUBLE_TAP_MS) {
+      lastTap = -DOUBLE_TAP_MS;
+      set(ZERO_DB);
+    } else {
+      lastTap = event.timeStamp;
+    }
+  }
+
+  function arrows(event: KeyboardEvent): void {
+    const sign = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+    if (!sign) return;
+    event.preventDefault();
+    set(channel.fader + sign * (settings.values.fineKeys ? 0.002 : 0.01));
+  }
 
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
   // eventos de la mesa quedarian ignorados para este canal.
@@ -61,14 +120,17 @@
     <div class="pan-gap"></div>
   {/if}
 
-  <div class="fader">
-    <div class="scale mono" aria-hidden="true">
-      {#each MARKS as mark (mark.top)}
-        <span style:top="{mark.top}%">{mark.label}</span>
-      {/each}
-    </div>
+  <div class={["fader", { guarded: settings.values.guardFaders }]}>
+    {#if settings.values.dbScale}
+      <div class="scale mono" aria-hidden="true">
+        {#each MARKS as mark (mark.top)}
+          <span style:top="{mark.top}%">{mark.label}</span>
+        {/each}
+      </div>
+    {/if}
     <div class="track" aria-hidden="true"></div>
     <input
+      bind:this={input}
       type="range"
       min="0"
       max="1"
@@ -77,13 +139,24 @@
       aria-label={`Fader ${title}`}
       aria-valuetext={`${formatDb(channel.db)} dB`}
       oninput={(e) => mixer.setFader(channel.id, e.currentTarget.valueAsNumber)}
+      onkeydown={arrows}
+      ondblclick={() => settings.values.doubleTapZero && set(ZERO_DB)}
       onpointerdown={() => mixer.beginDrag("fader", channel.id)}
       onpointerup={() => mixer.endDrag("fader", channel.id)}
       onpointercancel={() => mixer.endDrag("fader", channel.id)}
     />
     <!-- El mando que se ve. WebKitGTK pinta descolocado el del propio input, asi
          que el input queda invisible y solo atiende raton, dedo y teclado. -->
-    <div class="cap" style:--value={channel.fader} aria-hidden="true"></div>
+    <div
+      class="cap"
+      role="presentation"
+      style:--value={channel.fader}
+      aria-hidden="true"
+      onpointerdown={settings.values.guardFaders ? grab : undefined}
+      onpointermove={move}
+      onpointerup={release}
+      onpointercancel={release}
+    ></div>
   </div>
 
   <span class="db mono">{formatDb(channel.db)}</span>
@@ -113,7 +186,7 @@
 
 <style>
   .strip {
-    flex: 1 0 68px;
+    flex: 1 0 var(--strip-w);
     max-width: 120px;
     display: flex;
     flex-direction: column;
@@ -145,7 +218,7 @@
   }
   .head.inverted,
   .head.inverted:hover:not(:disabled) {
-    background: var(--p2);
+    background: var(--ch-inv-bg);
     color: var(--hue);
     box-shadow: inset 0 -3px var(--hue);
   }
@@ -179,6 +252,8 @@
     font-weight: 600;
     text-align: center;
     min-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
   }
   .link.empty {
     background: transparent;
@@ -261,6 +336,20 @@
     box-shadow: 0 2px 5px #000a;
     pointer-events: none;
   }
+  .guarded input[type="range"] {
+    pointer-events: none;
+  }
+  .guarded .cap {
+    pointer-events: auto;
+    touch-action: pan-x;
+    cursor: grab;
+  }
+  /* Zona para agarrar, algo mayor que el mando. */
+  .guarded .cap::before {
+    content: "";
+    position: absolute;
+    inset: -6px -8px;
+  }
   input:focus-visible + .cap {
     outline: 2px solid var(--ac);
     outline-offset: 2px;
@@ -295,7 +384,7 @@
       height: 44px;
     }
     .strip {
-      flex: 0 0 78px;
+      flex: 0 0 var(--strip-w);
     }
     .solo,
     .mute {
