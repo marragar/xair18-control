@@ -7,9 +7,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, MixerEvent,
-    MixerPort, NextMixerEvent, PortError, SetChannelColor, SetChannelFader, SetChannelName,
-    SetChannelPan, SetSolo, ToggleMute,
+    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetStrips,
+    MixerEvent, MixerPort, NextMixerEvent, PortError, SetChannelColor, SetChannelFader,
+    SetChannelName, SetChannelPan, SetSolo, ToggleMute,
 };
 use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
@@ -134,7 +134,7 @@ async fn get_channel_state_reads_fader_and_mute() {
             mute: fake.mute(ch),
             name: ChannelName::new("").unwrap(),
             color: ChannelColor::default(),
-            pan: Pan::CENTER,
+            pan: Some(Pan::CENTER),
             solo: Some(false),
         }
     );
@@ -260,4 +260,20 @@ async fn solo_only_on_inputs_and_can_be_cleared() {
 
     assert!(!fake.get_solo(one).await.unwrap());
     assert!(!fake.get_solo(two).await.unwrap());
+}
+
+#[tokio::test]
+async fn strips_include_the_inputs_and_the_main_without_pan() {
+    let strips = GetStrips::new(Arc::new(FakeMixer::new()))
+        .execute()
+        .await
+        .unwrap();
+
+    assert_eq!(strips[0].0, ChannelId::input(1).unwrap());
+    let (_, main) = strips
+        .iter()
+        .find(|(id, _)| *id == ChannelId::main())
+        .unwrap();
+    assert_eq!(main.pan, None);
+    assert_eq!(main.solo, None);
 }

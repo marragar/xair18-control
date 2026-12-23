@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, NextMixerEvent, PortError,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetStrips, NextMixerEvent, PortError,
     SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetSolo, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
@@ -61,7 +61,7 @@ impl AppState {
 pub struct Session {
     pub set_fader: SetChannelFader<OscMixer>,
     pub toggle_mute: ToggleMute<OscMixer>,
-    pub get_state: GetChannelState<OscMixer>,
+    pub get_strips: GetStrips<OscMixer>,
     pub set_name: SetChannelName<OscMixer>,
     pub set_color: SetChannelColor<OscMixer>,
     pub set_pan: SetChannelPan<OscMixer>,
@@ -90,7 +90,7 @@ impl Session {
             set_pan: SetChannelPan::new(Arc::clone(&mixer)),
             set_solo: SetSolo::new(Arc::clone(&mixer)),
             clear_solos: ClearSolos::new(Arc::clone(&mixer)),
-            get_state: GetChannelState::new(mixer),
+            get_strips: GetStrips::new(mixer),
             keepalive,
             events,
         })

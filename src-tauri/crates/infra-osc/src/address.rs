@@ -37,6 +37,7 @@ fn prefix(channel: ChannelId) -> String {
         ChannelKind::Input(n) => format!("/ch/{n:02}"),
         ChannelKind::AuxReturn => "/rtn/aux".to_owned(),
         ChannelKind::FxReturn(n) => format!("/rtn/{n}"),
+        ChannelKind::Main => "/lr".to_owned(),
     }
 }
 
@@ -46,6 +47,8 @@ fn parse_prefix(prefix: &str) -> Option<ChannelId> {
             return None;
         }
         ChannelId::input(n.parse().ok()?).ok()
+    } else if prefix == "/lr" {
+        Some(ChannelId::main())
     } else if prefix == "/rtn/aux" {
         Some(ChannelId::aux_return())
     } else {
@@ -67,7 +70,7 @@ pub(crate) fn solo_switch(number: u8) -> String {
 pub(crate) fn solo(channel: ChannelId) -> Option<String> {
     match channel.kind() {
         ChannelKind::Input(n) => Some(solo_switch(n)),
-        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
+        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) | ChannelKind::Main => None,
     }
 }
 
@@ -108,6 +111,8 @@ mod tests {
         assert_eq!(of(aux, ChannelParam::Fader), "/rtn/aux/mix/fader");
         let fx = ChannelId::fx_return(3).unwrap();
         assert_eq!(of(fx, ChannelParam::On), "/rtn/3/mix/on");
+        let main = ChannelId::main();
+        assert_eq!(of(main, ChannelParam::Fader), "/lr/mix/fader");
     }
 
     #[test]
@@ -117,6 +122,7 @@ mod tests {
             ChannelId::input(12).unwrap(),
             ChannelId::aux_return(),
             ChannelId::fx_return(4).unwrap(),
+            ChannelId::main(),
         ];
         for ch in channels {
             for param in ChannelParam::ALL {

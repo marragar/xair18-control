@@ -23,7 +23,7 @@ x-xair-code: src-tauri/crates/infra-osc/src/address.rs
 | Entrada 1..16          | `/ch/NN`        | `NN` con dos digitos: `01`..`16`    |
 | Entrada auxiliar 17/18 | `/rtn/aux`      | Estereo                             |
 | Retorno FX 1..4        | `/rtn/N`        | `N` sin cero a la izquierda         |
-| Master L/R             | `/lr`           | Aun no modelado en el dominio       |
+| Master L/R             | `/lr`           | Sin verificar (spec 017)            |
 
 ## Parametros soportados
 

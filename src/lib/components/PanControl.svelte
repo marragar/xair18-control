@@ -8,18 +8,20 @@
 
   let { channel }: { channel: ChannelState } = $props();
 
+  const pan = $derived(channel.pan ?? 0.5);
+
   onDestroy(() => mixer.endDrag("pan", channel.id));
 </script>
 
-<div class="pan" style:--value={channel.pan} style:--from={Math.min(channel.pan, 0.5)} style:--size={Math.abs(channel.pan - 0.5)}>
+<div class="pan" style:--value={pan} style:--from={Math.min(pan, 0.5)} style:--size={Math.abs(pan - 0.5)}>
   <input
     type="range"
     min="0"
     max="1"
     step="0.01"
-    value={channel.pan}
+    value={pan}
     aria-label={`Panorama ${stripTitle(channel.id)}`}
-    aria-valuetext={panDescription(channel.pan)}
+    aria-valuetext={panDescription(pan)}
     title="Doble clic para centrar"
     oninput={(e) => mixer.setPan(channel.id, e.currentTarget.valueAsNumber)}
     ondblclick={() => mixer.setPan(channel.id, 0.5)}
@@ -31,9 +33,9 @@
   <div class="rail" aria-hidden="true"><i></i></div>
   <div class="knob" aria-hidden="true"></div>
   <div class="legend mono" aria-hidden="true">
-    <b class:side={channel.pan < 0.495}>L</b>
-    <b>{panText(channel.pan)}</b>
-    <b class:side={channel.pan > 0.505}>R</b>
+    <b class:side={pan < 0.495}>L</b>
+    <b>{panText(pan)}</b>
+    <b class:side={pan > 0.505}>R</b>
   </div>
 </div>
 

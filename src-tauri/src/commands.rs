@@ -10,7 +10,7 @@ use tauri::{AppHandle, State};
 use xair_domain::Fader;
 use xair_infra_osc::XAIR_PORT;
 
-use crate::dto::{finite_db, parse_strip, strip_id, strips, ChannelStateDto, MixerInfoDto};
+use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerInfoDto};
 use crate::state::{AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
@@ -77,15 +77,11 @@ pub async fn disconnect_mixer(state: State<'_, AppState>) -> CmdResult<()> {
 #[tauri::command]
 pub async fn get_strips(state: State<'_, AppState>) -> CmdResult<Vec<ChannelStateDto>> {
     let session = state.session().await?;
-    let mut out = Vec::new();
-    for channel in strips().map_err(msg)? {
-        let Some(id) = strip_id(channel) else {
-            continue;
-        };
-        let snapshot = session.get_state.execute(channel).await.map_err(msg)?;
-        out.push(ChannelStateDto::new(id, &snapshot));
-    }
-    Ok(out)
+    let strips = session.get_strips.execute().await.map_err(msg)?;
+    Ok(strips
+        .iter()
+        .filter_map(|(channel, snapshot)| Some(ChannelStateDto::new(strip_id(*channel)?, snapshot)))
+        .collect())
 }
 
 /// Spec 002, RF-4. Devuelve los dB resultantes (`null` = -inf) para que la UI
