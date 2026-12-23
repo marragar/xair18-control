@@ -2,11 +2,13 @@
   import { onDestroy } from "svelte";
   import { STRIP_COLORS } from "../colors";
   import { formatDb } from "../fader";
+  import { meters } from "../stores/meters.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
+  import Meter from "./Meter.svelte";
   import PanControl from "./PanControl.svelte";
-  import { defaultName, hasSends, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
+  import { defaultName, hasSends, isStereo, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
   /** Con `bus`, el fader mueve lo que la tira manda a ese bus (spec 027). */
@@ -37,6 +39,9 @@
   const db = $derived(sending ? (send?.db ?? null) : channel.db);
   const reading = $derived(sending && !send);
   const what = $derived(sending ? `Envío de ${title} al bus ${bus}` : `Fader ${title}`);
+
+  // Spec 020: los niveles se piden mientras haya alguna tira a la vista.
+  $effect(() => meters.watch("strips"));
 
   const ZERO_DB = 0.75;
   /** Pixeles que hay que mover el mando para que empiece el arrastre. */
@@ -148,6 +153,13 @@
         {/each}
       </div>
     {/if}
+    <div class="meter">
+      <Meter
+        levels={meters.levels("strips", channel.id)}
+        label={`Nivel ${title}`}
+        channels={isStereo(channel.id) ? 2 : 1}
+      />
+    </div>
     <div class="track" aria-hidden="true"></div>
     <input
       bind:this={input}
@@ -288,12 +300,15 @@
     height: 40px;
   }
   .fader {
+    /* El recorrido va desplazado para dejar sitio al medidor. */
+    --axis: calc(50% + 10px);
     position: relative;
     flex: 1;
     min-height: 130px;
   }
   /* El centro del mando (32 px de alto) se mueve entre 16 px y alto - 16 px. */
   .scale,
+  .meter,
   .track {
     position: absolute;
     top: 16px;
@@ -302,7 +317,7 @@
   .scale {
     left: 0;
     right: 0;
-    font-size: 11px;
+    font-size: 10px;
     color: var(--mu);
   }
   .scale span {
@@ -310,8 +325,12 @@
     left: 0;
     transform: translateY(-50%);
   }
+  .meter {
+    left: calc(var(--axis) - 26px);
+    width: 7px;
+  }
   .track {
-    left: 50%;
+    left: var(--axis);
     width: 6px;
     margin-left: -3px;
     border-radius: 3px;
@@ -320,7 +339,7 @@
   input[type="range"] {
     position: absolute;
     top: 0;
-    left: 50%;
+    left: var(--axis);
     width: 36px;
     height: 100%;
     margin: 0 0 0 -18px;
@@ -348,7 +367,7 @@
   .cap {
     position: absolute;
     top: calc((100% - 32px) * (1 - var(--value)));
-    left: 50%;
+    left: var(--axis);
     width: 36px;
     height: 32px;
     margin-left: -18px;

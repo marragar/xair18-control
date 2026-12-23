@@ -98,6 +98,11 @@ export function hasSends(id: string): boolean {
   return id.startsWith("ch") || id === "aux" || id.startsWith("fx");
 }
 
+/** Aux in, retornos y master tienen izquierda y derecha. */
+export function isStereo(id: string): boolean {
+  return id === "aux" || id === "lr" || id.startsWith("fx");
+}
+
 /** Puntos de envio, en el orden de la mesa. */
 export const SEND_TAPS = ["Entrada", "Pre EQ", "Post EQ", "Pre fader", "Post fader", "Grupo"];
 
