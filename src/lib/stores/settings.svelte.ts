@@ -7,6 +7,8 @@ export interface Settings {
   stripWidth: "estrecho" | "normal" | "ancho";
   /** Escala de dB junto al fader. */
   dbScale: boolean;
+  /** Cuanto se queda la marca de pico de los medidores (spec 034). */
+  peakHold: "no" | "2s" | "siempre";
   /** El fader solo se mueve si se agarra el mando. */
   guardFaders: boolean;
   /** Pasos mas pequenos con las flechas del teclado. */
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: "verde",
   stripWidth: "normal",
   dbScale: true,
+  peakHold: "2s",
   guardFaders: true,
   fineKeys: false,
   doubleTapZero: true,
@@ -59,6 +62,11 @@ export const CHOICES = {
     ["estrecho", "Estrecho"],
     ["normal", "Normal"],
     ["ancho", "Ancho"],
+  ],
+  peakHold: [
+    ["no", "No"],
+    ["2s", "2 s"],
+    ["siempre", "Siempre"],
   ],
   role: [
     ["tecnico", "Técnico"],

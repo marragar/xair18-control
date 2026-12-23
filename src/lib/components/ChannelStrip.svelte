@@ -155,7 +155,7 @@
     {/if}
     <div class="meter">
       <Meter
-        levels={meters.levels("strips", channel.id)}
+        reading={meters.reading("strips", channel.id)}
         label={`Nivel ${title}`}
         channels={isStereo(channel.id) ? 2 : 1}
       />

@@ -3,6 +3,7 @@
   import { meterGroups, type MeterGroup } from "../meter-groups";
   import { meters } from "../stores/meters.svelte";
   import { mixer } from "../stores/mixer.svelte";
+  import { settings } from "../stores/settings.svelte";
   import Meter from "./Meter.svelte";
 
   const groups = $derived(meterGroups((id) => mixer.strip(id)));
@@ -13,6 +14,12 @@
     return () => stops.forEach((stop) => stop());
   }
 </script>
+
+{#if settings.values.peakHold === "siempre"}
+  <div class="tools">
+    <button onclick={() => meters.clearPeaks()}>Borrar picos</button>
+  </div>
+{/if}
 
 <section class="groups">
   {#each groups as group (group.title)}
@@ -27,7 +34,7 @@
           <li>
             <div class="bar">
               <Meter
-                levels={meters.levels(item.block, item.id)}
+                reading={meters.reading(item.block, item.id)}
                 label={`${group.title} ${item.label} ${item.name}`.trim()}
                 channels={item.channels}
               />
@@ -44,6 +51,10 @@
 </section>
 
 <style>
+  .tools {
+    flex: none;
+    margin-bottom: 10px;
+  }
   .groups {
     flex: 1;
     display: flex;
@@ -62,7 +73,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
     gap: 12px 4px;
-    margin: 12px 0 0;
+    margin: 16px 0 0;
     padding: 0;
     list-style: none;
   }

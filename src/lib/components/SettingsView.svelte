@@ -38,6 +38,12 @@
           note: "Más anchas para dedos, más estrechas para ver todo",
         },
         { kind: "switch", key: "dbScale", label: "Escala de dB junto al fader" },
+        {
+          kind: "choice",
+          key: "peakHold",
+          label: "Retención de pico",
+          note: "Con Siempre, las marcas se borran en Niveles",
+        },
       ],
     },
     {

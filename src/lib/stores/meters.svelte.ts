@@ -1,25 +1,52 @@
-// Niveles de los medidores (spec 030). Solo se piden los bloques que alguien
-// esta ensenando: quien los pinta llama a `watch` al montarse.
+// Niveles de los medidores (specs 030 y 034). Solo se piden los bloques que
+// alguien esta ensenando: quien los pinta llama a `watch` al montarse.
 
 import { mixerClient, type UnlistenFn } from "../mixer-client";
-import type { MeterBlock, Meters } from "../types";
+import type { MeterBlock, Meters, MixerInfo } from "../types";
 import { mixer } from "./mixer.svelte";
+import { settings } from "./settings.svelte";
 
-/** Sin lecturas durante este tiempo, los niveles se dan por perdidos (RF-5). */
+/** Sin lecturas durante este tiempo, los niveles se dan por perdidos. */
 const LOST_MS = 1500;
+const PEAK_HOLD_MS = 2000;
+/** Nivel desde el que se avisa de saturacion, y cuanto dura el aviso. */
+const CLIP_DB = -0.5;
+const CLIP_HOLD_MS = 5000;
+
+export interface MeterReading {
+  /** dB, uno por barra. */
+  levels: number[];
+  /** Lo mas alto de cada barra; null si no se quieren picos. */
+  peaks: number[] | null;
+  clipped: boolean;
+}
+
+/** Lo que se recuerda de un punto entre lecturas. */
+interface Held {
+  peaks: { db: number; at: number }[];
+  /** Ultima vez que saturo. */
+  clip: number;
+}
 
 class MetersStore {
   /** Ultima lectura de cada bloque. Se sustituye entera, unas 20 veces por segundo. */
-  #blocks = $state.raw<Partial<Record<MeterBlock, Meters["levels"]>>>({});
+  #blocks = $state.raw<Partial<Record<MeterBlock, Record<string, MeterReading>>>>({});
+  /** Por punto: los identificadores no se repiten entre bloques. */
+  #held = new Map<string, Held>();
+  #session: MixerInfo | null = null;
   #lost: Partial<Record<MeterBlock, ReturnType<typeof setTimeout>>> = {};
   /** Cuantos componentes ensenan cada bloque. */
   #watchers = new Map<MeterBlock, number>();
   #listening: Promise<UnlistenFn> | null = null;
   #queued = false;
 
-  /** dB de un punto (uno o dos valores); null si no llegan. */
-  levels(block: MeterBlock, id: string): number[] | null {
+  /** Lectura de un punto; null si no llegan niveles. */
+  reading(block: MeterBlock, id: string): MeterReading | null {
     return this.#blocks[block]?.[id] ?? null;
+  }
+
+  clearPeaks(): void {
+    this.#held.clear();
   }
 
   /** Pide un bloque hasta que se llame a la funcion devuelta. */
@@ -49,11 +76,38 @@ class MetersStore {
   }
 
   #receive({ block, levels }: Meters): void {
-    this.#blocks = { ...this.#blocks, [block]: levels };
+    if (this.#session !== mixer.connected) {
+      this.#session = mixer.connected;
+      this.clearPeaks();
+    }
+    const now = performance.now();
+    const readings: Record<string, MeterReading> = {};
+    for (const id in levels) readings[id] = this.#hold(id, levels[id], now);
+    this.#blocks = { ...this.#blocks, [block]: readings };
     clearTimeout(this.#lost[block]);
     this.#lost[block] = setTimeout(() => {
       this.#blocks = { ...this.#blocks, [block]: undefined };
     }, LOST_MS);
+  }
+
+  #hold(id: string, levels: number[], now: number): MeterReading {
+    const mode = settings.values.peakHold;
+    let held = this.#held.get(id);
+    if (!held) {
+      held = { peaks: levels.map((db) => ({ db, at: now })), clip: -Infinity };
+      this.#held.set(id, held);
+    }
+    levels.forEach((db, i) => {
+      const peak = held.peaks[i];
+      const expired = mode !== "siempre" && now - peak.at >= PEAK_HOLD_MS;
+      if (db >= peak.db || expired) held.peaks[i] = { db, at: now };
+      if (db >= CLIP_DB) held.clip = now;
+    });
+    return {
+      levels,
+      peaks: mode === "no" ? null : held.peaks.map((p) => p.db),
+      clipped: held.clip > -Infinity && (mode === "siempre" || now - held.clip < CLIP_HOLD_MS),
+    };
   }
 }
 
