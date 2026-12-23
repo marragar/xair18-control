@@ -1,0 +1,93 @@
+<script lang="ts">
+  // Spec 048: el dispositivo solo ensena una escucha, sin navegacion. Salir pide
+  // confirmacion.
+  import { mixer } from "../stores/mixer.svelte";
+  import MonitorMix from "./MonitorMix.svelte";
+
+  let { bus, onexit }: { bus: number; onexit?: () => void } = $props();
+
+  let leaving = $state(false);
+</script>
+
+<header>
+  <h1>Tu escucha</h1>
+  <span class="where">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="name">{mixer.connected?.name}</span>
+  </span>
+  {#if onexit}
+    {#if leaving}
+      <div class="confirm" role="alertdialog" aria-label="Salir del bloqueo">
+        <span>¿Salir y ver toda la mesa?</span>
+        <button class="danger" onclick={onexit}>Salir</button>
+        <button onclick={() => (leaving = false)}>Seguir aquí</button>
+      </div>
+    {:else}
+      <button class="exit" onclick={() => (leaving = true)}>Salir del bloqueo</button>
+    {/if}
+  {/if}
+  {#if mixer.error}
+    <p class="error" role="alert">{mixer.error}</p>
+  {/if}
+</header>
+
+<main>
+  <MonitorMix {bus} />
+</main>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    min-height: 56px;
+    padding: 6px 14px 6px 18px;
+    background: var(--p);
+  }
+  .where {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .dot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mu);
+    font-size: 14px;
+  }
+  .exit {
+    margin-left: auto;
+  }
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .error {
+    flex-basis: 100%;
+    color: var(--am);
+    font-size: 14px;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 10px;
+  }
+  main > :global(*) {
+    flex: 1;
+  }
+</style>

@@ -15,6 +15,8 @@ export interface Settings {
   confirmPhantom: boolean;
   /** Identificadores de las tiras de "Mi capa" (spec 019). */
   myLayer: string[];
+  /** Bus en cuya escucha esta bloqueado el dispositivo; 0 = sin bloqueo (spec 048). */
+  lockedBus: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   doubleTapZero: true,
   confirmPhantom: true,
   myLayer: [],
+  lockedBus: 0,
 };
 
 export const CHOICES = {
@@ -55,6 +58,9 @@ function fits(key: keyof Settings, value: unknown): boolean {
   }
   if (key === "myLayer") {
     return Array.isArray(value) && value.every((id) => typeof id === "string");
+  }
+  if (key === "lockedBus") {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;
   }
   return typeof value === "boolean";
 }

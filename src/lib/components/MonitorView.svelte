@@ -3,6 +3,7 @@
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { BUS_NUMBERS, defaultName, linkedPair } from "../strips";
   import MonitorMix from "./MonitorMix.svelte";
 
@@ -33,6 +34,14 @@
           <span class="mono number">B{bus.number}</span>
         </button>
       {/each}
+    </div>
+    <div class="lock">
+      <button class="primary" onclick={() => settings.set("lockedBus", nav.monitorBus)}>
+        Bloquear en esta
+      </button>
+      <p class="muted-text">
+        Solo se podrá tocar esta escucha. Para dejar el dispositivo a un músico.
+      </p>
     </div>
   </div>
 
@@ -75,6 +84,12 @@
   .buses button[aria-pressed="true"] {
     background: var(--p3);
     box-shadow: inset 0 0 0 2px var(--ac);
+  }
+  .lock {
+    display: grid;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 8px;
   }
   .dot {
     flex: none;
@@ -119,13 +134,19 @@
       width: auto;
       padding: 0;
       background: none;
-      overflow-x: auto;
+      overflow: visible;
     }
+    .lock {
+      margin: 0;
+      padding: 0;
+    }
+    .lock p,
     h2 {
       display: none;
     }
     .buses {
       flex-direction: row;
+      overflow-x: auto;
     }
     .buses button {
       min-height: 44px;
