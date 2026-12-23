@@ -3,12 +3,16 @@
   import AppShell from "./lib/components/AppShell.svelte";
   import DiscoveryView from "./lib/components/DiscoveryView.svelte";
   import LockedView from "./lib/components/LockedView.svelte";
+  import RemoteView from "./lib/components/RemoteView.svelte";
+  import { mixerClient } from "./lib/mixer-client";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
   import { settings } from "./lib/stores/settings.svelte";
 
-  onMount(() => void reconnectLast());
+  onMount(() => {
+    if (!mixerClient.remote) void reconnectLast();
+  });
 
   function unlock(): void {
     nav.monitorBus = settings.values.lockedBus;
@@ -18,7 +22,9 @@
 </script>
 
 <div class="app">
-  {#if mixer.connected && settings.values.lockedBus > 0}
+  {#if mixerClient.remote}
+    <RemoteView />
+  {:else if mixer.connected && settings.values.lockedBus > 0}
     <LockedView bus={settings.values.lockedBus} onexit={unlock} />
   {:else if mixer.connected && !nav.showConnection}
     <AppShell />

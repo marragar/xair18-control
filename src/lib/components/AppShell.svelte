@@ -9,6 +9,7 @@
   import ChannelView from "./ChannelView.svelte";
   import MixerView from "./MixerView.svelte";
   import MonitorView from "./MonitorView.svelte";
+  import MusiciansView from "./MusiciansView.svelte";
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
   import SectionNav from "./SectionNav.svelte";
@@ -40,6 +41,8 @@
       <ChannelView />
     {:else if current === "monitors"}
       <MonitorView />
+    {:else if current === "musicians"}
+      <MusiciansView />
     {:else if current === "settings"}
       <SettingsView />
     {:else if current === "more"}

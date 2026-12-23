@@ -6,8 +6,8 @@ use crate::DomainError;
 /// ver `docs/knowledge/protocol/channel-addresses.md`).
 pub const CHANNEL_NAME_MAX_CHARS: usize = 12;
 
-/// Nombre de canal validado.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// Nombre de canal validado. Vacio = sin nombre.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct ChannelName(String);
 
 impl ChannelName {

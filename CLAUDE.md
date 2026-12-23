@@ -17,6 +17,8 @@ en `specs/`, en `docs/knowledge/` o en `docs/adr/`, nunca solo en el chat.
   - `crates/infra-fake` adaptador en memoria para tests y desarrollo sin mesa
   - `src/` + `tauri.conf.json` app Tauri: raiz de composicion (`state.rs`),
     comandos finos (`commands.rs`) y DTOs serde (`dto.rs`)
+  - `src/server/` servidor de musicos (HTTP + WebSocket), otro adaptador de
+    entrada; `src/hub.rs` reparte los cambios a la ventana y a los moviles
 - `src/` frontend Svelte 5: `lib/mixer-client.ts` (unico sitio con `invoke`/`listen`),
   `lib/stores/*.svelte.ts` (estado con runes), `lib/components/`
 - `specs/` especificaciones SDD; `specs/_template/` para nuevas

@@ -2,7 +2,7 @@
 //! conversion vive aqui. Los tipos TS equivalentes estan en `src/lib/types.ts`.
 
 use serde::Serialize;
-use xair_application::{ChannelSnapshot, MixerEvent, SendState};
+use xair_application::{ChannelSnapshot, MixerEvent, SendState, StripLabel};
 use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
 #[derive(Debug, Clone, Serialize)]
@@ -65,6 +65,25 @@ pub struct ChannelStateDto {
 }
 
 impl ChannelStateDto {
+    /// La tira vista desde la escucha de un musico (spec 076): solo nombre,
+    /// color y mute, y el fader si es su bus.
+    pub fn label(id: String, strip: &StripLabel, linked: bool) -> Self {
+        let fader = strip.fader.unwrap_or(Fader::MIN);
+        Self {
+            id,
+            fader: fader.value(),
+            db: finite_db(fader),
+            muted: strip.mute.is_muted(),
+            name: strip.name.as_str().to_owned(),
+            color: strip.color.index(),
+            pan: None,
+            solo: None,
+            linked,
+            gain: None,
+            phantom: None,
+        }
+    }
+
     pub fn new(id: String, snapshot: &ChannelSnapshot) -> Self {
         Self {
             id,
@@ -105,6 +124,22 @@ impl From<&SendState> for SendDto {
             tap: send.tap.index(),
         }
     }
+}
+
+/// Invitacion a una escucha (spec 076).
+#[derive(Debug, Clone, Serialize)]
+pub struct InviteDto {
+    pub bus: u8,
+    pub token: String,
+}
+
+/// El servidor de musicos en marcha.
+#[derive(Debug, Clone, Serialize)]
+pub struct ServerDto {
+    pub port: u16,
+    /// IPs de este equipo, la mas probable primero.
+    pub addresses: Vec<String>,
+    pub invites: Vec<InviteDto>,
 }
 
 /// Evento para el frontend. JSON: `{ "kind": "fader", "id": "ch1", ... }`.

@@ -4,7 +4,11 @@
   import { mixer } from "../stores/mixer.svelte";
   import MonitorMix from "./MonitorMix.svelte";
 
-  let { bus, onexit }: { bus: number; onexit?: () => void } = $props();
+  let {
+    bus,
+    onexit,
+    master = true,
+  }: { bus: number; onexit?: () => void; master?: boolean } = $props();
 
   let leaving = $state(false);
 </script>
@@ -13,7 +17,7 @@
   <h1>Tu escucha</h1>
   <span class="where">
     <span class="dot" aria-hidden="true"></span>
-    <span class="name">{mixer.connected?.name}</span>
+    <span class="name">{onexit ? mixer.connected?.name : "Conectado"}</span>
   </span>
   {#if onexit}
     {#if leaving}
@@ -32,7 +36,7 @@
 </header>
 
 <main>
-  <MonitorMix {bus} />
+  <MonitorMix {bus} {master} />
 </main>
 
 <style>
