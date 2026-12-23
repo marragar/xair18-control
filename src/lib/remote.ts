@@ -18,6 +18,8 @@ export interface Hello {
   token: string;
   /** El aviso que el tecnico aun no ha visto. */
   notice: Problem | null;
+  /** La escucha copia a otra y la lleva el tecnico (spec 060). */
+  locked: boolean;
 }
 
 export interface RemoteHandlers {

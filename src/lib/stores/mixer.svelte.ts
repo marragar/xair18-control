@@ -89,6 +89,12 @@ class MixerStore {
     const key = sendKey(id, bus);
     const send = this.sends[key];
     if (!send) return;
+    // Una copia exacta no se toca (spec 060). Aqui y no solo en los mandos,
+    // porque a un envio se llega desde varias pantallas.
+    if (settings.values.links.some((l) => l.bus === bus && l.mode === "exact")) {
+      this.#warn(`El bus ${bus} es una copia. Suelta el enlace en Herramientas para tocarlo.`);
+      return;
+    }
     send.level = value;
     void this.#latest(`send:${key}`, async () => {
       const set = await mixerClient.setSendLevel(id, bus, value);
@@ -107,12 +113,16 @@ class MixerStore {
    */
   #locked(): boolean {
     if (!settings.values.concert) return false;
-    this.error = LOCKED;
-    // Es un aviso, no un fallo: se quita solo.
-    setTimeout(() => {
-      if (this.error === LOCKED) this.error = null;
-    }, NOTICE_MS);
+    this.#warn(LOCKED);
     return true;
+  }
+
+  /** Es un aviso, no un fallo: se quita solo. */
+  #warn(message: string): void {
+    this.error = message;
+    setTimeout(() => {
+      if (this.error === message) this.error = null;
+    }, NOTICE_MS);
   }
 
   /** Spec 100. `null` si no se ha podido. */

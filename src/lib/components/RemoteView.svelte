@@ -21,6 +21,7 @@
     own={remote.hello.own}
     ceiling={remote.hello.ceiling}
     notice={remote.hello.notice}
+    locked={remote.hello.locked}
   />
 {:else}
   <div class="waiting">

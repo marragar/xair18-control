@@ -7,6 +7,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
   ChannelState,
+  Link,
   MixerEvent,
   MixerInfo,
   Nudge,
@@ -163,6 +164,18 @@ export const mixerClient = {
   /** Solo en el movil: avisa al tecnico; null retira el aviso (spec 101). */
   notifyTechnician(kind: Problem | null): Promise<void> {
     return invoke("notify", { kind });
+  },
+
+  setLinks(links: Link[]): Promise<void> {
+    return invoke("set_links", { links });
+  },
+
+  copyMix(from: number | null, to: number[], mute: boolean): Promise<void> {
+    return invoke("copy_mix", { from, to, mute });
+  },
+
+  resetMix(buses: number[]): Promise<void> {
+    return invoke("reset_mix", { buses });
   },
 
   noticeSeen(id: number): Promise<void> {

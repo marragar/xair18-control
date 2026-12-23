@@ -15,8 +15,8 @@ use xair_domain::{BusId, Fader};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
-    finite_db, parse_strip, strip_id, ChannelStateDto, DeviceDto, InviteDto, MixerInfoDto,
-    NoticeDto, NudgeDto, SendDto, ServerDto,
+    finite_db, parse_bus, parse_source, parse_strip, strip_id, ChannelStateDto, DeviceDto,
+    InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, SendDto, ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -67,9 +67,15 @@ pub async fn connect_mixer(
     let ip: IpAddr = ip.parse().map_err(|_| format!("IP no valida: {ip}"))?;
     state.replace_session(None).await;
     let local = state.local_addr_for(ip);
-    let session = Session::connect(app, SocketAddr::new(ip, XAIR_PORT), local, &state.hub)
-        .await
-        .map_err(msg)?;
+    let session = Session::connect(
+        app,
+        SocketAddr::new(ip, XAIR_PORT),
+        local,
+        &state.hub,
+        &state.links,
+    )
+    .await
+    .map_err(msg)?;
     state.replace_session(Some(session)).await;
     Ok(())
 }
@@ -103,9 +109,12 @@ pub async fn set_fader(
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
     let fader = Fader::new(value).map_err(msg)?;
+    // Por aqui, para que las escuchas que siguen a la principal se enteren.
     session
-        .set_fader
-        .execute(channel, fader)
+        .technician
+        .lock()
+        .await
+        .set_fader(channel, fader)
         .await
         .map_err(msg)?;
     Ok(finite_db(fader))
@@ -207,8 +216,10 @@ pub async fn set_send_level(
     let bus = BusId::new(bus).map_err(msg)?;
     let level = Fader::new(value).map_err(msg)?;
     session
-        .set_send_level
-        .execute(channel, bus, level)
+        .technician
+        .lock()
+        .await
+        .set_send(channel, bus, level)
         .await
         .map_err(msg)?;
     Ok(finite_db(level))
@@ -223,7 +234,11 @@ pub async fn more_of_me(
     up: bool,
 ) -> CmdResult<NudgeDto> {
     let session = state.session().await?;
-    let grant = Grant::full(BusId::new(bus).map_err(msg)?);
+    let bus = parse_bus(bus)?;
+    let grant = Grant {
+        locked: state.links.locked().contains(&bus),
+        ..Grant::full(bus)
+    };
     let own = ids
         .iter()
         .map(|id| parse_strip(id))
@@ -323,6 +338,48 @@ pub fn musician_pause(state: State<'_, AppState>, id: u32, paused: bool) -> CmdR
 #[tauri::command]
 pub fn musician_remove(state: State<'_, AppState>, id: u32) -> CmdResult<()> {
     state.book.remove(id).map_err(msg)
+}
+
+/// Spec 060. Sustituye todos los enlaces entre escuchas.
+#[tauri::command]
+pub fn set_links(state: State<'_, AppState>, links: Vec<LinkDto>) -> CmdResult<()> {
+    let links = links
+        .into_iter()
+        .map(LinkDto::parse)
+        .collect::<CmdResult<Vec<_>>>()?;
+    state.links.replace(&links).map_err(msg)?;
+    state.book.set_locked(state.links.locked());
+    Ok(())
+}
+
+/// Spec 060. `mute` deja los destinos en silencio antes de escribir.
+#[tauri::command]
+pub async fn copy_mix(
+    state: State<'_, AppState>,
+    from: Option<u8>,
+    to: Vec<u8>,
+    mute: bool,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let from = parse_source(from)?;
+    let to = to
+        .into_iter()
+        .map(parse_bus)
+        .collect::<CmdResult<Vec<_>>>()?;
+    let technician = session.technician.lock().await;
+    technician.copy(from, &to, mute).await.map_err(msg)
+}
+
+/// Spec 060. Apaga todos los envios de `buses`.
+#[tauri::command]
+pub async fn reset_mix(state: State<'_, AppState>, buses: Vec<u8>) -> CmdResult<()> {
+    let session = state.session().await?;
+    let buses = buses
+        .into_iter()
+        .map(parse_bus)
+        .collect::<CmdResult<Vec<_>>>()?;
+    let technician = session.technician.lock().await;
+    technician.reset(&buses).await.map_err(msg)
 }
 
 /// Spec 101. El tecnico ha visto un aviso.

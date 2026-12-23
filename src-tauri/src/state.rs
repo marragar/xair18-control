@@ -9,9 +9,9 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, MusicianMix,
-    NextMixerEvent, Observed, PortError, SetChannelColor, SetChannelFader, SetChannelName,
-    SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, Links, MusicianMix,
+    NextMixerEvent, Observed, PortError, SetChannelColor, SetChannelName, SetChannelPan, SetGain,
+    SetPhantom, SetSendTap, SetSolo, TechnicianMix, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -59,6 +59,8 @@ pub struct AppState {
     pub slot: SessionSlot,
     pub hub: Hub,
     pub book: Arc<Book>,
+    /// Escuchas enlazadas (spec 060). Duran mas que la conexion con la mesa.
+    pub links: Arc<Links>,
     /// El servidor de musicos, si esta encendido (spec 076).
     pub server: Mutex<Option<Server>>,
 }
@@ -73,6 +75,7 @@ impl AppState {
             slot: SessionSlot::default(),
             hub: Hub::new(),
             book: Arc::new(Book::default()),
+            links: Arc::new(Links::default()),
             server: Mutex::new(None),
         }
     }
@@ -106,7 +109,9 @@ pub struct Session {
     /// Sin envolver: cada movil pone su propio origen.
     pub mixer: Arc<OscMixer>,
     pub ip: IpAddr,
-    pub set_fader: SetChannelFader<Desk>,
+    /// Faders y envios pasan por aqui, de uno en uno: con enlaces cada
+    /// escritura lee antes, y si se cruzan se descuadran (spec 060).
+    pub technician: Mutex<TechnicianMix<Desk>>,
     pub toggle_mute: ToggleMute<Desk>,
     pub get_strips: GetStrips<Desk>,
     pub set_name: SetChannelName<Desk>,
@@ -117,7 +122,6 @@ pub struct Session {
     pub set_solo: SetSolo<Desk>,
     pub clear_solos: ClearSolos<Desk>,
     pub get_sends: GetSends<Desk>,
-    pub set_send_level: SetSendLevel<Desk>,
     pub set_send_tap: SetSendTap<Desk>,
     /// La escucha tal y como la toca este equipo en modo bloqueado (spec 100).
     pub mix: MusicianMix<Desk>,
@@ -132,6 +136,7 @@ impl Session {
         addr: SocketAddr,
         local: Option<IpAddr>,
         hub: &Hub,
+        links: &Arc<Links>,
     ) -> Result<Self, AppError> {
         let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
         let desk = hub.observe(Arc::clone(&mixer), DESKTOP);
@@ -143,9 +148,14 @@ impl Session {
             hub.clone(),
         ));
         Ok(Self {
-            mixer,
+            mixer: Arc::clone(&mixer),
             ip: addr.ip(),
-            set_fader: SetChannelFader::new(Arc::clone(&desk)),
+            // Lo que cambia solo sale como de la mesa: la ventana tambien lo pinta.
+            technician: Mutex::new(TechnicianMix::new(
+                Arc::clone(&desk),
+                hub.observe(Arc::clone(&mixer), MESA),
+                Arc::clone(links),
+            )),
             toggle_mute: ToggleMute::new(Arc::clone(&desk)),
             set_name: SetChannelName::new(Arc::clone(&desk)),
             set_color: SetChannelColor::new(Arc::clone(&desk)),
@@ -155,7 +165,6 @@ impl Session {
             set_gain: SetGain::new(Arc::clone(&desk)),
             set_phantom: SetPhantom::new(Arc::clone(&desk)),
             get_sends: GetSends::new(Arc::clone(&desk)),
-            set_send_level: SetSendLevel::new(Arc::clone(&desk)),
             set_send_tap: SetSendTap::new(Arc::clone(&desk)),
             mix: MusicianMix::new(Arc::clone(&desk)),
             get_strips: GetStrips::new(desk),

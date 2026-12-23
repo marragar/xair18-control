@@ -14,6 +14,7 @@
   import PendingView from "./PendingView.svelte";
   import SectionNav from "./SectionNav.svelte";
   import SettingsView from "./SettingsView.svelte";
+  import ToolsView from "./ToolsView.svelte";
   import TopBar from "./TopBar.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
@@ -43,6 +44,8 @@
       <MonitorView />
     {:else if current === "musicians"}
       <MusiciansView />
+    {:else if current === "tools"}
+      <ToolsView />
     {:else if current === "settings"}
       <SettingsView />
     {:else if current === "more"}
