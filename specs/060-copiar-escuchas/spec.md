@@ -6,7 +6,7 @@
 - Autor: claude-code/sonnet-5.6
 - Fecha: 2026-12-23
 - Maqueta: [xair-control](https://claude.ai/artifact/1URnZ2hoZLaDJJiHNnwx7D#page-dcb81aee8d83)
-- Depende de: [027-envios-a-buses](../027-envios-a-buses/spec.md)
+- Depende de: [027-envios](../027-envios/spec.md)
 
 ## Problema
 
