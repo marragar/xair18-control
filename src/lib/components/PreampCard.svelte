@@ -98,7 +98,7 @@
       on="invertida"
       off="normal"
     />
-    <ParamSlider id={channel.id} param="usb.trim" label="Trim de USB" unit="dB" home={0.5} />
+    <ParamSlider id={channel.id} param="usb.trim" label="Trim de USB" unit="+dB" home={0.5} />
     <p class="muted-text">El trim solo afecta a la señal que llega por USB.</p>
   </div>
 </div>

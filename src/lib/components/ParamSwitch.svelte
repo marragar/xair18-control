@@ -8,23 +8,38 @@
     label,
     on = "puesto",
     off = "quitado",
-  }: { id: string; param: string; label: string; on?: string; off?: string } = $props();
+    brief = false,
+  }: {
+    id: string;
+    param: string;
+    label: string;
+    on?: string;
+    off?: string;
+    /** Ensena solo el estado: el nombre ya esta al lado. */
+    brief?: boolean;
+  } = $props();
 
   const setting = $derived(params.get(id, param));
   const active = $derived((setting?.value ?? 0) > 0);
+  const state = $derived(setting ? (active ? on : off) : "…");
 </script>
 
 <button
+  class={{ brief }}
+  aria-label={`${label}: ${state}`}
   aria-pressed={active}
   disabled={!setting}
   onclick={() => params.set(id, param, active ? 0 : 1)}
 >
-  {label}: {setting ? (active ? on : off) : "…"}
+  {brief ? state : `${label}: ${state}`}
 </button>
 
 <style>
   button {
     min-height: 44px;
+  }
+  .brief::first-letter {
+    text-transform: uppercase;
   }
   button[aria-pressed="true"] {
     background: var(--ac);

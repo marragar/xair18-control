@@ -2,7 +2,8 @@
 
 import { formatDb } from "./fader";
 
-export type Unit = "Hz" | "dB" | "ms" | "%" | "";
+/** "+dB" es para lo que sube o baja: lleva signo. */
+export type Unit = "Hz" | "dB" | "+dB" | "ms" | "%" | "";
 
 /** Cifras segun el tamano: 0.25, 12.5, 340. */
 function short(value: number): string {
@@ -13,6 +14,8 @@ function short(value: number): string {
 export function formatValue(value: number, unit: Unit): string {
   switch (unit) {
     case "dB":
+      return `${value.toFixed(1)} dB`;
+    case "+dB":
       return `${formatDb(value)} dB`;
     case "Hz":
       return value >= 1000 ? `${short(value / 1000)} kHz` : `${short(value)} Hz`;

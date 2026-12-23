@@ -2,7 +2,7 @@
 //! rango y con que escala. Ver `docs/knowledge/protocol/channel-processing.md`
 //! y `docs/adr/0007-parametros-genericos.md`.
 
-use crate::{ChannelId, ChannelKind, DomainError};
+use crate::{ChannelId, ChannelKind, DomainError, BUSES, INPUT_CHANNELS};
 
 /// Como se reparte el recorrido `0.0..=1.0` de la mesa entre los valores.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,6 +70,7 @@ pub enum ParamBlock {
     /// Low-cut, trim de USB y polaridad. La ganancia va aparte ([`crate::Gain`]):
     /// es del previo fisico, no de la tira.
     Preamp,
+    Gate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -80,21 +81,68 @@ pub enum Param {
     /// dB. Solo actua si la tira escucha el USB.
     UsbTrim,
     PolarityInverted,
+    GateOn,
+    /// 0 gate, 1..3 expansor 2:1, 3:1 y 4:1, 4 ducker. Orden sin confirmar.
+    GateMode,
+    /// dB.
+    GateThreshold,
+    /// dB que baja como mucho.
+    GateRange,
+    /// ms.
+    GateAttack,
+    /// ms.
+    GateHold,
+    /// ms.
+    GateRelease,
+    /// Que senal lo abre: 0 la propia, 1..16 canales, 17..22 buses.
+    GateKeySource,
+    GateFilterOn,
+    /// Ver la lista de tipos en el concepto.
+    GateFilterType,
+    /// Hz.
+    GateFilterFrequency,
+}
+
+/// Fuentes de key: la propia tira, los canales y los buses.
+const KEY_SOURCES: u8 = 1 + INPUT_CHANNELS + BUSES;
+const KEY_FILTER_TYPES: u8 = 9;
+const AUDIBLE: Scale = Scale::Log {
+    from: 20.0,
+    to: 20_000.0,
+};
+
+const fn linear(min: f32, max: f32, step: f32) -> Scale {
+    Scale::Linear { min, max, step }
 }
 
 impl Param {
     pub const fn scale(self) -> Scale {
         match self {
-            Self::LowCutOn | Self::PolarityInverted => Scale::Switch,
+            Self::LowCutOn | Self::PolarityInverted | Self::GateOn | Self::GateFilterOn => {
+                Scale::Switch
+            }
             Self::LowCutFrequency => Scale::Log {
                 from: 20.0,
                 to: 400.0,
             },
-            Self::UsbTrim => Scale::Linear {
-                min: -18.0,
-                max: 18.0,
-                step: 0.25,
+            Self::UsbTrim => linear(-18.0, 18.0, 0.25),
+            Self::GateMode => Scale::Choice { count: 5 },
+            Self::GateThreshold => linear(-80.0, 0.0, 0.5),
+            Self::GateRange => linear(3.0, 60.0, 1.0),
+            Self::GateAttack => linear(0.0, 120.0, 1.0),
+            Self::GateHold => Scale::Log {
+                from: 0.02,
+                to: 2000.0,
             },
+            Self::GateRelease => Scale::Log {
+                from: 5.0,
+                to: 4000.0,
+            },
+            Self::GateKeySource => Scale::Choice { count: KEY_SOURCES },
+            Self::GateFilterType => Scale::Choice {
+                count: KEY_FILTER_TYPES,
+            },
+            Self::GateFilterFrequency => AUDIBLE,
         }
     }
 
@@ -107,7 +155,20 @@ impl Param {
                 Self::UsbTrim,
                 Self::PolarityInverted,
             ],
-            (ParamBlock::Preamp, _) => Vec::new(),
+            (ParamBlock::Gate, ChannelKind::Input(_)) => vec![
+                Self::GateOn,
+                Self::GateMode,
+                Self::GateThreshold,
+                Self::GateRange,
+                Self::GateAttack,
+                Self::GateHold,
+                Self::GateRelease,
+                Self::GateKeySource,
+                Self::GateFilterOn,
+                Self::GateFilterType,
+                Self::GateFilterFrequency,
+            ],
+            (ParamBlock::Preamp | ParamBlock::Gate, _) => Vec::new(),
         }
     }
 
@@ -121,7 +182,7 @@ impl Param {
 }
 
 impl ParamBlock {
-    pub const ALL: [Self; 1] = [Self::Preamp];
+    pub const ALL: [Self; 2] = [Self::Preamp, Self::Gate];
 }
 
 /// Un parametro con un valor valido, en su unidad (dB, Hz, ms, indice...).

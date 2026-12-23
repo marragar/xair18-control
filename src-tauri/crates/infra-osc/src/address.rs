@@ -82,6 +82,17 @@ const fn param_suffix(param: Param) -> &'static str {
         Param::LowCutFrequency => "/preamp/hpf",
         Param::UsbTrim => "/preamp/rtntrim",
         Param::PolarityInverted => "/preamp/invert",
+        Param::GateOn => "/gate/on",
+        Param::GateMode => "/gate/mode",
+        Param::GateThreshold => "/gate/thr",
+        Param::GateRange => "/gate/range",
+        Param::GateAttack => "/gate/attack",
+        Param::GateHold => "/gate/hold",
+        Param::GateRelease => "/gate/release",
+        Param::GateKeySource => "/gate/keysrc",
+        Param::GateFilterOn => "/gate/filter/on",
+        Param::GateFilterType => "/gate/filter/type",
+        Param::GateFilterFrequency => "/gate/filter/f",
     }
 }
 

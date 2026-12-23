@@ -115,6 +115,7 @@ impl From<&SendState> for SendDto {
 pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
     match id {
         "preamp" => Ok(ParamBlock::Preamp),
+        "gate" => Ok(ParamBlock::Gate),
         _ => Err(format!("bloque de parametros desconocido: {id}")),
     }
 }
@@ -126,6 +127,17 @@ fn param_id(param: Param) -> &'static str {
         Param::LowCutFrequency => "lowcut.freq",
         Param::UsbTrim => "usb.trim",
         Param::PolarityInverted => "polarity",
+        Param::GateOn => "gate.on",
+        Param::GateMode => "gate.mode",
+        Param::GateThreshold => "gate.threshold",
+        Param::GateRange => "gate.range",
+        Param::GateAttack => "gate.attack",
+        Param::GateHold => "gate.hold",
+        Param::GateRelease => "gate.release",
+        Param::GateKeySource => "gate.key",
+        Param::GateFilterOn => "gate.filter.on",
+        Param::GateFilterType => "gate.filter.type",
+        Param::GateFilterFrequency => "gate.filter.freq",
     }
 }
 
