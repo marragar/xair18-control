@@ -29,7 +29,7 @@
 
   let plot: HTMLElement;
   /** Banda que se arrastra y donde se cogio respecto a su centro. */
-  let drag: { band: number; dx: number; dy: number } | null = null;
+  let drag: { pointer: number; band: number; dx: number; dy: number } | null = null;
 
   const x = (hz: number) => Math.log10(hz / LOW) / DECADES;
   const y = (db: number) => 0.5 - db / RANGE_DB / 2;
@@ -57,6 +57,7 @@
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const box = plot.getBoundingClientRect();
     drag = {
+      pointer: e.pointerId,
       band,
       dx: e.clientX - box.left - x(bands[band].freq) * box.width,
       dy: e.clientY - box.top - height(bands[band]) * box.height,
@@ -66,7 +67,8 @@
   }
 
   function move(e: PointerEvent): void {
-    if (!drag) return;
+    // Con dos dedos solo manda el primero.
+    if (drag?.pointer !== e.pointerId) return;
     const box = plot.getBoundingClientRect();
     const { band, dx, dy } = drag;
     params.setPosition(id, name(band, "freq"), clamp((e.clientX - box.left - dx) / box.width));
@@ -103,6 +105,10 @@
     return `Banda ${index + 1}: ${formatValue(band.freq, "Hz")}${gain}`;
   }
 
+  function release(e: PointerEvent): void {
+    if (drag?.pointer === e.pointerId) end();
+  }
+
   // Si la tarjeta se cierra a medio arrastrar, el control no se queda cogido.
   $effect(() => end);
 </script>
@@ -132,9 +138,9 @@
       aria-pressed={index === selected}
       onpointerdown={(e) => start(e, index)}
       onpointermove={move}
-      onpointerup={end}
-      onpointercancel={end}
-      onlostpointercapture={end}
+      onpointerup={release}
+      onpointercancel={release}
+      onlostpointercapture={release}
       onfocus={() => onselect(index)}
       onkeydown={(e) => key(e, index)}
     >

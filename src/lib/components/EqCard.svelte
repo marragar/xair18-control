@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spec 025: EQ de 4 bandas de una tira.
-  import { untrack } from "svelte";
+  import { onMount } from "svelte";
   import { EQ_TYPES, isCut, usesQ, type EqBand } from "../eq";
   import { params } from "../stores/params.svelte";
   import type { ChannelState } from "../types";
@@ -15,7 +15,7 @@
   let selected = $state(0);
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
-  untrack(() => void params.load(channel.id, "eq"));
+  onMount(() => params.load(channel.id, "eq"));
 
   // Desde la posicion y no desde el valor: al arrastrar es la que va al dia.
   function band(n: number): EqBand | null {

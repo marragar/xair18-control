@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spec 024: compresor de una entrada.
-  import { untrack } from "svelte";
+  import { onMount } from "svelte";
   import {
     COMP_DETECTORS,
     COMP_ENVELOPES,
@@ -23,7 +23,7 @@
   const id = $derived(channel.id);
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
-  untrack(() => void params.load(channel.id, "comp"));
+  onMount(() => params.load(channel.id, "comp"));
 
   function value(param: string): number | undefined {
     return params.get(id, `comp.${param}`)?.value;

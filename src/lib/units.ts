@@ -16,7 +16,10 @@ export function formatValue(value: number, unit: Unit): string {
     case "dB":
       return `${value.toFixed(1)} dB`;
     case "+dB":
-      return `${formatDb(value)} dB`;
+      // Hay pasos de 0,25 dB: con un decimal no se verian enteros.
+      return Number.isInteger(value * 4) && !Number.isInteger(value * 2)
+        ? `${value > 0 ? "+" : ""}${value.toFixed(2)} dB`
+        : `${formatDb(value)} dB`;
     case "Hz":
       return value >= 1000 ? `${short(value / 1000)} kHz` : `${short(value)} Hz`;
     case "ms":

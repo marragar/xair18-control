@@ -1,7 +1,7 @@
 <script lang="ts">
   // Specs 015 y 022: ganancia de preamp y 48 V de una entrada, y lo que hace la
   // tira con la senal al entrar: low-cut, trim y polaridad.
-  import { untrack } from "svelte";
+  import { onMount } from "svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { params } from "../stores/params.svelte";
   import { settings } from "../stores/settings.svelte";
@@ -12,7 +12,7 @@
   let { channel }: { channel: ChannelState } = $props();
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
-  untrack(() => void params.load(channel.id, "preamp"));
+  onMount(() => params.load(channel.id, "preamp"));
 
   let asking = $state(false);
   const gain = $derived(channel.gain ?? 0);

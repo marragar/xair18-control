@@ -12,6 +12,11 @@ export class LatestSender {
     return this.#inFlight.has(key);
   }
 
+  /** Si hay algo mas nuevo que lo que esta en curso. */
+  waiting(key: string): boolean {
+    return this.#pending.has(key);
+  }
+
   async send(key: string, send: () => Promise<void>): Promise<void> {
     if (this.#inFlight.has(key)) {
       this.#pending.set(key, send);

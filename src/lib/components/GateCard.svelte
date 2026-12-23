@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spec 023: puerta de ruido de una entrada.
-  import { untrack } from "svelte";
+  import { onMount } from "svelte";
   import { GATE_MODES, keyStrip } from "../dynamics";
   import { params } from "../stores/params.svelte";
   import { stripTitle } from "../strips";
@@ -15,7 +15,7 @@
   const id = $derived(channel.id);
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
-  untrack(() => void params.load(channel.id, "gate"));
+  onMount(() => params.load(channel.id, "gate"));
 
   const mode = $derived(GATE_MODES[params.get(id, "gate.mode")?.value ?? 0]);
   const heard = $derived(keyStrip(id, params.get(id, "gate.key")?.value ?? 0));
