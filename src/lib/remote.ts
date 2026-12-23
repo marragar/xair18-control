@@ -9,6 +9,13 @@ export interface Hello {
   bus: number;
   /** Puede tocar el volumen de su bus. */
   master: boolean;
+  /** Tope de sus envios en dB; null = sin tope. */
+  ceiling: number | null;
+  paused: boolean;
+  /** Ids de sus canales, marcados por el tecnico. */
+  own: string[];
+  /** Con lo que puede volver a entrar. */
+  token: string;
 }
 
 export interface RemoteHandlers {
@@ -16,6 +23,10 @@ export interface RemoteHandlers {
   closed: () => void;
   /** Hay que volver a leerlo todo. */
   reload: () => void;
+  /** Han cambiado los permisos. */
+  changed: (hello: Hello) => void;
+  /** El tecnico ha quitado el acceso. */
+  denied: (reason: string) => void;
 }
 
 /** La invitacion no vale: no sirve de nada reintentar. */
@@ -54,10 +65,14 @@ export class RemoteLink {
       socket.onmessage = (message) => {
         const data = JSON.parse(String(message.data)) as Incoming;
         if (data.hello) {
+          if (joined) handlers.changed(data.hello);
+          else resolve(data.hello);
           joined = true;
-          resolve(data.hello);
         } else if (data.denied) {
-          reject(new Denied(data.denied));
+          // La app va a cerrar: que no cuente como un corte.
+          this.leave();
+          if (joined) handlers.denied(data.denied);
+          else reject(new Denied(data.denied));
         } else if (data.event) {
           for (const listener of this.#listeners) listener(data.event);
         } else if (data.reload) {

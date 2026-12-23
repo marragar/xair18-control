@@ -42,6 +42,11 @@ pub fn run() {
             commands::server_start,
             commands::server_stop,
             commands::server_status,
+            commands::server_qr,
+            commands::musician_rules,
+            commands::musician_pause,
+            commands::musician_remove,
+            commands::musician_own,
         ])
         .run(tauri::generate_context!());
 

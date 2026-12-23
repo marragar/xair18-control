@@ -124,6 +124,28 @@ export const mixerClient = {
     return invoke("server_status");
   },
 
+  /** El codigo QR de `text` como imagen SVG (spec 077). */
+  serverQr(text: string): Promise<string> {
+    return invoke("server_qr", { text });
+  },
+
+  /** `ceiling` en dB; null = sin tope. */
+  musicianRules(id: number, master: boolean, ceiling: number | null): Promise<void> {
+    return invoke("musician_rules", { id, master, ceiling });
+  },
+
+  musicianPause(id: number, paused: boolean): Promise<void> {
+    return invoke("musician_pause", { id, paused });
+  },
+
+  musicianRemove(id: number): Promise<void> {
+    return invoke("musician_remove", { id });
+  },
+
+  musicianOwn(bus: number, ids: string[]): Promise<void> {
+    return invoke("musician_own", { bus, ids });
+  },
+
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {
     if (remote) return Promise.resolve(link.listen(handler));
     return listen<MixerEvent>(MIXER_EVENT, (e) => handler(e.payload));

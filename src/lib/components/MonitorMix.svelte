@@ -8,18 +8,29 @@
   import { displayName, hasSends, stripLabel, stripTitle } from "../strips";
   import Level from "./Level.svelte";
 
-  /** Sin `master` no se ofrece el volumen del bus (spec 077). */
-  let { bus, master: withMaster = true }: { bus: number; master?: boolean } = $props();
+  /**
+   * Lo demas solo llega al movil de un musico (spec 077): sin `master` no se
+   * ofrece el volumen del bus, `own` son sus canales y `ceiling` su tope en dB.
+   */
+  let {
+    bus,
+    master: withMaster = true,
+    own = [],
+    ceiling = null,
+  }: { bus: number; master?: boolean; own?: string[]; ceiling?: number | null } = $props();
 
   const master = $derived(mixer.strip(`bus${bus}`));
+  // Los canales del musico van primero; el resto, en su orden.
   const rows = $derived(
     mixer.channels
       .filter((c) => hasSends(c.id))
       .map((strip) => ({
         strip,
+        mine: own.includes(strip.id),
         hue: (STRIP_COLORS[strip.color] ?? STRIP_COLORS[0]).hue,
         send: mixer.send(strip.id, bus),
-      })),
+      }))
+      .sort((a, b) => Number(b.mine) - Number(a.mine)),
   );
 
   // Se monta de nuevo con cada bus: basta con leer una vez.
@@ -58,13 +69,17 @@
 
   <div class="card">
     <h2>Cuánto se oye cada canal en {master ? displayName(master) : `el bus ${bus}`}</h2>
+    {#if ceiling !== null}
+      <p class="muted-text limit">El técnico ha puesto un tope de {formatDb(ceiling)} dB.</p>
+    {/if}
     <div class="rows">
-      {#each rows as { strip, hue, send } (strip.id)}
+      {#each rows as { strip, mine, hue, send } (strip.id)}
         <div class="row">
           <span class="name">
             <span class="dot" style:background={hue} aria-hidden="true"></span>
             <span class="mono tag">{stripLabel(strip.id)}</span>
             <span class="text">{displayName(strip)}</span>
+            {#if mine}<span class="mine">Tuyo</span>{/if}
             {#if strip.muted}<span class="off">Mute</span>{/if}
           </span>
           <span class="mono db">{send ? formatDb(send.db) : "…"}</span>
@@ -156,6 +171,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .limit {
+    margin: -8px 0 14px;
+  }
+  .mine {
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--ac);
+    color: var(--ink);
+    font-size: 12px;
   }
   .off {
     padding: 0 5px;

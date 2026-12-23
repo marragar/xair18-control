@@ -140,6 +140,21 @@ pub struct ServerDto {
     /// IPs de este equipo, la mas probable primero.
     pub addresses: Vec<String>,
     pub invites: Vec<InviteDto>,
+    pub devices: Vec<DeviceDto>,
+}
+
+/// Movil de un musico (spec 077).
+#[derive(Debug, Clone, Serialize)]
+pub struct DeviceDto {
+    pub id: u32,
+    pub bus: u8,
+    /// "phone", "tablet" o "computer".
+    pub kind: &'static str,
+    pub connected: bool,
+    pub paused: bool,
+    pub master: bool,
+    /// Tope de sus envios en dB; `null` = sin tope.
+    pub ceiling: Option<f32>,
 }
 
 /// Evento para el frontend. JSON: `{ "kind": "fader", "id": "ch1", ... }`.

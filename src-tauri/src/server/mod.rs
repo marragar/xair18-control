@@ -25,7 +25,7 @@ use tokio::task::JoinHandle;
 use xair_application::MixerPort;
 
 pub use addresses::local_addresses;
-pub use book::Book;
+pub use book::{Book, DeviceInfo, Kind};
 
 use crate::hub::{Hub, FIRST_CLIENT};
 
@@ -149,10 +149,14 @@ async fn upgrade<S: MixerSource>(
     let Ok(permit) = Arc::clone(&shared.clients).try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok());
+    let kind = Kind::from_user_agent(agent.unwrap_or_default());
     ws.max_message_size(MAX_MESSAGE)
         .max_frame_size(MAX_MESSAGE)
         .on_upgrade(move |socket| async move {
-            client::serve(socket, shared).await;
+            client::serve(socket, shared, kind).await;
             drop(permit);
         })
 }

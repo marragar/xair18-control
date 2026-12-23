@@ -1,11 +1,14 @@
 //! Un movil conectado. Traduce mensajes JSON a casos de uso, con los permisos
-//! de su invitacion. Sin logica propia: los limites estan en `application`.
+//! que tenga en cada momento. Sin logica propia: los limites estan en
+//! `application`.
 //!
 //! Protocolo (WebSocket, texto JSON):
 //! - movil: `{"token": "..."}`; la app: `{"hello": {...}}` o `{"denied": "..."}`.
+//!   El `hello` se repite cuando cambian los permisos.
 //! - movil: `{"seq": 1, "cmd": "...", "args": {...}}`; la app:
 //!   `{"seq": 1, "ok": ...}` o `{"seq": 1, "error": "..."}`.
-//! - la app, sin pedirlo: `{"event": {...}}` y `{"reload": true}`.
+//! - la app, sin pedirlo: `{"event": {...}}`, `{"reload": true}` y, si se quita
+//!   el acceso, `{"denied": "..."}`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,6 +20,7 @@ use tokio::sync::broadcast::error::RecvError;
 use xair_application::{Grant, MusicianMix};
 use xair_domain::Fader;
 
+use super::book::{Kind, View};
 use super::{MixerSource, Shared};
 use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerEventDto, SendDto};
 use crate::hub::HubMessage;
@@ -62,20 +66,44 @@ async fn hello(socket: &mut WebSocket) -> Option<String> {
     serde_json::from_str::<Hello>(&text).ok().map(|h| h.token)
 }
 
-pub(super) async fn serve<S: MixerSource>(mut socket: WebSocket, shared: Arc<Shared<S>>) {
+fn denied(reason: &str) -> Value {
+    json!({ "denied": reason })
+}
+
+fn welcome(view: &View) -> Value {
+    let ceiling = (view.grant.ceiling != Fader::MAX).then(|| view.grant.ceiling.to_db());
+    json!({ "hello": {
+        "bus": view.grant.bus.number(),
+        "master": view.grant.master,
+        "ceiling": ceiling,
+        "paused": view.paused,
+        "own": view.own.iter().map(|c| strip_id(*c)).collect::<Vec<_>>(),
+        "token": view.token,
+    } })
+}
+
+pub(super) async fn serve<S: MixerSource>(
+    mut socket: WebSocket,
+    shared: Arc<Shared<S>>,
+    kind: Kind,
+) {
     let Some(token) = hello(&mut socket).await else {
         return;
     };
-    let Some(grant) = shared.book.grant_for(&token) else {
-        let denied = json!({ "denied": "Esta invitación ya no vale. Pide el código al técnico." });
-        send(&mut socket, &denied).await;
+    let mut changes = shared.book.subscribe();
+    let entry = match shared.book.connect(&token, kind) {
+        Ok(Some(connection)) => connection.view().map(|view| (connection, view)),
+        _ => None,
+    };
+    let Some((connection, mut view)) = entry else {
+        let reason = "Esta invitación ya no vale. Pide el código al técnico.";
+        send(&mut socket, &denied(reason)).await;
         return;
     };
     let origin = shared.next_origin();
     let mut hub = shared.hub.subscribe();
     let mut stop = shared.stop.subscribe();
-    let welcome = json!({ "hello": { "bus": grant.bus.number(), "master": grant.master } });
-    if !send(&mut socket, &welcome).await {
+    if !send(&mut socket, &welcome(&view)).await {
         return;
     }
     loop {
@@ -83,7 +111,10 @@ pub(super) async fn serve<S: MixerSource>(mut socket: WebSocket, shared: Arc<Sha
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Text(text))) => {
                     match serde_json::from_str::<Request>(&text) {
-                        Ok(request) => Some(answer(&shared, grant, origin, request).await),
+                        Ok(request) => match connection.view() {
+                            Some(now) => Some(answer(&shared, &now, origin, request).await),
+                            None => None,
+                        },
                         Err(_) => break,
                     }
                 }
@@ -92,13 +123,28 @@ pub(super) async fn serve<S: MixerSource>(mut socket: WebSocket, shared: Arc<Sha
             },
             change = hub.recv() => match change {
                 Ok(HubMessage::Change { origin: from, event }) => {
-                    (from != origin && grant.sees(&event))
+                    (from != origin && !view.paused && view.grant.sees(&event))
                         .then(|| json!({ "event": MixerEventDto::from_event(&event) }))
                 }
                 // Con avisos perdidos, lo mas sencillo es volver a leer.
                 Ok(HubMessage::Reload) | Err(RecvError::Lagged(_)) => Some(json!({ "reload": true })),
                 Err(RecvError::Closed) => break,
             },
+            changed = changes.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let Some(now) = connection.view() else {
+                    send(&mut socket, &denied("El técnico ha quitado tu acceso.")).await;
+                    break;
+                };
+                if now == view {
+                    None
+                } else {
+                    view = now;
+                    Some(welcome(&view))
+                }
+            }
             _ = stop.changed() => break,
         };
         if let Some(out) = out {
@@ -111,11 +157,16 @@ pub(super) async fn serve<S: MixerSource>(mut socket: WebSocket, shared: Arc<Sha
 
 async fn answer<S: MixerSource>(
     shared: &Shared<S>,
-    grant: Grant,
+    view: &View,
     origin: u64,
     request: Request,
 ) -> Value {
-    match run(shared, grant, origin, &request).await {
+    let result = if view.paused {
+        Err("el técnico ha pausado tu acceso".to_owned())
+    } else {
+        run(shared, view.grant, origin, &request).await
+    };
+    match result {
         Ok(ok) => json!({ "seq": request.seq, "ok": ok }),
         Err(error) => json!({ "seq": request.seq, "error": error }),
     }
