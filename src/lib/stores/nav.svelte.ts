@@ -11,6 +11,8 @@ class NavStore {
   selected = $state("ch1");
   /** Capa de tiras que se ve en "Mezcla" (spec 016). */
   layer = $state<LayerId>("inputs");
+  /** Por donde iba el desplazamiento de cada capa (spec 019). */
+  readonly scroll: Partial<Record<LayerId, number>> = {};
 
   go(section: SectionId): void {
     this.section = section;
