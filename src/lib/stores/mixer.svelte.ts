@@ -1,7 +1,7 @@
 // Estado de la conexion y de las tiras (specs 002 y 012).
 
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
-import type { ChannelState, MixerEvent, MixerInfo, SendState } from "../types";
+import type { ChannelState, MixerEvent, MixerInfo, Nudge, SendState } from "../types";
 import { settings } from "./settings.svelte";
 
 /** Controles que se arrastran. */
@@ -113,6 +113,25 @@ class MixerStore {
       if (this.error === LOCKED) this.error = null;
     }, NOTICE_MS);
     return true;
+  }
+
+  /** Spec 100. `null` si no se ha podido. */
+  async moreOfMe(bus: number, own: string[], up: boolean): Promise<Nudge | null> {
+    try {
+      const nudge = await mixerClient.moreOfMe(bus, own, up);
+      for (const { id, level, db } of nudge.sends) {
+        const send = this.sends[sendKey(id, bus)];
+        if (send && !this.#dragging.has(`send:${sendKey(id, bus)}`)) {
+          send.level = level;
+          send.db = db;
+        }
+      }
+      this.error = null;
+      return nudge;
+    } catch (e) {
+      this.error = errorMessage(e);
+      return null;
+    }
   }
 
   async setSendTap(id: string, bus: number, tap: number): Promise<void> {

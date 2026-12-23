@@ -5,7 +5,7 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
-import type { ChannelState, MixerEvent, MixerInfo, SendState, ServerInfo } from "./types";
+import type { ChannelState, MixerEvent, MixerInfo, Nudge, SendState, ServerInfo } from "./types";
 
 export { Denied, type Hello } from "./remote";
 export type { UnlistenFn };
@@ -106,6 +106,11 @@ export const mixerClient = {
     return remote
       ? (out as { level: number; db: number | null })
       : { level: value, db: out as number | null };
+  },
+
+  /** `own` solo lo usa el ordenador: a un movil se lo dice el tecnico. */
+  moreOfMe(bus: number, own: string[], up: boolean): Promise<Nudge> {
+    return invoke("more_of_me", { bus, ids: own, up });
   },
 
   setSendTap(id: string, bus: number, tap: number): Promise<void> {

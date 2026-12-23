@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use xair_domain::{BusId, ChannelColor, ChannelId, ChannelName, Fader, Mute};
+use xair_domain::{BusId, ChannelColor, ChannelId, ChannelName, DomainError, Fader, Mute};
 
 use crate::{AppError, GetSends, MixerEvent, MixerPort, PortError, SendState};
 
@@ -48,6 +48,44 @@ impl Grant {
             _ => false,
         }
     }
+}
+
+/// Pasos de "Mas de mi" y "Menos de mi" (spec 100), en dB: lo suyo se mueve el
+/// doble que el resto, en sentido contrario.
+const OWN_STEP_DB: f32 = 2.0;
+const REST_STEP_DB: f32 = 1.0;
+/// Donde entra un canal suyo que estaba apagado al pedir mas.
+const WAKE_DB: f32 = -30.0;
+
+/// Lo que ha hecho un "Mas de mi".
+#[derive(Debug, Clone, PartialEq)]
+pub struct Nudge {
+    /// Los envios que han cambiado.
+    pub sends: Vec<(ChannelId, Fader)>,
+    /// Se pedia mas y nada de lo suyo ha podido subir.
+    pub at_ceiling: bool,
+}
+
+/// El envio tras moverlo `step` dB. Subir respeta el tope; bajar nunca apaga.
+fn nudged(current: Fader, step: f32, ceiling: Fader) -> Result<Fader, DomainError> {
+    let target = Fader::from_db(current.to_db() + step)?;
+    Ok(if step > 0.0 {
+        // Lo que ya estuviera por encima del tope se queda donde esta.
+        let limit = if current.value() > ceiling.value() {
+            current
+        } else {
+            ceiling
+        };
+        if target.value() > limit.value() {
+            limit
+        } else {
+            target
+        }
+    } else if target == Fader::MIN {
+        current
+    } else {
+        target
+    })
 }
 
 /// Como se ve una tira desde una escucha.
@@ -142,6 +180,47 @@ impl<M: MixerPort> MusicianMix<M> {
         }
         self.mixer.set_send_level(channel, grant.bus, level).await?;
         Ok(level)
+    }
+
+    /// Spec 100: sube (`up`) o baja lo de `own` respecto al resto en su bus.
+    pub async fn more_of_me(
+        &self,
+        grant: &Grant,
+        own: &[ChannelId],
+        up: bool,
+    ) -> Result<Nudge, AppError> {
+        if !own.iter().any(|c| c.has_sends()) {
+            return Err(AppError::InvalidInput("no channel is marked as yours"));
+        }
+        let direction = if up { 1.0 } else { -1.0 };
+        let mut sends = Vec::new();
+        let mut own_raised = false;
+        for channel in ChannelId::strips().filter(|c| c.has_sends()) {
+            let current = match self.mixer.get_send_level(channel, grant.bus).await {
+                Err(PortError::Timeout) if !channel.is_input() => continue,
+                other => other?,
+            };
+            let mine = own.contains(&channel);
+            let next = if current == Fader::MIN {
+                // Lo que no se oye no se toca, salvo lo suyo al pedir mas.
+                if !(mine && up) {
+                    continue;
+                }
+                Fader::from_db(WAKE_DB)?
+            } else {
+                let step = if mine { OWN_STEP_DB } else { -REST_STEP_DB };
+                nudged(current, step * direction, grant.ceiling)?
+            };
+            if next != current {
+                self.mixer.set_send_level(channel, grant.bus, next).await?;
+                own_raised |= mine && next.value() > current.value();
+                sends.push((channel, next));
+            }
+        }
+        Ok(Nudge {
+            sends,
+            at_ceiling: up && !own_raised,
+        })
     }
 
     pub async fn set_master(&self, grant: &Grant, fader: Fader) -> Result<(), AppError> {

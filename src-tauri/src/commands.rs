@@ -10,12 +10,13 @@ use std::time::Duration;
 use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, State};
+use xair_application::Grant;
 use xair_domain::{BusId, Fader};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
-    finite_db, parse_strip, strip_id, ChannelStateDto, DeviceDto, InviteDto, MixerInfoDto, SendDto,
-    ServerDto,
+    finite_db, parse_strip, strip_id, ChannelStateDto, DeviceDto, InviteDto, MixerInfoDto,
+    NudgeDto, SendDto, ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -211,6 +212,28 @@ pub async fn set_send_level(
         .await
         .map_err(msg)?;
     Ok(finite_db(level))
+}
+
+/// Spec 100. "Mas de mi" en un dispositivo bloqueado en `bus`, sin tope.
+#[tauri::command]
+pub async fn more_of_me(
+    state: State<'_, AppState>,
+    bus: u8,
+    ids: Vec<String>,
+    up: bool,
+) -> CmdResult<NudgeDto> {
+    let session = state.session().await?;
+    let grant = Grant::full(BusId::new(bus).map_err(msg)?);
+    let own = ids
+        .iter()
+        .map(|id| parse_strip(id))
+        .collect::<CmdResult<Vec<_>>>()?;
+    let nudge = session
+        .mix
+        .more_of_me(&grant, &own, up)
+        .await
+        .map_err(msg)?;
+    Ok(NudgeDto::from(&nudge))
 }
 
 /// Spec 027.

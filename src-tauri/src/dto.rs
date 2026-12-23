@@ -2,7 +2,7 @@
 //! conversion vive aqui. Los tipos TS equivalentes estan en `src/lib/types.ts`.
 
 use serde::Serialize;
-use xair_application::{ChannelSnapshot, MixerEvent, SendState, StripLabel};
+use xair_application::{ChannelSnapshot, MixerEvent, Nudge, SendState, StripLabel};
 use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
 #[derive(Debug, Clone, Serialize)]
@@ -122,6 +122,39 @@ impl From<&SendState> for SendDto {
             level: send.level.value(),
             db: finite_db(send.level),
             tap: send.tap.index(),
+        }
+    }
+}
+
+/// Un envio que ha cambiado (spec 100).
+#[derive(Debug, Clone, Serialize)]
+pub struct LevelDto {
+    pub id: String,
+    pub level: f32,
+    pub db: Option<f32>,
+}
+
+/// Resultado de "Mas de mi".
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NudgeDto {
+    pub sends: Vec<LevelDto>,
+    pub at_ceiling: bool,
+}
+
+impl From<&Nudge> for NudgeDto {
+    fn from(nudge: &Nudge) -> Self {
+        Self {
+            sends: nudge
+                .sends
+                .iter()
+                .map(|(channel, level)| LevelDto {
+                    id: strip_id(*channel),
+                    level: level.value(),
+                    db: finite_db(*level),
+                })
+                .collect(),
+            at_ceiling: nudge.at_ceiling,
         }
     }
 }

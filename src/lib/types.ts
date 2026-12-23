@@ -51,6 +51,13 @@ export interface ServerInfo {
   devices: Device[];
 }
 
+/** Lo que ha cambiado un "Mas de mi" (spec 100). */
+export interface Nudge {
+  sends: { id: string; level: number; db: number | null }[];
+  /** Se pedia mas y nada de lo suyo ha podido subir. */
+  atCeiling: boolean;
+}
+
 /** Movil de un musico (spec 077). */
 export interface Device {
   id: number;

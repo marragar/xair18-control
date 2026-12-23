@@ -166,7 +166,9 @@
 
         <div class="card">
           <h2>Lo suyo</h2>
-          <p class="muted-text">Sus canales: en su móvil salen los primeros.</p>
+          <p class="muted-text">
+            Sus canales: en su móvil salen los primeros y son lo que sube «Más de mí».
+          </p>
           <div class="chips">
             {#each inputs as strip (strip.id)}
               <button

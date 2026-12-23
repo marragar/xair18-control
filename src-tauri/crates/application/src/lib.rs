@@ -10,7 +10,7 @@ pub mod observed;
 pub mod ports;
 pub mod use_cases;
 
-pub use access::{Grant, MusicianMix, StripLabel};
+pub use access::{Grant, MusicianMix, Nudge, StripLabel};
 pub use error::AppError;
 pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};

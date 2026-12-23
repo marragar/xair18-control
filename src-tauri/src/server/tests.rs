@@ -189,6 +189,30 @@ async fn changes_reach_the_others_but_not_their_author() {
 }
 
 #[tokio::test]
+async fn more_of_me_uses_the_channels_the_technician_marked() {
+    let rig = rig().await;
+    let (mut phone, _) = join(&rig, &rig.tokens[0].1).await;
+    let up = json!({ "bus": 1, "up": true, "ids": ["ch5"] });
+
+    // Lo que diga el movil no cuenta: sin canales marcados no hay nada que subir.
+    let none = ask(&mut phone, "more_of_me", up.clone()).await;
+    assert!(none["error"].is_string(), "{none}");
+
+    rig.book
+        .set_own(BusId::new(1).unwrap(), vec![ChannelId::input(2).unwrap()]);
+    hear(&mut phone).await;
+    let done = ask(&mut phone, "more_of_me", up).await;
+    assert_eq!(done["ok"]["sends"][0]["id"], "ch2");
+    assert_eq!(done["ok"]["atCeiling"], false);
+    let bus1 = BusId::new(1).unwrap();
+    assert!(rig.mixer.send_level(ChannelId::input(2).unwrap(), bus1) > Fader::MIN);
+    assert_eq!(
+        rig.mixer.send_level(ChannelId::input(5).unwrap(), bus1),
+        Fader::MIN
+    );
+}
+
+#[tokio::test]
 async fn a_phone_that_stops_answering_is_let_go() {
     let rig = rig_beating(Duration::from_millis(100)).await;
     let (mut alive, _) = join(&rig, &rig.tokens[0].1).await;

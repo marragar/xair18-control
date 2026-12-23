@@ -122,3 +122,117 @@ async fn writes_are_announced_and_reads_are_not() {
         }]
     );
 }
+
+fn db(db: f32) -> Fader {
+    Fader::from_db(db).unwrap()
+}
+
+/// dB de un envio, con un decimal.
+fn level(fake: &FakeMixer, channel: ChannelId) -> f32 {
+    (fake.send_level(channel, bus(1)).to_db() * 10.0).round() / 10.0
+}
+
+async fn put(fake: &FakeMixer, channel: ChannelId, value: f32) {
+    fake.set_send_level(channel, bus(1), db(value))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn more_of_me_raises_what_is_mine_and_lowers_the_rest() {
+    let fake = Arc::new(FakeMixer::new());
+    let mix = MusicianMix::new(Arc::clone(&fake));
+    let grant = Grant::full(bus(1));
+    put(&fake, input(1), -10.0).await;
+    put(&fake, input(2), -10.0).await;
+
+    let up = mix.more_of_me(&grant, &[input(1)], true).await.unwrap();
+    assert!(!up.at_ceiling);
+    assert_eq!(up.sends.len(), 2);
+    assert_eq!(level(&fake, input(1)), -8.0);
+    assert_eq!(level(&fake, input(2)), -11.0);
+    // Lo que no se oia sigue sin oirse, y las demas mezclas no se tocan.
+    assert_eq!(fake.send_level(input(3), bus(1)), Fader::MIN);
+    assert_eq!(fake.send_level(input(1), bus(2)), Fader::MIN);
+
+    mix.more_of_me(&grant, &[input(1)], false).await.unwrap();
+    assert_eq!(level(&fake, input(1)), -10.0);
+    assert_eq!(level(&fake, input(2)), -10.0);
+}
+
+#[tokio::test]
+async fn at_the_ceiling_more_of_me_only_lowers_the_rest() {
+    let fake = Arc::new(FakeMixer::new());
+    let mix = MusicianMix::new(Arc::clone(&fake));
+    let grant = Grant {
+        ceiling: Fader::UNITY,
+        ..Grant::full(bus(1))
+    };
+    put(&fake, input(1), -1.0).await;
+    put(&fake, input(2), -10.0).await;
+
+    // Sube hasta el tope y no mas.
+    let up = mix.more_of_me(&grant, &[input(1)], true).await.unwrap();
+    assert!(!up.at_ceiling);
+    assert_eq!(level(&fake, input(1)), 0.0);
+
+    let again = mix.more_of_me(&grant, &[input(1)], true).await.unwrap();
+    assert!(again.at_ceiling);
+    assert_eq!(level(&fake, input(1)), 0.0);
+    assert_eq!(level(&fake, input(2)), -12.0);
+}
+
+#[tokio::test]
+async fn less_of_me_respects_the_ceiling_for_the_rest() {
+    let fake = Arc::new(FakeMixer::new());
+    let mix = MusicianMix::new(Arc::clone(&fake));
+    let grant = Grant {
+        ceiling: Fader::UNITY,
+        ..Grant::full(bus(1))
+    };
+    put(&fake, input(1), -10.0).await;
+    put(&fake, input(2), -0.5).await;
+    // Puesto por el tecnico por encima del tope: ni sube ni se le recorta.
+    put(&fake, input(3), 5.0).await;
+
+    mix.more_of_me(&grant, &[input(1)], false).await.unwrap();
+    assert_eq!(level(&fake, input(1)), -12.0);
+    assert_eq!(level(&fake, input(2)), 0.0);
+    assert_eq!(level(&fake, input(3)), 5.0);
+}
+
+#[tokio::test]
+async fn more_of_me_brings_back_a_channel_that_was_off() {
+    let fake = Arc::new(FakeMixer::new());
+    let mix = MusicianMix::new(Arc::clone(&fake));
+    let grant = Grant::full(bus(1));
+
+    mix.more_of_me(&grant, &[input(1)], true).await.unwrap();
+    assert_eq!(level(&fake, input(1)), -30.0);
+    // Y al reves no la enciende.
+    mix.more_of_me(&grant, &[input(2)], false).await.unwrap();
+    assert_eq!(fake.send_level(input(2), bus(1)), Fader::MIN);
+}
+
+#[tokio::test]
+async fn more_of_me_never_switches_anything_off() {
+    let fake = Arc::new(FakeMixer::new());
+    let mix = MusicianMix::new(Arc::clone(&fake));
+    let grant = Grant::full(bus(1));
+    put(&fake, input(1), -10.0).await;
+    put(&fake, input(2), -89.5).await;
+
+    mix.more_of_me(&grant, &[input(1)], true).await.unwrap();
+    assert!(fake.send_level(input(2), bus(1)).value() > 0.0);
+}
+
+#[tokio::test]
+async fn more_of_me_needs_to_know_what_is_mine() {
+    let mix = MusicianMix::new(Arc::new(FakeMixer::new()));
+    let grant = Grant::full(bus(1));
+    assert!(mix.more_of_me(&grant, &[], true).await.is_err());
+    assert!(mix
+        .more_of_me(&grant, &[ChannelId::main()], true)
+        .await
+        .is_err());
+}
