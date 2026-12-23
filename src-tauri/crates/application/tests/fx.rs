@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use xair_application::{FxSends, MixerPort};
+use xair_application::{FxRack, FxSends, MixerPort};
 use xair_domain::{ChannelId, Fader, FxId, SendTap};
 use xair_infra_fake::FakeMixer;
 
@@ -64,4 +64,21 @@ async fn the_tap_is_validated_and_written() {
 
     let tap = mixer.get_fx_send_tap(input(1), fx(4)).await.unwrap();
     assert_eq!(tap, SendTap::PreFader);
+}
+
+#[tokio::test]
+async fn loading_an_effect_changes_only_that_processor() {
+    let rack = FxRack::new(Arc::new(FakeMixer::new()));
+
+    rack.load(fx(2), 10).await.unwrap();
+    assert!(rack.load(fx(2), 61).await.is_err());
+
+    let loaded: Vec<u8> = rack
+        .effects()
+        .await
+        .unwrap()
+        .iter()
+        .map(|(_, effect)| effect.index())
+        .collect();
+    assert_eq!(loaded, [0, 10, 0, 0]);
 }

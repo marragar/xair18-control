@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Efectos** (spec 036): la app lee y escribe `/fx/N/type` como entero 0..60 y muestra la tabla de algoritmos. Sin probar con la mesa ([efectos](/protocol/effects.md)).
 * **Envios a efectos** (spec 028): la app lee y escribe `/ch/NN/mix/07..10/level` y `/tap` como FX1-FX4, y en `/rtn/aux` por analogia. Sin probar con la mesa ([procesado de canal](/protocol/channel-processing.md)).
 * **Envios** (spec 027): la app lee y escribe `/{ch,rtn}/.../mix/01..06/level` y `/tap`. En retornos y aux, por analogia: sin verificar ([procesado de canal](/protocol/channel-processing.md)).
 * **Update**: la app lee y cambia `/headamp/NN/{gain,phantom}` (spec 015) suponiendo `insrc` = canal - 1. Sin probar con la mesa.

@@ -17,6 +17,8 @@ class NavStore {
   sendTo = $state<SendTarget | null>(null);
   /** Bus que se ve en "Escuchas" (spec 047). */
   monitorBus = $state(1);
+  /** Procesador que se ve en "Efectos" (spec 036). */
+  processor = $state(1);
   /** Por donde iba el desplazamiento de cada capa (spec 019). */
   readonly scroll: Partial<Record<LayerId, number>> = {};
 

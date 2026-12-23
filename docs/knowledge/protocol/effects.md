@@ -122,10 +122,12 @@ sus comentarios (algunos marcados "2x" son dobles: dos juegos independientes).
 ## Pendiente de verificar con la mesa
 
 - Que `/fx/N/type` devuelve un entero 0..60 y que coincide con esta tabla.
+  La app (spec 036) lo lee y lo escribe asi.
 - Si cambiar el tipo reinicia los parametros a sus valores por defecto.
 - Direcciones exactas de envio a efectos desde cada canal (probablemente
   `/ch/NN/mix/07..10/level`) y de los retornos `/rtn/1..4/mix/...`.
-- Si todos los algoritmos caben en los 4 huecos o hay restricciones.
+- Si todos los algoritmos caben en los 4 huecos o hay restricciones. La app
+  ofrece todos en cualquiera.
 
 [^maillot]: Patrick-Gilles Maillot, `XAir_fxparse1.c`.
 [^xair-api]: onyx-and-iris, `xair-api-python`.

@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use xair_application::{Grant, MixerEvent, MixerPort, MusicianMix, Observed};
-use xair_domain::{BusId, ChannelId, Fader, FxId, Mute, SendTap};
+use xair_domain::{BusId, ChannelId, EffectType, Fader, FxId, Mute, SendTap};
 use xair_infra_fake::FakeMixer;
 
 fn bus(n: u8) -> BusId {
@@ -108,6 +108,10 @@ async fn a_musician_sees_their_sources_and_bus_and_nothing_else() {
         channel: input(1),
         fx,
         tap: SendTap::PreFader,
+    }));
+    assert!(!grant.sees(&MixerEvent::FxTypeChanged {
+        fx,
+        effect: EffectType::default(),
     }));
     assert!(!grant.sees(&MixerEvent::PhantomChanged {
         channel: input(1),

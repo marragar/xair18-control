@@ -3,7 +3,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, FxId, Gain, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, Gain, Mute, Pan, SendTap,
 };
 
 #[derive(Debug, Default)]
@@ -22,6 +22,7 @@ struct State {
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
     fx_send_levels: HashMap<(ChannelId, FxId), Fader>,
     fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
+    effects: HashMap<FxId, EffectType>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -347,6 +348,19 @@ impl MixerPort for FakeMixer {
             .get(&(channel, fx))
             .copied()
             .unwrap_or_default())
+    }
+
+    async fn set_effect_type(&self, fx: FxId, effect: EffectType) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.effects.insert(fx, effect);
+        Ok(())
+    }
+
+    async fn get_effect_type(&self, fx: FxId) -> Result<EffectType, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.effects.get(&fx).copied().unwrap_or_default())
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

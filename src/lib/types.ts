@@ -52,6 +52,14 @@ export interface FxSendState {
   tap: number;
 }
 
+/** Lo que tiene cargado un procesador (spec 036). */
+export interface EffectState {
+  /** 1..4. */
+  fx: number;
+  /** Algoritmo, 0..60. */
+  effect: number;
+}
+
 /** El servidor de musicos en marcha (spec 076). */
 export interface ServerInfo {
   port: number;
@@ -113,4 +121,5 @@ export type MixerEvent =
   | { kind: "send"; id: string; bus: number; level: number; db: number | null }
   | { kind: "tap"; id: string; bus: number; tap: number }
   | { kind: "fxsend"; id: string; fx: number; level: number; db: number | null }
-  | { kind: "fxtap"; id: string; fx: number; tap: number };
+  | { kind: "fxtap"; id: string; fx: number; tap: number }
+  | { kind: "fxtype"; fx: number; effect: number };

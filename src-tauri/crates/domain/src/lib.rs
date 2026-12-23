@@ -5,6 +5,7 @@
 
 mod channel;
 mod color;
+mod effect;
 mod error;
 mod fader;
 mod gain;
@@ -16,6 +17,7 @@ mod send;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
+pub use effect::{EffectType, EFFECT_TYPES};
 pub use error::DomainError;
 pub use fader::Fader;
 pub use gain::Gain;

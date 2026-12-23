@@ -320,6 +320,10 @@ pub enum MixerEventDto {
         fx: u8,
         tap: u8,
     },
+    FxType {
+        fx: u8,
+        effect: u8,
+    },
 }
 
 impl MixerEventDto {
@@ -388,6 +392,10 @@ impl MixerEventDto {
                 fx: fx.number(),
                 tap: tap.index(),
             },
+            MixerEvent::FxTypeChanged { fx, effect } => Self::FxType {
+                fx: fx.number(),
+                effect: effect.index(),
+            },
         }
     }
 }
@@ -413,6 +421,15 @@ impl From<&FxSendState> for FxSendDto {
             tap: send.tap.index(),
         }
     }
+}
+
+/// Lo que tiene cargado un procesador (spec 036).
+#[derive(Debug, Clone, Serialize)]
+pub struct EffectDto {
+    /// `1..=4`.
+    pub fx: u8,
+    /// Algoritmo, `0..=60`.
+    pub effect: u8,
 }
 
 /// JSON no tiene -inf: se manda `null`.

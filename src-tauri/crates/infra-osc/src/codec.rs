@@ -5,7 +5,8 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap, CHANNEL_NAME_MAX_CHARS,
+    ChannelColor, ChannelName, EffectType, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    CHANNEL_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -180,6 +181,20 @@ pub(crate) fn parse_tap(msg: &OscMessage) -> Result<SendTap, PortError> {
 }
 
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
+/// El algoritmo de `/fx/N/type`: un entero.
+pub(crate) fn parse_effect(msg: &OscMessage) -> Result<EffectType, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(i)) => u8::try_from(*i).ok().and_then(|i| EffectType::new(i).ok()),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected effect type on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
         return match param {
@@ -218,6 +233,11 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             }
             _ => None,
         };
+    }
+    if let Some(fx) = address::parse_effect_type(&msg.addr) {
+        return parse_effect(msg)
+            .ok()
+            .map(|effect| MixerEvent::FxTypeChanged { fx, effect });
     }
     if let Some((channel, fx, param)) = address::parse_fx_send(&msg.addr) {
         return match param {
