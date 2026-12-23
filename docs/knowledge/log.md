@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app lee y cambia `/headamp/NN/{gain,phantom}` (spec 015) suponiendo `insrc` = canal - 1. Sin probar con la mesa.
 * **Update**: la app muestra aux in y retornos FX por `/rtn` (spec 018). Sin verificar.
 * **Update**: la app controla los 6 buses y lee su enlace (spec 016). Direcciones `/bus/N` sin verificar.
 * **Update**: la app controla el master por `/lr` (spec 017). Direcciones sin verificar.

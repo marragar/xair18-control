@@ -98,6 +98,15 @@ impl ChannelId {
         !matches!(self.0, ChannelKind::Main)
     }
 
+    /// El numero de previo que le toca a la tira por defecto. Solo las entradas
+    /// tienen preamp de micro.
+    pub const fn preamp(self) -> Option<u8> {
+        match self.0 {
+            ChannelKind::Input(n) => Some(n),
+            _ => None,
+        }
+    }
+
     pub const fn kind(self) -> ChannelKind {
         self.0
     }

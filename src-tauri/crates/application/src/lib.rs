@@ -12,6 +12,6 @@ pub use error::AppError;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
     ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetStrips,
-    NextMixerEvent, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetSolo,
-    ToggleMute,
+    NextMixerEvent, Preamp, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
+    SetGain, SetPhantom, SetSolo, ToggleMute,
 };

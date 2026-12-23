@@ -15,7 +15,7 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan};
 
 use crate::address::{self, ChannelParam};
 use crate::{codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
@@ -132,6 +132,10 @@ async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<OscMessage>) {
     }
 }
 
+fn no_preamp(channel: ChannelId) -> PortError {
+    PortError::Protocol(format!("{channel} has no preamp"))
+}
+
 impl MixerPort for OscMixer {
     async fn set_fader(&self, channel: ChannelId, fader: Fader) -> Result<(), PortError> {
         self.send(
@@ -223,6 +227,31 @@ impl MixerPort for OscMixer {
     async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
         let addr = address::bus_link(channel)
             .ok_or_else(|| PortError::Protocol(format!("{channel} is not a bus")))?;
+        codec::parse_switch(&self.query(&addr).await?)
+    }
+
+    async fn get_input_source(&self, channel: ChannelId) -> Result<u8, PortError> {
+        let addr = address::input_source(channel).ok_or_else(|| no_preamp(channel))?;
+        codec::parse_source(&self.query(&addr).await?)
+    }
+
+    async fn set_gain(&self, channel: ChannelId, gain: Gain) -> Result<(), PortError> {
+        let addr = address::headamp(channel, "gain").ok_or_else(|| no_preamp(channel))?;
+        self.send(&addr, vec![OscType::Float(gain.value())]).await
+    }
+
+    async fn get_gain(&self, channel: ChannelId) -> Result<Gain, PortError> {
+        let addr = address::headamp(channel, "gain").ok_or_else(|| no_preamp(channel))?;
+        codec::parse_gain(&self.query(&addr).await?)
+    }
+
+    async fn set_phantom(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let addr = address::headamp(channel, "phantom").ok_or_else(|| no_preamp(channel))?;
+        self.send(&addr, vec![OscType::Int(on.into())]).await
+    }
+
+    async fn get_phantom(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let addr = address::headamp(channel, "phantom").ok_or_else(|| no_preamp(channel))?;
         codec::parse_switch(&self.query(&addr).await?)
     }
 

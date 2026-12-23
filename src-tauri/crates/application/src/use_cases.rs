@@ -5,7 +5,9 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use xair_domain::{ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, MixerInfo, Mute, Pan};
+use xair_domain::{
+    ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MixerInfo, Mute, Pan,
+};
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
 
@@ -99,6 +101,32 @@ impl<M: MixerPort> ToggleMute<M> {
     }
 }
 
+/// Previo de una entrada.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Preamp {
+    pub gain: Gain,
+    pub phantom: bool,
+}
+
+/// Si la tira usa el previo de su mismo numero. Con el routing cambiado no se
+/// sabe a que entrada fisica iria la ganancia o los 48 V, asi que no se toca.
+async fn uses_own_preamp<M: MixerPort>(mixer: &M, channel: ChannelId) -> Result<bool, AppError> {
+    let Some(number) = channel.preamp() else {
+        return Ok(false);
+    };
+    Ok(mixer.get_input_source(channel).await? == number - 1)
+}
+
+async fn require_own_preamp<M: MixerPort>(mixer: &M, channel: ChannelId) -> Result<(), AppError> {
+    if uses_own_preamp(mixer, channel).await? {
+        Ok(())
+    } else {
+        Err(AppError::InvalidInput(
+            "this strip does not use its own preamp",
+        ))
+    }
+}
+
 /// Estado actual de un canal leido del mezclador.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChannelSnapshot {
@@ -112,6 +140,8 @@ pub struct ChannelSnapshot {
     pub solo: Option<bool>,
     /// Bus enlazado con su pareja (spec 016).
     pub linked: bool,
+    /// `None` si la tira no tiene previo o no usa el suyo por defecto.
+    pub preamp: Option<Preamp>,
 }
 
 /// Spec: `specs/002-channel-control` (RF-3).
@@ -161,6 +191,14 @@ impl<M: MixerPort> GetChannelState<M> {
         } else {
             false
         };
+        let preamp = if uses_own_preamp(self.mixer.as_ref(), channel).await? {
+            Some(Preamp {
+                gain: self.mixer.get_gain(channel).await?,
+                phantom: self.mixer.get_phantom(channel).await?,
+            })
+        } else {
+            None
+        };
         Ok(ChannelSnapshot {
             fader,
             mute,
@@ -169,6 +207,7 @@ impl<M: MixerPort> GetChannelState<M> {
             pan,
             solo,
             linked,
+            preamp,
         })
     }
 }
@@ -306,6 +345,44 @@ impl<M: MixerPort> ClearSolos<M> {
 
     pub async fn execute(&self) -> Result<(), AppError> {
         self.mixer.clear_solos().await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/015-previo`.
+#[derive(Debug)]
+pub struct SetGain<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetGain<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve la ganancia que se ha enviado (redondeada al paso de la mesa).
+    pub async fn execute(&self, channel: ChannelId, db: f32) -> Result<Gain, AppError> {
+        let gain = Gain::from_db(db)?;
+        require_own_preamp(self.mixer.as_ref(), channel).await?;
+        self.mixer.set_gain(channel, gain).await?;
+        Ok(gain)
+    }
+}
+
+/// Spec: `specs/015-previo`.
+#[derive(Debug)]
+pub struct SetPhantom<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetPhantom<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, on: bool) -> Result<(), AppError> {
+        require_own_preamp(self.mixer.as_ref(), channel).await?;
+        self.mixer.set_phantom(channel, on).await?;
         Ok(())
     }
 }

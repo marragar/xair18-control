@@ -40,7 +40,9 @@
     aria-label={`Abrir ${title}${channel.name ? `: ${channel.name}` : ""}`}
     onclick={() => nav.openChannel(channel.id)}
   >
-    <span class="number mono">{stripLabel(channel.id)}</span>
+    <span class="number mono">
+      {stripLabel(channel.id)}{#if channel.phantom}<span class="phantom">48V</span>{/if}
+    </span>
     {#if name}
       <span class="name">{name}</span>
     {/if}
@@ -149,6 +151,14 @@
   }
   .number {
     font-size: 13px;
+  }
+  .phantom {
+    margin-left: 5px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: var(--am);
+    color: var(--am-ink);
+    font-size: 11px;
   }
   .name {
     max-width: 100%;

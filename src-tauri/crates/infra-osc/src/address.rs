@@ -102,6 +102,26 @@ pub(crate) fn parse_bus_link(addr: &str) -> Option<ChannelId> {
     ChannelId::bus(odd.parse().ok()?).ok()
 }
 
+const HEADAMP_PREFIX: &str = "/headamp/";
+
+/// Fuente analogica de una entrada.
+pub(crate) fn input_source(channel: ChannelId) -> Option<String> {
+    channel.preamp()?;
+    Some(format!("{}/config/insrc", prefix(channel)))
+}
+
+/// `/headamp/NN/{gain,phantom}` del previo de la entrada `channel`.
+pub(crate) fn headamp(channel: ChannelId, param: &str) -> Option<String> {
+    let n = channel.preamp()?;
+    Some(format!("{HEADAMP_PREFIX}{n:02}/{param}"))
+}
+
+/// El canal del previo y el parametro (`gain` o `phantom`).
+pub(crate) fn parse_headamp(addr: &str) -> Option<(ChannelId, &str)> {
+    let (n, param) = addr.strip_prefix(HEADAMP_PREFIX)?.split_once('/')?;
+    Some((ChannelId::input(n.parse().ok()?).ok()?, param))
+}
+
 pub(crate) fn of(channel: ChannelId, param: ChannelParam) -> String {
     format!("{}{}", prefix(channel), param.suffix())
 }
@@ -175,6 +195,16 @@ mod tests {
             ChannelId::bus(3).ok()
         );
         assert_eq!(bus_link(ChannelId::main()), None);
+    }
+
+    #[test]
+    fn headamps_only_for_inputs() {
+        let ch = ChannelId::input(3).unwrap();
+        assert_eq!(headamp(ch, "gain").as_deref(), Some("/headamp/03/gain"));
+        assert_eq!(input_source(ch).as_deref(), Some("/ch/03/config/insrc"));
+        assert_eq!(parse_headamp("/headamp/03/phantom"), Some((ch, "phantom")));
+        assert_eq!(parse_headamp("/headamp/17/gain"), None);
+        assert_eq!(headamp(ChannelId::main(), "gain"), None);
     }
 
     #[test]

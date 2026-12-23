@@ -11,7 +11,7 @@ use std::future::Future;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan};
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
 /// detalles de infraestructura.
@@ -72,6 +72,14 @@ pub enum MixerEvent {
     BusLinkChanged {
         channel: ChannelId,
         linked: bool,
+    },
+    GainChanged {
+        channel: ChannelId,
+        gain: Gain,
+    },
+    PhantomChanged {
+        channel: ChannelId,
+        on: bool,
     },
 }
 
@@ -140,6 +148,34 @@ pub trait MixerPort: Send + Sync {
 
     /// Si el bus `channel` esta enlazado con su pareja (1-2, 3-4, 5-6).
     fn get_bus_link(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<bool, PortError>> + Send;
+
+    /// Fuente de la entrada `channel` segun el routing de la mesa, contando
+    /// desde 0.
+    fn get_input_source(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<u8, PortError>> + Send;
+
+    /// `channel` es una entrada; se toca el previo de su mismo numero.
+    fn set_gain(
+        &self,
+        channel: ChannelId,
+        gain: Gain,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_gain(&self, channel: ChannelId) -> impl Future<Output = Result<Gain, PortError>> + Send;
+
+    /// Alimentacion de 48 V del previo de `channel`.
+    fn set_phantom(
+        &self,
+        channel: ChannelId,
+        on: bool,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_phantom(
         &self,
         channel: ChannelId,
     ) -> impl Future<Output = Result<bool, PortError>> + Send;
