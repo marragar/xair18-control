@@ -3,8 +3,9 @@
 use std::net::{IpAddr, Ipv4Addr};
 
 /// Interfaces que casi nunca son la red de la mesa.
-const VIRTUAL: [&str; 9] = [
+const VIRTUAL: [&str; 10] = [
     "tun",
+    "utun",
     "tap",
     "tailscale",
     "docker",
@@ -20,6 +21,8 @@ fn rank(name: &str, ip: Ipv4Addr, route: Option<IpAddr>, mixer: Option<IpAddr>) 
     let same_net = |other: Option<IpAddr>| matches!(other, Some(IpAddr::V4(o)) if o.octets()[..3] == ip.octets()[..3]);
     // Una VPN o un puente de contenedores no llevan al movil, respondiera por
     // donde respondiera la mesa.
+    // En Windows los nombres llevan mayusculas ("Tailscale").
+    let name = name.to_ascii_lowercase();
     if VIRTUAL.iter().any(|v| name.starts_with(v)) {
         3
     } else if same_net(mixer) {
@@ -62,5 +65,9 @@ mod tests {
         assert!(wifi < wired && wired < vpn);
         let route = Some(IpAddr::V4(Ipv4Addr::new(10, 8, 0, 10)));
         assert!(wifi < rank("tun0", Ipv4Addr::new(10, 8, 0, 10), route, mixer));
+        for name in ["utun3", "Tailscale"] {
+            let ip = Ipv4Addr::new(100, 64, 0, 1);
+            assert!(wired < rank(name, ip, None, mixer), "{name}");
+        }
     }
 }

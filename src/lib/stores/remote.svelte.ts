@@ -110,8 +110,9 @@ class RemoteStore {
       this.status = "joining";
       await mixer.disconnect();
       await mixer.connect(BEHIND);
-      // Mientras se leia puede haber llegado una pausa o la retirada.
-      if (this.hello?.paused || (this.status as Status) === "denied") return;
+      // Mientras se leia puede haber llegado una pausa, la retirada o un corte.
+      const meanwhile = this.status as Status;
+      if (this.hello?.paused || meanwhile === "denied" || meanwhile === "offline") return;
       if (mixer.connected) {
         this.status = "ready";
       } else {

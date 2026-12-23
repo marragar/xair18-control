@@ -41,17 +41,22 @@ struct Rig {
 }
 
 async fn rig() -> Rig {
+    rig_beating(Duration::from_secs(10)).await
+}
+
+async fn rig_beating(heartbeat: Duration) -> Rig {
     let mixer = Arc::new(FakeMixer::new());
     let hub = Hub::new();
     let book = Arc::new(Book::default());
     let tokens = book.invites().unwrap();
-    let server = Server::start(
+    let server = Server::launch(
         // Lejos del 8080 para no chocar con nada.
         47_800,
         Arc::new(Source(Arc::clone(&mixer))),
         Box::new(Files),
         hub.clone(),
         Arc::clone(&book),
+        heartbeat,
     )
     .await
     .unwrap();
@@ -70,13 +75,22 @@ async fn say(phone: &mut Phone, value: Value) {
     phone.send(Message::text(value.to_string())).await.unwrap();
 }
 
+/// Lo siguiente que dice la app, sin contar los pings.
+async fn next_text(phone: &mut Phone) -> Option<String> {
+    while let Some(Ok(message)) = phone.next().await {
+        if let Message::Text(text) = message {
+            return Some(text.to_string());
+        }
+    }
+    None
+}
+
 async fn hear(phone: &mut Phone) -> Value {
-    let message = tokio::time::timeout(Duration::from_secs(5), phone.next())
+    let text = tokio::time::timeout(Duration::from_secs(5), next_text(phone))
         .await
         .expect("sin respuesta")
-        .unwrap()
-        .unwrap();
-    serde_json::from_str(message.to_text().unwrap()).unwrap()
+        .expect("conexion cerrada");
+    serde_json::from_str(&text).unwrap()
 }
 
 async fn join(rig: &Rig, token: &str) -> (Phone, Value) {
@@ -175,14 +189,28 @@ async fn changes_reach_the_others_but_not_their_author() {
 }
 
 #[tokio::test]
+async fn a_phone_that_stops_answering_is_let_go() {
+    let rig = rig_beating(Duration::from_millis(100)).await;
+    let (mut alive, _) = join(&rig, &rig.tokens[0].1).await;
+    // El otro no vuelve a leer, asi que tampoco contesta a los pings.
+    let (_silent, _) = join(&rig, &rig.tokens[1].1).await;
+
+    // Leer es lo que hace que `alive` conteste.
+    let _ = tokio::time::timeout(Duration::from_secs(1), next_text(&mut alive)).await;
+
+    let connected: Vec<bool> = rig.book.devices().iter().map(|d| d.connected).collect();
+    assert_eq!(connected, [true, false]);
+}
+
+#[tokio::test]
 async fn stopping_the_server_drops_the_phones() {
     let rig = rig().await;
     let (mut phone, _) = join(&rig, &rig.tokens[0].1).await;
     drop(rig.server);
-    let next = tokio::time::timeout(Duration::from_secs(5), phone.next())
+    let next = tokio::time::timeout(Duration::from_secs(5), next_text(&mut phone))
         .await
         .expect("sigue conectado");
-    assert!(!matches!(next, Some(Ok(Message::Text(_)))));
+    assert_eq!(next, None);
 }
 
 #[tokio::test]

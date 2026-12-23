@@ -17,6 +17,7 @@ use axum::extract::ws::{Message, WebSocket};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::broadcast::error::RecvError;
+use tokio::time::Instant;
 use xair_application::{Grant, MusicianMix};
 use xair_domain::Fader;
 
@@ -27,6 +28,8 @@ use crate::hub::HubMessage;
 
 /// Lo que tiene un movil para presentar su codigo.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+/// Pings sin contestar tras los que se da a un movil por perdido.
+const MISSED_BEATS: u32 = 3;
 
 #[derive(Debug, Deserialize)]
 struct Hello {
@@ -106,19 +109,37 @@ pub(super) async fn serve<S: MixerSource>(
     if !send(&mut socket, &welcome(&view)).await {
         return;
     }
+    // Un movil que se queda sin red no avisa: sin preguntarle seguiria figurando
+    // como conectado y ocupando plaza. El navegador contesta solo a los pings.
+    let mut beat = tokio::time::interval(shared.heartbeat);
+    let mut heard = Instant::now();
     loop {
         let out = tokio::select! {
+            _ = beat.tick() => {
+                if heard.elapsed() > shared.heartbeat * MISSED_BEATS
+                    || socket.send(Message::Ping(Default::default())).await.is_err()
+                {
+                    break;
+                }
+                None
+            }
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Text(text))) => {
-                    match serde_json::from_str::<Request>(&text) {
+                    let reply = match serde_json::from_str::<Request>(&text) {
                         Ok(request) => match connection.view() {
                             Some(now) => Some(answer(&shared, &now, origin, request).await),
                             None => None,
                         },
                         Err(_) => break,
-                    }
+                    };
+                    // Despues de atenderlo: mientras tanto no se lee nada.
+                    heard = Instant::now();
+                    reply
                 }
-                Some(Ok(Message::Ping(_) | Message::Pong(_))) => None,
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {
+                    heard = Instant::now();
+                    None
+                }
                 _ => break,
             },
             change = hub.recv() => match change {

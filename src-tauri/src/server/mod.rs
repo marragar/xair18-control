@@ -12,6 +12,7 @@ use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::State;
@@ -36,6 +37,8 @@ const PORT_TRIES: u16 = 10;
 const MAX_CLIENTS: usize = 32;
 /// Los mensajes del movil son ordenes cortas.
 const MAX_MESSAGE: usize = 4096;
+/// Cada cuanto se le manda un ping a cada movil.
+const HEARTBEAT: Duration = Duration::from_secs(10);
 
 /// La mesa a la que esta conectada la app, si lo esta.
 pub trait MixerSource: Send + Sync + 'static {
@@ -57,6 +60,8 @@ struct Shared<S> {
     stop: watch::Sender<bool>,
     clients: Arc<Semaphore>,
     origin: AtomicU64,
+    /// Cada cuanto se le pregunta a un movil si sigue ahi.
+    heartbeat: Duration,
 }
 
 impl<S> Shared<S> {
@@ -100,6 +105,17 @@ impl Server {
         hub: Hub,
         book: Arc<Book>,
     ) -> io::Result<Self> {
+        Self::launch(first, source, assets, hub, book, HEARTBEAT).await
+    }
+
+    async fn launch<S: MixerSource>(
+        first: u16,
+        source: Arc<S>,
+        assets: Box<dyn Assets>,
+        hub: Hub,
+        book: Arc<Book>,
+        heartbeat: Duration,
+    ) -> io::Result<Self> {
         let listener = bind(first).await?;
         let port = listener.local_addr()?.port();
         let stop = watch::Sender::new(false);
@@ -111,6 +127,7 @@ impl Server {
             stop: stop.clone(),
             clients: Arc::new(Semaphore::new(MAX_CLIENTS)),
             origin: AtomicU64::new(FIRST_CLIENT),
+            heartbeat,
         });
         let router = Router::new()
             .route("/ws", get(upgrade::<S>))
