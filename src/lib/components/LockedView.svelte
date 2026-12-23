@@ -8,7 +8,15 @@
     bus,
     onexit,
     master = true,
-  }: { bus: number; onexit?: () => void; master?: boolean } = $props();
+    own,
+    ceiling = null,
+  }: {
+    bus: number;
+    onexit?: () => void;
+    master?: boolean;
+    own?: string[];
+    ceiling?: number | null;
+  } = $props();
 
   let leaving = $state(false);
 </script>
@@ -36,7 +44,7 @@
 </header>
 
 <main>
-  <MonitorMix {bus} {master} />
+  <MonitorMix {bus} {master} {own} {ceiling} />
 </main>
 
 <style>

@@ -25,6 +25,8 @@ export interface Settings {
   lastMixer: string;
   /** Escucha de este dispositivo, 1..6. */
   myBus: number;
+  /** Canales de cada musico, por bus: la posicion 0 es el bus 1 (spec 077). */
+  ownChannels: string[][];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   remember: true,
   lastMixer: "",
   myBus: 1,
+  ownChannels: [[], [], [], [], [], []],
 };
 
 export const CHOICES = {
@@ -81,9 +84,9 @@ function fits(key: keyof Settings, value: unknown): boolean {
     return CHOICES[key as keyof typeof CHOICES].some(([choice]) => choice === value);
   }
   if (key === "lastMixer") return typeof value === "string";
-  if (key === "myLayer") {
-    return Array.isArray(value) && value.every((id) => typeof id === "string");
-  }
+  const ids = (v: unknown) => Array.isArray(v) && v.every((id) => typeof id === "string");
+  if (key === "myLayer") return ids(value);
+  if (key === "ownChannels") return Array.isArray(value) && value.length === 6 && value.every(ids);
   if (key === "lockedBus") {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;
   }

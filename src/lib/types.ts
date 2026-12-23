@@ -48,6 +48,19 @@ export interface ServerInfo {
   /** IPs de este equipo, la mas probable primero. */
   addresses: string[];
   invites: { bus: number; token: string }[];
+  devices: Device[];
+}
+
+/** Movil de un musico (spec 077). */
+export interface Device {
+  id: number;
+  bus: number;
+  kind: "phone" | "tablet" | "computer";
+  connected: boolean;
+  paused: boolean;
+  master: boolean;
+  /** Tope de sus envios en dB; null = sin tope. */
+  ceiling: number | null;
 }
 
 export type MixerEvent =

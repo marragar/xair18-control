@@ -7,14 +7,17 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
+use qrcode::render::svg;
+use qrcode::QrCode;
 use tauri::{AppHandle, State};
 use xair_domain::{BusId, Fader};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
-    finite_db, parse_strip, strip_id, ChannelStateDto, InviteDto, MixerInfoDto, SendDto, ServerDto,
+    finite_db, parse_strip, strip_id, ChannelStateDto, DeviceDto, InviteDto, MixerInfoDto, SendDto,
+    ServerDto,
 };
-use crate::server::{local_addresses, Assets, Server, PORT};
+use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
@@ -242,7 +245,72 @@ async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {
                 token,
             })
             .collect(),
+        devices: state.book.devices().into_iter().map(device_dto).collect(),
     })
+}
+
+fn device_dto(device: DeviceInfo) -> DeviceDto {
+    DeviceDto {
+        id: device.id,
+        bus: device.grant.bus.number(),
+        kind: match device.kind {
+            Kind::Phone => "phone",
+            Kind::Tablet => "tablet",
+            Kind::Computer => "computer",
+        },
+        connected: device.connected,
+        paused: device.paused,
+        master: device.grant.master,
+        ceiling: (device.grant.ceiling != Fader::MAX).then(|| device.grant.ceiling.to_db()),
+    }
+}
+
+/// Spec 077. El codigo QR de `text` como imagen SVG.
+#[tauri::command]
+pub fn server_qr(text: String) -> CmdResult<String> {
+    let code = QrCode::new(text.as_bytes()).map_err(msg)?;
+    Ok(code
+        .render::<svg::Color<'_>>()
+        .min_dimensions(232, 232)
+        .build())
+}
+
+/// Spec 077. Lo que puede hacer un movil. `ceiling` en dB; `null` = sin tope.
+#[tauri::command]
+pub fn musician_rules(
+    state: State<'_, AppState>,
+    id: u32,
+    master: bool,
+    ceiling: Option<f32>,
+) -> CmdResult<()> {
+    let ceiling = match ceiling {
+        Some(db) => Fader::from_db(db).map_err(msg)?,
+        None => Fader::MAX,
+    };
+    state.book.set_rules(id, master, ceiling);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn musician_pause(state: State<'_, AppState>, id: u32, paused: bool) -> CmdResult<()> {
+    state.book.set_paused(id, paused).map_err(msg)
+}
+
+#[tauri::command]
+pub fn musician_remove(state: State<'_, AppState>, id: u32) -> CmdResult<()> {
+    state.book.remove(id).map_err(msg)
+}
+
+/// Spec 077. Los canales que son del musico de un bus.
+#[tauri::command]
+pub fn musician_own(state: State<'_, AppState>, bus: u8, ids: Vec<String>) -> CmdResult<()> {
+    let bus = BusId::new(bus).map_err(msg)?;
+    let channels = ids
+        .iter()
+        .map(|id| parse_strip(id))
+        .collect::<CmdResult<Vec<_>>>()?;
+    state.book.set_own(bus, channels);
+    Ok(())
 }
 
 /// Spec 076. Empieza a servir las escuchas.

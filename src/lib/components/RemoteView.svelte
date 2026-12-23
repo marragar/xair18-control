@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Spec 076: lo que ve un musico en el navegador de su movil.
+  // Specs 076 y 077: lo que ve un musico en el navegador de su movil.
   import { onMount } from "svelte";
   import { remote } from "../stores/remote.svelte";
   import LockedView from "./LockedView.svelte";
@@ -8,13 +8,19 @@
 
   const TEXT = {
     joining: "Entrando en tu escucha…",
+    paused: "El técnico ha pausado tu acceso.",
     offline: "Sin conexión con el ordenador. Reintentando…",
     "no-invite": "Pide al técnico el código para entrar en tu escucha.",
   };
 </script>
 
 {#if remote.status === "ready" && remote.hello}
-  <LockedView bus={remote.hello.bus} master={remote.hello.master} />
+  <LockedView
+    bus={remote.hello.bus}
+    master={remote.hello.master}
+    own={remote.hello.own}
+    ceiling={remote.hello.ceiling}
+  />
 {:else}
   <div class="waiting">
     <div class="card" role="status">

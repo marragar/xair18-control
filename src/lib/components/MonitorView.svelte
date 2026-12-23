@@ -42,6 +42,7 @@
       {/each}
     </div>
     <div class="lock">
+      <button onclick={() => nav.go("musicians")}>Invitar a un músico</button>
       <button class="primary" onclick={() => settings.set("lockedBus", nav.monitorBus)}>
         Bloquear en esta
       </button>
@@ -146,7 +147,7 @@
       margin: 0;
       padding: 0;
     }
-    .lock p,
+    .lock > :not(.primary),
     h2 {
       display: none;
     }

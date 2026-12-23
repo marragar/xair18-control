@@ -9,6 +9,8 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 - [x] T3: Sesion, comandos y reparto de eventos en la app.
 - [x] T4: Transporte remoto, vista del musico y vista "Musicos".
 - [x] T5: Prueba de la app real contra una mesa falsa con un navegador haciendo de movil.
+- [x] T6 (revision del PR): soltar con pings los moviles que dejan de contestar, para
+  que no figuren conectados ni ocupen plaza.
 
 ## Comprobacion y cierre
 
