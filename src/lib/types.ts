@@ -29,6 +29,19 @@ export interface ChannelState {
   phantom: boolean | null;
 }
 
+/** Envio de una tira a un bus. */
+export interface SendState {
+  id: string;
+  /** 1..6. */
+  bus: number;
+  /** Normalizado 0..1. */
+  level: number;
+  /** dB; null = -inf. */
+  db: number | null;
+  /** Punto de envio, 0..5 en el orden de la mesa. */
+  tap: number;
+}
+
 export type MixerEvent =
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }
@@ -38,4 +51,6 @@ export type MixerEvent =
   | { kind: "solo"; id: string; on: boolean }
   | { kind: "link"; id: string; linked: boolean }
   | { kind: "gain"; id: string; gain: number }
-  | { kind: "phantom"; id: string; on: boolean };
+  | { kind: "phantom"; id: string; on: boolean }
+  | { kind: "send"; id: string; bus: number; level: number; db: number | null }
+  | { kind: "tap"; id: string; bus: number; tap: number };

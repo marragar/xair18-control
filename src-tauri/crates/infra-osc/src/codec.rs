@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, CHANNEL_NAME_MAX_CHARS,
+    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap, CHANNEL_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -165,6 +165,20 @@ pub(crate) fn parse_source(msg: &OscMessage) -> Result<u8, PortError> {
     })
 }
 
+pub(crate) fn parse_tap(msg: &OscMessage) -> Result<SendTap, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(v)) => u8::try_from(*v).ok(),
+        _ => None,
+    }
+    .and_then(|i| SendTap::from_index(i).ok())
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected tap payload on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
@@ -187,6 +201,23 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         return parse_switch(msg)
             .ok()
             .map(|on| MixerEvent::SoloChanged { channel, on });
+    }
+    if let Some((channel, bus, param)) = address::parse_send(&msg.addr) {
+        return match param {
+            "level" => parse_fader(msg)
+                .ok()
+                .map(|level| MixerEvent::SendLevelChanged {
+                    channel,
+                    bus,
+                    level,
+                }),
+            "tap" => {
+                parse_tap(msg)
+                    .ok()
+                    .map(|tap| MixerEvent::SendTapChanged { channel, bus, tap })
+            }
+            _ => None,
+        };
     }
     let (channel, param) = address::parse(&msg.addr)?;
     match param {

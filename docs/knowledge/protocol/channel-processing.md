@@ -84,6 +84,12 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 - Numeracion de `/-stat/solosw/NN` para buses, retornos y LR. La app solo pone
   solo en entradas y para quitarlos todos envia 0 a `01..50` (spec 014).
 - Gate, compresor y EQ: rangos y tablas de la libreria sin comprobar.
+- Envios de `/rtn/aux` y `/rtn/1..4` (`mix/0B/level` y `mix/0B/tap`): la app
+  los usa por analogia con las entradas (spec 027).
+- Que la ley de `mix/0B/level` sea la misma que la del fader: la app pinta sus
+  dB con [esa curva](/protocol/fader-curve.md).
+- Si al escribir el envio a un bus enlazado la mesa mueve tambien el de su
+  pareja.
 
 Relacionado: [Direcciones de canal](/protocol/channel-addresses.md), [Medidores](/protocol/meters.md).
 

@@ -5,7 +5,7 @@
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
-  import { LAYERS, layerStrips } from "../strips";
+  import { BUS_NUMBERS, LAYERS, layerStrips } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
   import Panorama from "./Panorama.svelte";
 
@@ -14,6 +14,12 @@
 
   const strips = $derived(layerStrips(nav.layer, mixer.channels, settings.values.myLayer));
   const master = $derived(mixer.strip("lr"));
+
+  /** Que mueven los faders: la mezcla principal o los envios a un bus. */
+  function faders(bus: number | null): void {
+    nav.sendBus = bus;
+    if (bus !== null) void mixer.loadBusSends(bus);
+  }
 
   /** La rueda del raton, vertical, desplaza las tiras. */
   function wheel(event: WheelEvent & { currentTarget: HTMLElement }): void {
@@ -31,6 +37,15 @@
       </button>
     {/each}
   </div>
+  <div class="destination">
+    <span class="muted-text">Faders</span>
+    <div class="segmented" role="group" aria-label="Qué mueven los faders">
+      <button aria-pressed={nav.sendBus === null} onclick={() => faders(null)}>LR</button>
+      {#each BUS_NUMBERS as bus (bus)}
+        <button aria-pressed={nav.sendBus === bus} onclick={() => faders(bus)}>B{bus}</button>
+      {/each}
+    </div>
+  </div>
   {#if !narrow.current}
     <button aria-pressed={panorama} onclick={() => (panorama = !panorama)}>
       {panorama ? "Ocultar panorama" : "Ver panorama"}
@@ -39,6 +54,14 @@
 </div>
 {#if !narrow.current && panorama}
   <Panorama channels={strips} />
+{/if}
+
+{#if nav.sendBus !== null}
+  {@const name = mixer.strip(`bus${nav.sendBus}`)?.name}
+  <p class="sending" role="status">
+    <span>Faders: envíos al bus {nav.sendBus}{name ? ` (${name})` : ""}.</span>
+    <button onclick={() => faders(null)}>Volver a LR</button>
+  </p>
 {/if}
 
 <div class="row">
@@ -53,7 +76,7 @@
       }}
     >
       {#each strips as channel (channel.id)}
-        <ChannelStrip {channel} />
+        <ChannelStrip {channel} bus={nav.sendBus} />
       {:else}
         {#if nav.layer === "mine"}
           <div class="empty">
@@ -83,6 +106,28 @@
   }
   .tools + :global(.panorama) {
     margin-bottom: 10px;
+  }
+  .destination {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .destination .segmented {
+    overflow-x: auto;
+  }
+  .sending {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 6px 8px 6px 14px;
+    background: var(--p2);
+    border-left: 4px solid var(--ac);
+    border-radius: 8px;
   }
   .row {
     flex: 1;

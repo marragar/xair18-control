@@ -11,7 +11,9 @@ use std::future::Future;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan};
+use xair_domain::{
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+};
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
 /// detalles de infraestructura.
@@ -80,6 +82,16 @@ pub enum MixerEvent {
     PhantomChanged {
         channel: ChannelId,
         on: bool,
+    },
+    SendLevelChanged {
+        channel: ChannelId,
+        bus: BusId,
+        level: Fader,
+    },
+    SendTapChanged {
+        channel: ChannelId,
+        bus: BusId,
+        tap: SendTap,
     },
 }
 
@@ -179,6 +191,33 @@ pub trait MixerPort: Send + Sync {
         &self,
         channel: ChannelId,
     ) -> impl Future<Output = Result<bool, PortError>> + Send;
+
+    /// Cuanto manda `channel` al bus `bus`.
+    fn set_send_level(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        level: Fader,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_send_level(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+    ) -> impl Future<Output = Result<Fader, PortError>> + Send;
+
+    fn set_send_tap(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        tap: SendTap,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_send_tap(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+    ) -> impl Future<Output = Result<SendTap, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

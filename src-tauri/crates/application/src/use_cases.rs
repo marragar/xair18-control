@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_domain::{
-    ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MixerInfo, Mute, Pan,
+    BusId, ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MixerInfo, Mute, Pan,
+    SendTap, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -384,5 +385,114 @@ impl<M: MixerPort> SetPhantom<M> {
         require_own_preamp(self.mixer.as_ref(), channel).await?;
         self.mixer.set_phantom(channel, on).await?;
         Ok(())
+    }
+}
+
+fn require_sends(channel: ChannelId) -> Result<(), AppError> {
+    if channel.has_sends() {
+        Ok(())
+    } else {
+        Err(AppError::InvalidInput("this strip has no sends"))
+    }
+}
+
+/// Spec: `specs/027-envios`.
+#[derive(Debug)]
+pub struct SetSendLevel<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetSendLevel<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        level: Fader,
+    ) -> Result<(), AppError> {
+        require_sends(channel)?;
+        self.mixer.set_send_level(channel, bus, level).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/027-envios`.
+#[derive(Debug)]
+pub struct SetSendTap<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetSendTap<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, bus: BusId, tap: u8) -> Result<(), AppError> {
+        let tap = SendTap::from_index(tap)?;
+        require_sends(channel)?;
+        self.mixer.set_send_tap(channel, bus, tap).await?;
+        Ok(())
+    }
+}
+
+/// Envio de una tira a un bus.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SendState {
+    pub channel: ChannelId,
+    pub bus: BusId,
+    pub level: Fader,
+    pub tap: SendTap,
+}
+
+/// Spec: `specs/027-envios`. Los envios se leen cuando se van a ver, no al
+/// conectar: son cientos de consultas.
+#[derive(Debug)]
+pub struct GetSends<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetSends<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Lo que manda una tira a cada uno de los 6 buses.
+    pub async fn of_channel(&self, channel: ChannelId) -> Result<Vec<SendState>, AppError> {
+        require_sends(channel)?;
+        let mut out = Vec::new();
+        for number in 1..=BUSES {
+            out.extend(self.read(channel, BusId::new(number)?).await?);
+        }
+        Ok(out)
+    }
+
+    /// Lo que manda cada tira a un bus.
+    pub async fn to_bus(&self, bus: BusId) -> Result<Vec<SendState>, AppError> {
+        let mut out = Vec::new();
+        for channel in ChannelId::strips().filter(|c| c.has_sends()) {
+            out.extend(self.read(channel, bus).await?);
+        }
+        Ok(out)
+    }
+
+    /// Como en `GetStrips`: las entradas tienen que responder; lo demas, si no
+    /// contesta, se omite.
+    async fn read(&self, channel: ChannelId, bus: BusId) -> Result<Option<SendState>, AppError> {
+        let read = async {
+            Ok::<_, PortError>(SendState {
+                channel,
+                bus,
+                level: self.mixer.get_send_level(channel, bus).await?,
+                tap: self.mixer.get_send_tap(channel, bus).await?,
+            })
+        };
+        match read.await {
+            Ok(send) => Ok(Some(send)),
+            Err(PortError::Timeout) if !channel.is_input() => Ok(None),
+            Err(e) => Err(e.into()),
+        }
     }
 }

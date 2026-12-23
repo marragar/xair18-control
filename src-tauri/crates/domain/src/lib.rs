@@ -12,6 +12,7 @@ mod mixer;
 mod mute;
 mod name;
 mod pan;
+mod send;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
@@ -22,3 +23,4 @@ pub use mixer::MixerInfo;
 pub use mute::Mute;
 pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
 pub use pan::Pan;
+pub use send::{BusId, SendTap};

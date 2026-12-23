@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, Mute, Pan};
+use xair_domain::{BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, Mute, Pan, SendTap};
 
 #[derive(Debug, Default)]
 struct State {
@@ -16,6 +16,8 @@ struct State {
     sources: HashMap<ChannelId, u8>,
     gains: HashMap<ChannelId, Gain>,
     phantoms: HashSet<ChannelId>,
+    send_levels: HashMap<(ChannelId, BusId), Fader>,
+    send_taps: HashMap<(ChannelId, BusId), SendTap>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -88,6 +90,14 @@ impl FakeMixer {
     /// Simula que en la mesa se cambia la entrada fisica de una tira (desde 0).
     pub fn simulate_input_source(&self, channel: ChannelId, source: u8) {
         self.lock().sources.insert(channel, source);
+    }
+
+    pub fn send_level(&self, channel: ChannelId, bus: BusId) -> Fader {
+        self.lock()
+            .send_levels
+            .get(&(channel, bus))
+            .copied()
+            .unwrap_or(Fader::MIN)
     }
 
     /// Numero de keepalives recibidos.
@@ -250,6 +260,45 @@ impl MixerPort for FakeMixer {
         let state = self.lock();
         state.ensure_online()?;
         Ok(state.phantoms.contains(&channel))
+    }
+
+    async fn set_send_level(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        level: Fader,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.send_levels.insert((channel, bus), level);
+        Ok(())
+    }
+
+    async fn get_send_level(&self, channel: ChannelId, bus: BusId) -> Result<Fader, PortError> {
+        self.lock().ensure_online()?;
+        Ok(self.send_level(channel, bus))
+    }
+
+    async fn set_send_tap(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        tap: SendTap,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.send_taps.insert((channel, bus), tap);
+        Ok(())
+    }
+
+    async fn get_send_tap(&self, channel: ChannelId, bus: BusId) -> Result<SendTap, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .send_taps
+            .get(&(channel, bus))
+            .copied()
+            .unwrap_or_default())
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

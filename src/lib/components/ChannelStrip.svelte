@@ -6,10 +6,11 @@
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import PanControl from "./PanControl.svelte";
-  import { defaultName, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
+  import { defaultName, hasSends, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
-  let { channel }: { channel: ChannelState } = $props();
+  /** Con `bus`, el fader mueve lo que la tira manda a ese bus (spec 027). */
+  let { channel, bus = null }: { channel: ChannelState; bus?: number | null } = $props();
 
   // Escala en dB (spec 069). El mando recorre el valor OSC de forma lineal, asi
   // que cada marca es una posicion fija de la curva ya verificada
@@ -29,6 +30,14 @@
   const title = $derived(stripTitle(channel.id));
   const name = $derived(channel.name || defaultName(channel.id));
 
+  const sending = $derived(bus !== null && hasSends(channel.id));
+  const send = $derived(sending ? mixer.send(channel.id, bus!) : undefined);
+  // Mientras se lee un envio el fader esta quieto en cero y no se puede tocar.
+  const level = $derived(sending ? (send?.level ?? 0) : channel.fader);
+  const db = $derived(sending ? (send?.db ?? null) : channel.db);
+  const reading = $derived(sending && !send);
+  const what = $derived(sending ? `Envío de ${title} al bus ${bus}` : `Fader ${title}`);
+
   const ZERO_DB = 0.75;
   /** Pixeles que hay que mover el mando para que empiece el arrastre. */
   const THRESHOLD = 4;
@@ -39,18 +48,28 @@
   let lastTap = -DOUBLE_TAP_MS;
 
   function set(value: number): void {
-    mixer.setFader(channel.id, Math.min(1, Math.max(0, value)));
+    const next = Math.min(1, Math.max(0, value));
+    if (sending) mixer.setSendLevel(channel.id, bus!, next);
+    else mixer.setFader(channel.id, next);
+  }
+
+  /** Lo que se esta arrastrando, para que la mesa no lo pise. */
+  function dragging(on: boolean): void {
+    const control = sending ? "send" : "fader";
+    const id = sending ? `${channel.id}:${bus}` : channel.id;
+    if (on) mixer.beginDrag(control, id);
+    else mixer.endDrag(control, id);
   }
 
   // Spec 070, "Evitar saltos": solo se mueve arrastrando el mando, y en
   // relativo, para que agarrarlo por un borde no lo cambie.
   function grab(event: PointerEvent & { currentTarget: HTMLElement }): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || reading) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     input.focus({ preventScroll: true });
-    drag = { y: event.clientY, value: channel.fader, moved: false };
-    mixer.beginDrag("fader", channel.id);
+    drag = { y: event.clientY, value: level, moved: false };
+    dragging(true);
   }
 
   function move(event: PointerEvent & { currentTarget: HTMLElement }): void {
@@ -70,7 +89,7 @@
     if (!drag) return;
     const tapped = !drag.moved && event.type === "pointerup";
     drag = null;
-    mixer.endDrag("fader", channel.id);
+    dragging(false);
     if (!tapped || !settings.values.doubleTapZero) return;
     if (event.timeStamp - lastTap < DOUBLE_TAP_MS) {
       lastTap = -DOUBLE_TAP_MS;
@@ -84,12 +103,12 @@
     const sign = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
     if (!sign) return;
     event.preventDefault();
-    set(channel.fader + sign * (settings.values.fineKeys ? 0.002 : 0.01));
+    set(level + sign * (settings.values.fineKeys ? 0.002 : 0.01));
   }
 
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
   // eventos de la mesa quedarian ignorados para este canal.
-  onDestroy(() => mixer.endDrag("fader", channel.id));
+  onDestroy(() => dragging(false));
 </script>
 
 <div class="strip" class:muted={channel.muted}>
@@ -113,14 +132,15 @@
     </span>
   {/if}
 
-  <!-- Los huecos alinean las escalas de unas tiras con otras. -->
-  {#if showsPan(channel)}
+  <!-- Los huecos alinean las escalas de unas tiras con otras. El paneo es el
+       principal, asi que no se ensena mientras se ajusta un envio. -->
+  {#if showsPan(channel) && !sending}
     <PanControl {channel} />
   {:else}
     <div class="pan-gap"></div>
   {/if}
 
-  <div class={["fader", { guarded: settings.values.guardFaders }]}>
+  <div class={["fader", { guarded: settings.values.guardFaders, sending }]}>
     {#if settings.values.dbScale}
       <div class="scale mono" aria-hidden="true">
         {#each MARKS as mark (mark.top)}
@@ -135,22 +155,23 @@
       min="0"
       max="1"
       step="0.001"
-      value={channel.fader}
-      aria-label={`Fader ${title}`}
-      aria-valuetext={`${formatDb(channel.db)} dB`}
-      oninput={(e) => mixer.setFader(channel.id, e.currentTarget.valueAsNumber)}
+      value={level}
+      disabled={reading}
+      aria-label={what}
+      aria-valuetext={`${formatDb(db)} dB`}
+      oninput={(e) => set(e.currentTarget.valueAsNumber)}
       onkeydown={arrows}
       ondblclick={() => settings.values.doubleTapZero && set(ZERO_DB)}
-      onpointerdown={() => mixer.beginDrag("fader", channel.id)}
-      onpointerup={() => mixer.endDrag("fader", channel.id)}
-      onpointercancel={() => mixer.endDrag("fader", channel.id)}
+      onpointerdown={() => dragging(true)}
+      onpointerup={() => dragging(false)}
+      onpointercancel={() => dragging(false)}
     />
     <!-- El mando que se ve. WebKitGTK pinta descolocado el del propio input, asi
          que el input queda invisible y solo atiende raton, dedo y teclado. -->
     <div
       class="cap"
       role="presentation"
-      style:--value={channel.fader}
+      style:--value={level}
       aria-hidden="true"
       onpointerdown={settings.values.guardFaders ? grab : undefined}
       onpointermove={move}
@@ -159,7 +180,7 @@
     ></div>
   </div>
 
-  <span class="db mono">{formatDb(channel.db)}</span>
+  <span class="db mono">{reading ? "…" : formatDb(db)}</span>
 
   {#if channel.solo !== null}
     <button
@@ -353,6 +374,10 @@
   input:focus-visible + .cap {
     outline: 2px solid var(--ac);
     outline-offset: 2px;
+  }
+  /* Que se note que no es el fader principal. */
+  .sending .cap {
+    background: linear-gradient(var(--ac) 46%, var(--pz) 46%, var(--pz) 54%, var(--ac) 54%);
   }
   .db {
     text-align: center;

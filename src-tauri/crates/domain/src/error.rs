@@ -23,6 +23,8 @@ pub enum DomainError {
     InvalidPan(f32),
     /// Ganancia de preamp fuera de `-12..=60` dB o NaN.
     InvalidGain(f32),
+    /// Punto de envio que la mesa no tiene.
+    SendTapOutOfRange(u8),
 }
 
 impl fmt::Display for DomainError {
@@ -39,6 +41,7 @@ impl fmt::Display for DomainError {
             Self::ChannelNameInvalidChars => write!(f, "channel name contains control characters"),
             Self::ColorOutOfRange(c) => write!(f, "color {c} out of range"),
             Self::InvalidPan(v) => write!(f, "pan value {v} out of range 0.0..=1.0"),
+            Self::SendTapOutOfRange(t) => write!(f, "send tap {t} out of range 0..=5"),
             Self::InvalidGain(v) => write!(f, "preamp gain {v} dB out of range -12..=60"),
         }
     }

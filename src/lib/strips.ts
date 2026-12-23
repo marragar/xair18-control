@@ -90,3 +90,13 @@ export function stripBlocks(id: string): BlockId[] {
   if (id === "aux" || id.startsWith("fx")) return ["eq", "sends"];
   return ["eq", "comp"];
 }
+
+export const BUS_NUMBERS = [1, 2, 3, 4, 5, 6];
+
+/** Entradas, aux in y retornos mandan senal a los buses. */
+export function hasSends(id: string): boolean {
+  return id.startsWith("ch") || id === "aux" || id.startsWith("fx");
+}
+
+/** Puntos de envio, en el orden de la mesa. */
+export const SEND_TAPS = ["Entrada", "Pre EQ", "Post EQ", "Pre fader", "Post fader", "Grupo"];

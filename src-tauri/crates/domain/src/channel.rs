@@ -111,6 +111,14 @@ impl ChannelId {
         self.0
     }
 
+    /// Entradas, aux in y retornos de efectos mandan senal a los buses.
+    pub const fn has_sends(self) -> bool {
+        matches!(
+            self.0,
+            ChannelKind::Input(_) | ChannelKind::AuxReturn | ChannelKind::FxReturn(_)
+        )
+    }
+
     /// Si la app ofrece solo en esta tira (spec 014). De momento las entradas:
     /// es lo unico cuya numeracion en la mesa esta comprobada.
     pub const fn has_solo(self) -> bool {

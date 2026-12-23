@@ -15,7 +15,9 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan};
+use xair_domain::{
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+};
 
 use crate::address::{self, ChannelParam};
 use crate::{codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
@@ -253,6 +255,40 @@ impl MixerPort for OscMixer {
     async fn get_phantom(&self, channel: ChannelId) -> Result<bool, PortError> {
         let addr = address::headamp(channel, "phantom").ok_or_else(|| no_preamp(channel))?;
         codec::parse_switch(&self.query(&addr).await?)
+    }
+
+    async fn set_send_level(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        level: Fader,
+    ) -> Result<(), PortError> {
+        self.send(
+            &address::send(channel, bus, "level"),
+            vec![codec::fader_arg(level)],
+        )
+        .await
+    }
+
+    async fn get_send_level(&self, channel: ChannelId, bus: BusId) -> Result<Fader, PortError> {
+        let reply = self.query(&address::send(channel, bus, "level")).await?;
+        codec::parse_fader(&reply)
+    }
+
+    async fn set_send_tap(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        tap: SendTap,
+    ) -> Result<(), PortError> {
+        let arg = OscType::Int(tap.index().into());
+        self.send(&address::send(channel, bus, "tap"), vec![arg])
+            .await
+    }
+
+    async fn get_send_tap(&self, channel: ChannelId, bus: BusId) -> Result<SendTap, PortError> {
+        let reply = self.query(&address::send(channel, bus, "tap")).await?;
+        codec::parse_tap(&reply)
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

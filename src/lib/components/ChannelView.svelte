@@ -9,6 +9,7 @@
   import type { BlockId } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
   import PreampCard from "./PreampCard.svelte";
+  import SendsCard from "./SendsCard.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
   let colors = $state(false);
@@ -30,6 +31,8 @@
 {#snippet card(id: BlockId)}
   {#if id === "preamp"}
     <PreampCard {channel} />
+  {:else if id === "sends"}
+    <SendsCard {channel} />
   {:else}
     <div class="card pending">
       <h2>{BLOCK_TITLES[id]}</h2>

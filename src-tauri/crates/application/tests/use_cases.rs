@@ -7,11 +7,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetStrips,
-    MixerEvent, MixerPort, NextMixerEvent, PortError, Preamp, SetChannelColor, SetChannelFader,
-    SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSolo, ToggleMute,
+    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetSends,
+    GetStrips, MixerEvent, MixerPort, NextMixerEvent, PortError, Preamp, SetChannelColor,
+    SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap,
+    SetSolo, ToggleMute,
 };
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan};
+use xair_domain::{
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+};
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
 fn mixer_at(last_octet: u8, name: &str) -> MixerInfo {
@@ -337,4 +340,55 @@ async fn preamp_is_only_touched_with_the_default_routing() {
     let state = GetChannelState::new(fake);
     assert!(state.execute(one).await.unwrap().preamp.unwrap().phantom);
     assert_eq!(state.execute(two).await.unwrap().preamp, None);
+}
+
+#[tokio::test]
+async fn sends_are_written_and_read_per_strip_and_per_bus() {
+    let fake = Arc::new(FakeMixer::new());
+    let one = ChannelId::input(1).unwrap();
+    let bus = BusId::new(2).unwrap();
+    SetSendLevel::new(Arc::clone(&fake))
+        .execute(one, bus, Fader::UNITY)
+        .await
+        .unwrap();
+    SetSendTap::new(Arc::clone(&fake))
+        .execute(one, bus, 3)
+        .await
+        .unwrap();
+
+    let sends = GetSends::new(fake);
+    let of_channel = sends.of_channel(one).await.unwrap();
+    assert_eq!(of_channel.len(), 6);
+    assert_eq!(of_channel[1].level, Fader::UNITY);
+    assert_eq!(of_channel[1].tap, SendTap::PreFader);
+    assert_eq!(of_channel[0].level, Fader::MIN);
+
+    let to_bus = sends.to_bus(bus).await.unwrap();
+    // 16 entradas, aux in y 4 retornos.
+    assert_eq!(to_bus.len(), 21);
+    assert_eq!(to_bus[0].level, Fader::UNITY);
+}
+
+#[tokio::test]
+async fn buses_and_master_have_no_sends() {
+    let fake = Arc::new(FakeMixer::new());
+    let bus = BusId::new(1).unwrap();
+    let set = SetSendLevel::new(Arc::clone(&fake));
+
+    assert!(set
+        .execute(ChannelId::bus(1).unwrap(), bus, Fader::UNITY)
+        .await
+        .is_err());
+    assert!(set
+        .execute(ChannelId::main(), bus, Fader::UNITY)
+        .await
+        .is_err());
+    assert!(GetSends::new(Arc::clone(&fake))
+        .of_channel(ChannelId::main())
+        .await
+        .is_err());
+    assert!(SetSendTap::new(fake)
+        .execute(ChannelId::input(1).unwrap(), bus, 6)
+        .await
+        .is_err());
 }
