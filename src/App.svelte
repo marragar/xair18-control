@@ -25,7 +25,11 @@
   {#if mixerClient.remote}
     <RemoteView />
   {:else if mixer.connected && settings.values.lockedBus > 0}
-    <LockedView bus={settings.values.lockedBus} onexit={unlock} />
+    <LockedView
+      bus={settings.values.lockedBus}
+      own={settings.values.ownChannels[settings.values.lockedBus - 1]}
+      onexit={unlock}
+    />
   {:else if mixer.connected && !nav.showConnection}
     <AppShell />
   {:else}

@@ -18,12 +18,14 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
-use xair_application::{Grant, MusicianMix};
+use xair_application::MusicianMix;
 use xair_domain::Fader;
 
 use super::book::{Kind, View};
 use super::{MixerSource, Shared};
-use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerEventDto, SendDto};
+use crate::dto::{
+    finite_db, parse_strip, strip_id, ChannelStateDto, MixerEventDto, NudgeDto, SendDto,
+};
 use crate::hub::HubMessage;
 
 /// Lo que tiene un movil para presentar su codigo.
@@ -44,11 +46,12 @@ struct Request {
     args: Value,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 struct Args {
     id: Option<String>,
     bus: Option<u8>,
     value: Option<f32>,
+    up: Option<bool>,
 }
 
 async fn send(socket: &mut WebSocket, value: &Value) -> bool {
@@ -185,7 +188,7 @@ async fn answer<S: MixerSource>(
     let result = if view.paused {
         Err("el técnico ha pausado tu acceso".to_owned())
     } else {
-        run(shared, view.grant, origin, &request).await
+        run(shared, view, origin, &request).await
     };
     match result {
         Ok(ok) => json!({ "seq": request.seq, "ok": ok }),
@@ -201,15 +204,13 @@ fn to_value(value: impl serde::Serialize) -> Result<Value, String> {
 /// escucha.
 async fn run<S: MixerSource>(
     shared: &Shared<S>,
-    grant: Grant,
+    view: &View,
     origin: u64,
     request: &Request,
 ) -> Result<Value, String> {
-    let Args { id, bus, value } = serde_json::from_value(request.args.clone()).unwrap_or(Args {
-        id: None,
-        bus: None,
-        value: None,
-    });
+    let grant = view.grant;
+    let Args { id, bus, value, up } =
+        serde_json::from_value(request.args.clone()).unwrap_or_default();
     if bus.is_some_and(|b| b != grant.bus.number()) {
         return Err("esa escucha no es la tuya".to_owned());
     }
@@ -252,6 +253,12 @@ async fn run<S: MixerSource>(
                 .await
                 .map_err(msg)?;
             Ok(json!({ "level": set.value(), "db": finite_db(set) }))
+        }
+        // Lo suyo lo dice el tecnico, no el movil.
+        "more_of_me" => {
+            let up = up.ok_or("falta el sentido")?;
+            let nudge = mix.more_of_me(&grant, &view.own, up).await.map_err(msg)?;
+            to_value(NudgeDto::from(&nudge))
         }
         "set_fader" => {
             own_bus()?;

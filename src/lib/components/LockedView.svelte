@@ -3,12 +3,13 @@
   // confirmacion.
   import { mixer } from "../stores/mixer.svelte";
   import MonitorMix from "./MonitorMix.svelte";
+  import MoreOfMe from "./MoreOfMe.svelte";
 
   let {
     bus,
     onexit,
     master = true,
-    own,
+    own = [],
     ceiling = null,
   }: {
     bus: number;
@@ -44,7 +45,12 @@
 </header>
 
 <main>
-  <MonitorMix {bus} {master} {own} {ceiling} />
+  <div class="side">
+    <MoreOfMe {bus} {own} />
+  </div>
+  <div class="mix">
+    <MonitorMix {bus} {master} {own} {ceiling} />
+  </div>
 </main>
 
 <style>
@@ -95,11 +101,31 @@
   main {
     flex: 1;
     display: flex;
-    flex-direction: column;
+    gap: 10px;
     min-height: 0;
     padding: 10px;
   }
-  main > :global(*) {
+  .side {
+    flex: none;
+    width: 270px;
+  }
+  .mix {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .mix > :global(*) {
+    flex: 1;
+  }
+  @media (max-width: 699.98px) {
+    main {
+      flex-direction: column;
+      gap: 8px;
+    }
+    .side {
+      width: auto;
+    }
   }
 </style>

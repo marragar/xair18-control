@@ -9,9 +9,9 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, NextMixerEvent, Observed,
-    PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain,
-    SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, MusicianMix,
+    NextMixerEvent, Observed, PortError, SetChannelColor, SetChannelFader, SetChannelName,
+    SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -119,6 +119,8 @@ pub struct Session {
     pub get_sends: GetSends<Desk>,
     pub set_send_level: SetSendLevel<Desk>,
     pub set_send_tap: SetSendTap<Desk>,
+    /// La escucha tal y como la toca este equipo en modo bloqueado (spec 100).
+    pub mix: MusicianMix<Desk>,
     tasks: [JoinHandle<()>; 3],
 }
 
@@ -155,6 +157,7 @@ impl Session {
             get_sends: GetSends::new(Arc::clone(&desk)),
             set_send_level: SetSendLevel::new(Arc::clone(&desk)),
             set_send_tap: SetSendTap::new(Arc::clone(&desk)),
+            mix: MusicianMix::new(Arc::clone(&desk)),
             get_strips: GetStrips::new(desk),
             tasks: [keepalive, events, window],
         })
