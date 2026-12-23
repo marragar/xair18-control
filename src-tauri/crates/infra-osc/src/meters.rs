@@ -21,6 +21,7 @@ const CHECK_INTERVAL: Duration = Duration::from_millis(250);
 const fn address(block: MeterBlock) -> &'static str {
     match block {
         MeterBlock::Strips => "/meters/1",
+        MeterBlock::Inputs => "/meters/2",
     }
 }
 

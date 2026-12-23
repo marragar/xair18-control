@@ -53,6 +53,7 @@ esto son **suposiciones sin probar con la mesa**:
   en el orden equivocado saldria un numero enorme.
 - En `/meters/1`, tras las 16 entradas van aux in (L, R) y los retornos FX 1..4
   (L, R cada uno). El documento solo dice "5x2 fx/aux".
+- En `/meters/2`, el orden es el del documento: 16 micros, aux (L, R) y 18 USB.
 - `lr` se mide despues del fader; el resto de tiras, antes ("all pre").
 
 `rosc` 0.10 rechaza los blobs cuyo tamano es multiplo de 4 (pide un relleno que

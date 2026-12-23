@@ -1,0 +1,91 @@
+<script lang="ts">
+  // Spec 031: "Niveles". Todos los medidores por grupos.
+  import { meterGroups } from "../meter-groups";
+  import { meters } from "../stores/meters.svelte";
+  import { mixer } from "../stores/mixer.svelte";
+  import Meter from "./Meter.svelte";
+
+  const groups = $derived(meterGroups((id) => mixer.strip(id)));
+</script>
+
+<section class="groups">
+  {#each groups as group (group.title)}
+    <div
+      class="card"
+      style:--count={group.items.length}
+      {@attach () => meters.watch(group.block)}
+    >
+      <h2>{group.title}</h2>
+      <ul>
+        {#each group.items as item (item.id)}
+          <li>
+            <div class="bar">
+              <Meter
+                levels={meters.levels(group.block, item.id)}
+                label={`${group.title} ${item.label}`}
+                channels={item.stereo ? 2 : 1}
+              />
+            </div>
+            <span class="mono">{item.label}</span>
+            {#if group.items.some((i) => i.name)}
+              <span class="name">{item.name}</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/each}
+</section>
+
+<style>
+  .groups {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  /* Cada grupo ocupa segun los medidores que tiene. */
+  .card {
+    flex: var(--count) 1 calc(var(--count) * 44px);
+    min-width: 0;
+  }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
+    gap: 12px 4px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .bar {
+    width: 16px;
+    height: clamp(90px, 22vh, 220px);
+  }
+  .mono {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .name {
+    max-width: 100%;
+    min-height: 1.35em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mu);
+    font-size: 12px;
+  }
+  @media (max-width: 699.98px) {
+    .bar {
+      height: 110px;
+    }
+  }
+</style>

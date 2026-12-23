@@ -1,10 +1,12 @@
 //! Medidores de nivel (spec 030). Que puntos trae cada bloque de la mesa y en
 //! que orden. Ver `docs/knowledge/protocol/meters.md`.
 
-use crate::{ChannelId, ChannelKind};
+use crate::{ChannelId, ChannelKind, INPUT_CHANNELS};
 
 /// Numero de envios a efectos del X Air 18.
 const FX_SENDS: u8 = 4;
+/// Canales de audio USB en cada sentido.
+const USB_CHANNELS: u8 = 18;
 
 /// Nivel en dB (0 = fondo de escala).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
@@ -29,6 +31,11 @@ pub enum MeterPoint {
     /// Envio a efectos `1..=4`.
     FxSend(u8),
     Monitor,
+    /// Entrada fisica `1..=16`, este o no asignada al canal de su numero.
+    Input(u8),
+    AuxInput,
+    /// Lo que manda el ordenador, `1..=18`.
+    UsbInput(u8),
 }
 
 /// Grupo de medidores que la mesa manda junto.
@@ -36,10 +43,12 @@ pub enum MeterPoint {
 pub enum MeterBlock {
     /// Todas las tiras.
     Strips,
+    /// Lo que entra en la mesa.
+    Inputs,
 }
 
 impl MeterBlock {
-    pub const ALL: [Self; 1] = [Self::Strips];
+    pub const ALL: [Self; 2] = [Self::Strips, Self::Inputs];
 
     /// Los puntos del bloque, en el orden de la mesa, y cuantos valores seguidos
     /// tiene cada uno (1 = mono, 2 = izquierda y derecha).
@@ -64,6 +73,11 @@ impl MeterBlock {
                 ])
                 .collect()
             }
+            Self::Inputs => (1..=INPUT_CHANNELS)
+                .map(|n| (MeterPoint::Input(n), 1))
+                .chain([(MeterPoint::AuxInput, 2)])
+                .chain((1..=USB_CHANNELS).map(|n| (MeterPoint::UsbInput(n), 1)))
+                .collect(),
         }
     }
 
@@ -129,8 +143,9 @@ mod tests {
     }
 
     #[test]
-    fn strips_block_has_the_40_documented_values() {
+    fn blocks_have_the_documented_size() {
         assert_eq!(MeterBlock::Strips.value_count(), 40);
+        assert_eq!(MeterBlock::Inputs.value_count(), 36);
     }
 
     #[test]
@@ -145,6 +160,15 @@ mod tests {
         assert_eq!(at(&frame, MeterPoint::FxSend(4)), [-35.0]);
         assert_eq!(strip(ChannelId::main()), [-36.0, -37.0]);
         assert_eq!(at(&frame, MeterPoint::Monitor), [-38.0, -39.0]);
+    }
+
+    #[test]
+    fn usb_goes_after_mics_and_aux() {
+        let frame = MeterFrame::new(MeterBlock::Inputs, &levels(36)).unwrap();
+        assert_eq!(at(&frame, MeterPoint::Input(16)), [-15.0]);
+        assert_eq!(at(&frame, MeterPoint::AuxInput), [-16.0, -17.0]);
+        assert_eq!(at(&frame, MeterPoint::UsbInput(1)), [-18.0]);
+        assert_eq!(at(&frame, MeterPoint::UsbInput(18)), [-35.0]);
     }
 
     #[test]

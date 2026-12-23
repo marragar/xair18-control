@@ -43,11 +43,11 @@ export interface SendState {
 }
 
 /** Grupo de medidores que la mesa manda junto (spec 030). */
-export type MeterBlock = "strips";
+export type MeterBlock = "strips" | "inputs";
 
 export interface Meters {
   block: MeterBlock;
-  /** dB por punto (`ch1`, `lr`, `fxsend1`, `monitor`...): uno o dos valores. */
+  /** dB por punto (`ch1`, `lr`, `fxsend1`, `monitor`, `in1`, `usb1`...): uno o dos valores. */
   levels: Record<string, number[]>;
 }
 
