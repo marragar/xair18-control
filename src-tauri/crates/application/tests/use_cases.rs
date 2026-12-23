@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use xair_application::{
     AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetStrips,
-    MixerEvent, MixerPort, NextMixerEvent, PortError, SetChannelColor, SetChannelFader,
-    SetChannelName, SetChannelPan, SetSolo, ToggleMute,
+    MixerEvent, MixerPort, NextMixerEvent, PortError, Preamp, SetChannelColor, SetChannelFader,
+    SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSolo, ToggleMute,
 };
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan};
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
 fn mixer_at(last_octet: u8, name: &str) -> MixerInfo {
@@ -137,6 +137,10 @@ async fn get_channel_state_reads_fader_and_mute() {
             pan: Some(Pan::CENTER),
             solo: Some(false),
             linked: false,
+            preamp: Some(Preamp {
+                gain: Gain::from_db(0.0).unwrap(),
+                phantom: false,
+            }),
         }
     );
 }
@@ -307,4 +311,30 @@ async fn strips_include_aux_in_and_the_four_fx_returns() {
         assert!(ids.contains(&ChannelId::fx_return(n).unwrap()));
     }
     assert_eq!(ids.len(), 16 + 1 + 4 + 6 + 1);
+}
+
+#[tokio::test]
+async fn preamp_is_only_touched_with_the_default_routing() {
+    let fake = Arc::new(FakeMixer::new());
+    let one = ChannelId::input(1).unwrap();
+    let two = ChannelId::input(2).unwrap();
+    // La tira 2 se alimenta de la entrada fisica 8.
+    fake.simulate_input_source(two, 7);
+    let set_gain = SetGain::new(Arc::clone(&fake));
+    let set_phantom = SetPhantom::new(Arc::clone(&fake));
+
+    assert_eq!(set_gain.execute(one, 20.2).await.unwrap().db(), 20.0);
+    set_phantom.execute(one, true).await.unwrap();
+    assert!(set_gain.execute(two, 20.0).await.is_err());
+    assert!(set_phantom.execute(two, true).await.is_err());
+    assert!(set_phantom
+        .execute(ChannelId::aux_return(), true)
+        .await
+        .is_err());
+
+    assert!(fake.get_phantom(one).await.unwrap());
+    assert!(!fake.get_phantom(two).await.unwrap());
+    let state = GetChannelState::new(fake);
+    assert!(state.execute(one).await.unwrap().preamp.unwrap().phantom);
+    assert_eq!(state.execute(two).await.unwrap().preamp, None);
 }

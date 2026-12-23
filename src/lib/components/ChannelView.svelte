@@ -3,6 +3,7 @@
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import PreampCard from "./PreampCard.svelte";
   import { defaultName, stripLabel, stripTitle } from "../strips";
 
   const channel = $derived(mixer.strip(nav.selected) ?? mixer.channels[0]);
@@ -63,11 +64,18 @@
           </div>
         </fieldset>
       </div>
+
+      {#if channel.id.startsWith("ch")}
+        <PreampCard {channel} />
+      {/if}
     {/key}
   </section>
 {/if}
 
 <style>
+  .channel > :global(*) {
+    flex: none;
+  }
   .channel {
     display: flex;
     flex-direction: column;

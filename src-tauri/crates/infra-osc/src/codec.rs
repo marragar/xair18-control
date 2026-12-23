@@ -4,7 +4,9 @@ use std::net::IpAddr;
 
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
-use xair_domain::{ChannelColor, ChannelName, Fader, MixerInfo, Mute, Pan, CHANNEL_NAME_MAX_CHARS};
+use xair_domain::{
+    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, CHANNEL_NAME_MAX_CHARS,
+};
 
 use crate::address::{self, ChannelParam};
 
@@ -137,8 +139,45 @@ pub(crate) fn parse_switch(msg: &OscMessage) -> Result<bool, PortError> {
     }
 }
 
+pub(crate) fn parse_gain(msg: &OscMessage) -> Result<Gain, PortError> {
+    match msg.args.first() {
+        Some(OscType::Float(v)) => {
+            Gain::from_value(*v).map_err(|e| PortError::Protocol(e.to_string()))
+        }
+        other => Err(PortError::Protocol(format!(
+            "unexpected gain payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+/// Indice de fuente de una entrada.
+pub(crate) fn parse_source(msg: &OscMessage) -> Result<u8, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(v)) => u8::try_from(*v).ok(),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected source payload on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
+    if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
+        return match param {
+            "gain" => parse_gain(msg)
+                .ok()
+                .map(|gain| MixerEvent::GainChanged { channel, gain }),
+            "phantom" => parse_switch(msg)
+                .ok()
+                .map(|on| MixerEvent::PhantomChanged { channel, on }),
+            _ => None,
+        };
+    }
     if let Some(channel) = address::parse_bus_link(&msg.addr) {
         return parse_switch(msg)
             .ok()

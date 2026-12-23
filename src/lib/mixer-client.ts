@@ -44,6 +44,15 @@ export const mixerClient = {
     return invoke("set_name", { id, name });
   },
 
+  /** Devuelve la ganancia enviada, redondeada al paso de la mesa. */
+  setGain(id: string, db: number): Promise<number> {
+    return invoke("set_gain", { id, db });
+  },
+
+  setPhantom(id: string, on: boolean): Promise<void> {
+    return invoke("set_phantom", { id, on });
+  },
+
   setSolo(id: string, on: boolean): Promise<void> {
     return invoke("set_solo", { id, on });
   },

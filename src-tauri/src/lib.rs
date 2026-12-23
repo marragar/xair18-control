@@ -31,6 +31,8 @@ pub fn run() {
             commands::set_pan,
             commands::set_solo,
             commands::clear_solos,
+            commands::set_gain,
+            commands::set_phantom,
         ])
         .run(tauri::generate_context!());
 

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Mute, Pan};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Gain, Mute, Pan};
 
 #[derive(Debug, Default)]
 struct State {
@@ -13,6 +13,9 @@ struct State {
     pans: HashMap<ChannelId, Pan>,
     solos: HashSet<ChannelId>,
     linked: HashSet<ChannelId>,
+    sources: HashMap<ChannelId, u8>,
+    gains: HashMap<ChannelId, Gain>,
+    phantoms: HashSet<ChannelId>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -80,6 +83,11 @@ impl FakeMixer {
     /// Simula que el bus `channel` esta enlazado con su pareja.
     pub fn simulate_bus_link(&self, channel: ChannelId) {
         self.lock().linked.insert(channel);
+    }
+
+    /// Simula que en la mesa se cambia la entrada fisica de una tira (desde 0).
+    pub fn simulate_input_source(&self, channel: ChannelId, source: u8) {
+        self.lock().sources.insert(channel, source);
     }
 
     /// Numero de keepalives recibidos.
@@ -201,6 +209,47 @@ impl MixerPort for FakeMixer {
         let state = self.lock();
         state.ensure_online()?;
         Ok(state.linked.contains(&channel))
+    }
+
+    /// Por defecto cada entrada usa la de su numero.
+    async fn get_input_source(&self, channel: ChannelId) -> Result<u8, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let own = channel.preamp().map_or(0, |n| n - 1);
+        Ok(state.sources.get(&channel).copied().unwrap_or(own))
+    }
+
+    async fn set_gain(&self, channel: ChannelId, gain: Gain) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.gains.insert(channel, gain);
+        Ok(())
+    }
+
+    async fn get_gain(&self, channel: ChannelId) -> Result<Gain, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        match state.gains.get(&channel) {
+            Some(gain) => Ok(*gain),
+            None => Gain::from_db(0.0).map_err(|e| PortError::Protocol(e.to_string())),
+        }
+    }
+
+    async fn set_phantom(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        if on {
+            state.phantoms.insert(channel);
+        } else {
+            state.phantoms.remove(&channel);
+        }
+        Ok(())
+    }
+
+    async fn get_phantom(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.phantoms.contains(&channel))
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

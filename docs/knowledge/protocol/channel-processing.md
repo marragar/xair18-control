@@ -77,6 +77,9 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 
 ## Sin confirmar
 
+- A que numero de `headamp` corresponde cada canal cuando el routing no es el
+  de fabrica. La app (spec 015) solo toca `/headamp/NN` si
+  `/ch/NN/config/insrc` vale `NN-1`.
 - Tabla de nombres de colores.
 - Numeracion de `/-stat/solosw/NN` para buses, retornos y LR. La app solo pone
   solo en entradas y para quitarlos todos envia 0 a `01..50` (spec 014).

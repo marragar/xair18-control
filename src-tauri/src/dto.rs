@@ -59,6 +59,9 @@ pub struct ChannelStateDto {
     pub solo: Option<bool>,
     /// Bus enlazado con su pareja.
     pub linked: bool,
+    /// Ganancia de preamp en dB; `None` si no se puede tocar desde esta tira.
+    pub gain: Option<f32>,
+    pub phantom: Option<bool>,
 }
 
 impl ChannelStateDto {
@@ -73,6 +76,8 @@ impl ChannelStateDto {
             pan: snapshot.pan.map(Pan::value),
             solo: snapshot.solo,
             linked: snapshot.linked,
+            gain: snapshot.preamp.map(|p| p.gain.db()),
+            phantom: snapshot.preamp.map(|p| p.phantom),
         }
     }
 }
@@ -111,6 +116,14 @@ pub enum MixerEventDto {
         id: String,
         linked: bool,
     },
+    Gain {
+        id: String,
+        gain: f32,
+    },
+    Phantom {
+        id: String,
+        on: bool,
+    },
 }
 
 impl MixerEventDto {
@@ -144,6 +157,14 @@ impl MixerEventDto {
             MixerEvent::BusLinkChanged { channel, linked } => Self::Link {
                 id: strip_id(channel),
                 linked,
+            },
+            MixerEvent::GainChanged { channel, gain } => Self::Gain {
+                id: strip_id(channel),
+                gain: gain.db(),
+            },
+            MixerEvent::PhantomChanged { channel, on } => Self::Phantom {
+                id: strip_id(channel),
+                on,
             },
         }
     }

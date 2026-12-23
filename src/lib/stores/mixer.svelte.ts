@@ -82,6 +82,28 @@ class MixerStore {
     }
   }
 
+  /** Ganancia en dB, dentro de lo que admite la mesa. */
+  setGain(id: string, db: number): void {
+    const ch = this.strip(id);
+    if (!ch || ch.gain === null || Number.isNaN(db)) return;
+    const value = Math.min(60, Math.max(-12, db));
+    const before = ch.gain;
+    ch.gain = value;
+    void this.#latest(`gain:${id}`, async () => {
+      try {
+        const sent = await mixerClient.setGain(id, value);
+        if (ch.gain === value) ch.gain = sent;
+      } catch (e) {
+        ch.gain = before;
+        throw e;
+      }
+    });
+  }
+
+  async setPhantom(id: string, on: boolean): Promise<void> {
+    await this.#optimistic(id, "phantom", on, () => mixerClient.setPhantom(id, on));
+  }
+
   async toggleSolo(id: string): Promise<void> {
     const on = !this.strip(id)?.solo;
     await this.#optimistic(id, "solo", on, () => mixerClient.setSolo(id, on));
@@ -171,6 +193,13 @@ class MixerStore {
         if (even) even.linked = event.linked;
         break;
       }
+      case "gain":
+        // Con el routing cambiado el aviso es de un previo que no es de la tira.
+        if (ch.gain !== null) ch.gain = event.gain;
+        break;
+      case "phantom":
+        if (ch.phantom !== null) ch.phantom = event.on;
+        break;
       case "solo":
         ch.solo = event.on;
         break;

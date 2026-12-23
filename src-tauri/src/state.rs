@@ -9,7 +9,8 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
     AppError, ClearSolos, DiscoverMixers, FindMixer, GetStrips, NextMixerEvent, PortError,
-    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetSolo, ToggleMute,
+    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSolo,
+    ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -65,6 +66,8 @@ pub struct Session {
     pub set_name: SetChannelName<OscMixer>,
     pub set_color: SetChannelColor<OscMixer>,
     pub set_pan: SetChannelPan<OscMixer>,
+    pub set_gain: SetGain<OscMixer>,
+    pub set_phantom: SetPhantom<OscMixer>,
     pub set_solo: SetSolo<OscMixer>,
     pub clear_solos: ClearSolos<OscMixer>,
     keepalive: JoinHandle<()>,
@@ -90,6 +93,8 @@ impl Session {
             set_pan: SetChannelPan::new(Arc::clone(&mixer)),
             set_solo: SetSolo::new(Arc::clone(&mixer)),
             clear_solos: ClearSolos::new(Arc::clone(&mixer)),
+            set_gain: SetGain::new(Arc::clone(&mixer)),
+            set_phantom: SetPhantom::new(Arc::clone(&mixer)),
             get_strips: GetStrips::new(mixer),
             keepalive,
             events,

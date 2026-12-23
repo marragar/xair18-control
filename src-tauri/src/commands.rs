@@ -150,3 +150,20 @@ pub async fn clear_solos(state: State<'_, AppState>) -> CmdResult<()> {
     let session = state.session().await?;
     session.clear_solos.execute().await.map_err(msg)
 }
+
+/// Spec 015. Devuelve la ganancia enviada, redondeada al paso de la mesa.
+#[tauri::command]
+pub async fn set_gain(state: State<'_, AppState>, id: String, db: f32) -> CmdResult<f32> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let gain = session.set_gain.execute(channel, db).await.map_err(msg)?;
+    Ok(gain.db())
+}
+
+/// Spec 015.
+#[tauri::command]
+pub async fn set_phantom(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.set_phantom.execute(channel, on).await.map_err(msg)
+}
