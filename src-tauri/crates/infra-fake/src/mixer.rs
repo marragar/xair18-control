@@ -12,6 +12,7 @@ struct State {
     colors: HashMap<ChannelId, ChannelColor>,
     pans: HashMap<ChannelId, Pan>,
     solos: HashSet<ChannelId>,
+    linked: HashSet<ChannelId>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -74,6 +75,11 @@ impl FakeMixer {
         state
             .events
             .push_back(MixerEvent::NameChanged { channel, name });
+    }
+
+    /// Simula que el bus `channel` esta enlazado con su pareja.
+    pub fn simulate_bus_link(&self, channel: ChannelId) {
+        self.lock().linked.insert(channel);
     }
 
     /// Numero de keepalives recibidos.
@@ -189,6 +195,12 @@ impl MixerPort for FakeMixer {
         state.ensure_online()?;
         state.solos.clear();
         Ok(())
+    }
+
+    async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.linked.contains(&channel))
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

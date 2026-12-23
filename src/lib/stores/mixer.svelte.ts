@@ -164,6 +164,13 @@ class MixerStore {
       case "mute":
         ch.muted = event.muted;
         break;
+      case "link": {
+        // El aviso llega con el bus impar; vale para los dos.
+        const even = this.strip(`bus${Number(event.id.slice(3)) + 1}`);
+        ch.linked = event.linked;
+        if (even) even.linked = event.linked;
+        break;
+      }
       case "solo":
         ch.solo = event.on;
         break;

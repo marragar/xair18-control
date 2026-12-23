@@ -6,6 +6,8 @@ use crate::DomainError;
 pub const INPUT_CHANNELS: u8 = 16;
 /// Numero de retornos de efectos del X Air 18.
 pub const FX_RETURNS: u8 = 4;
+/// Numero de buses (salidas de monitores) del X Air 18.
+pub const BUSES: u8 = 6;
 
 /// Tipo de canal. Solo se obtiene a traves de [`ChannelId::kind`], por lo que
 /// los numeros que contiene ya estan validados.
@@ -19,6 +21,8 @@ pub enum ChannelKind {
     FxReturn(u8),
     /// Master L/R.
     Main,
+    /// Bus 1..=6.
+    Bus(u8),
 }
 
 /// Identificador validado de un canal del mezclador.
@@ -62,10 +66,24 @@ impl ChannelId {
         Self(ChannelKind::Main)
     }
 
+    /// Bus `1..=6`.
+    pub fn bus(number: u8) -> Result<Self, DomainError> {
+        if (1..=BUSES).contains(&number) {
+            Ok(Self(ChannelKind::Bus(number)))
+        } else {
+            Err(DomainError::ChannelOutOfRange {
+                kind: "bus",
+                number,
+                max: BUSES,
+            })
+        }
+    }
+
     /// Las tiras que la app muestra, en orden.
     pub fn strips() -> impl Iterator<Item = Self> {
         (1..=INPUT_CHANNELS)
             .map(|n| Self(ChannelKind::Input(n)))
+            .chain((1..=BUSES).map(|n| Self(ChannelKind::Bus(n))))
             .chain([Self::main()])
     }
 
@@ -96,6 +114,7 @@ impl fmt::Display for ChannelId {
             ChannelKind::AuxReturn => write!(f, "Aux"),
             ChannelKind::FxReturn(n) => write!(f, "FX {n}"),
             ChannelKind::Main => write!(f, "LR"),
+            ChannelKind::Bus(n) => write!(f, "Bus {n}"),
         }
     }
 }
@@ -117,6 +136,13 @@ mod tests {
         assert!(ChannelId::fx_return(0).is_err());
         assert!(ChannelId::fx_return(4).is_ok());
         assert!(ChannelId::fx_return(5).is_err());
+    }
+
+    #[test]
+    fn bus_range_is_validated() {
+        assert!(ChannelId::bus(0).is_err());
+        assert!(ChannelId::bus(6).is_ok());
+        assert!(ChannelId::bus(7).is_err());
     }
 
     #[test]

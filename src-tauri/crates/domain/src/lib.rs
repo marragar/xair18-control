@@ -12,7 +12,7 @@ mod mute;
 mod name;
 mod pan;
 
-pub use channel::{ChannelId, ChannelKind, FX_RETURNS, INPUT_CHANNELS};
+pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
 pub use error::DomainError;
 pub use fader::Fader;

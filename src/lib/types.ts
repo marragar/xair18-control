@@ -8,7 +8,7 @@ export interface MixerInfo {
 }
 
 export interface ChannelState {
-  /** Identificador de tira: `ch1`..`ch16` o `lr`. */
+  /** Identificador de tira: `ch1`..`ch16`, `bus1`..`bus6` o `lr`. */
   id: string;
   /** Normalizado 0..1. */
   fader: number;
@@ -22,6 +22,8 @@ export interface ChannelState {
   pan: number | null;
   /** null = la tira no tiene solo. */
   solo: boolean | null;
+  /** Bus enlazado con su pareja. */
+  linked: boolean;
 }
 
 export type MixerEvent =
@@ -30,4 +32,5 @@ export type MixerEvent =
   | { kind: "name"; id: string; name: string }
   | { kind: "color"; id: string; color: number }
   | { kind: "pan"; id: string; pan: number }
-  | { kind: "solo"; id: string; on: boolean };
+  | { kind: "solo"; id: string; on: boolean }
+  | { kind: "link"; id: string; linked: boolean };

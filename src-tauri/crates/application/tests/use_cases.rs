@@ -136,6 +136,7 @@ async fn get_channel_state_reads_fader_and_mute() {
             color: ChannelColor::default(),
             pan: Some(Pan::CENTER),
             solo: Some(false),
+            linked: false,
         }
     );
 }
@@ -276,4 +277,19 @@ async fn strips_include_the_inputs_and_the_main_without_pan() {
         .unwrap();
     assert_eq!(main.pan, None);
     assert_eq!(main.solo, None);
+}
+
+#[tokio::test]
+async fn strips_include_six_buses_with_their_link() {
+    let fake = Arc::new(FakeMixer::new());
+    fake.simulate_bus_link(ChannelId::bus(1).unwrap());
+
+    let strips = GetStrips::new(fake).execute().await.unwrap();
+
+    let linked: Vec<bool> = strips
+        .iter()
+        .filter(|(id, _)| (1..=6).any(|n| *id == ChannelId::bus(n).unwrap()))
+        .map(|(_, s)| s.linked)
+        .collect();
+    assert_eq!(linked, [true, false, false, false, false, false]);
 }

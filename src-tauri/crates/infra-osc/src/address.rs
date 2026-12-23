@@ -38,6 +38,7 @@ fn prefix(channel: ChannelId) -> String {
         ChannelKind::AuxReturn => "/rtn/aux".to_owned(),
         ChannelKind::FxReturn(n) => format!("/rtn/{n}"),
         ChannelKind::Main => "/lr".to_owned(),
+        ChannelKind::Bus(n) => format!("/bus/{n}"),
     }
 }
 
@@ -49,6 +50,8 @@ fn parse_prefix(prefix: &str) -> Option<ChannelId> {
         ChannelId::input(n.parse().ok()?).ok()
     } else if prefix == "/lr" {
         Some(ChannelId::main())
+    } else if let Some(n) = prefix.strip_prefix("/bus/") {
+        ChannelId::bus(n.parse().ok()?).ok()
     } else if prefix == "/rtn/aux" {
         Some(ChannelId::aux_return())
     } else {
@@ -70,13 +73,33 @@ pub(crate) fn solo_switch(number: u8) -> String {
 pub(crate) fn solo(channel: ChannelId) -> Option<String> {
     match channel.kind() {
         ChannelKind::Input(n) => Some(solo_switch(n)),
-        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) | ChannelKind::Main => None,
+        ChannelKind::AuxReturn
+        | ChannelKind::FxReturn(_)
+        | ChannelKind::Main
+        | ChannelKind::Bus(_) => None,
     }
 }
 
 pub(crate) fn parse_solo(addr: &str) -> Option<ChannelId> {
     let n = addr.strip_prefix(SOLO_PREFIX)?;
     ChannelId::input(n.parse().ok()?).ok()
+}
+
+const BUS_LINK_PREFIX: &str = "/config/buslink/";
+
+/// Enlace del par al que pertenece el bus `channel`.
+pub(crate) fn bus_link(channel: ChannelId) -> Option<String> {
+    let ChannelKind::Bus(n) = channel.kind() else {
+        return None;
+    };
+    let odd = n - (1 - n % 2);
+    Some(format!("{BUS_LINK_PREFIX}{odd}-{}", odd + 1))
+}
+
+/// El bus impar del par cuyo enlace es `addr`.
+pub(crate) fn parse_bus_link(addr: &str) -> Option<ChannelId> {
+    let (odd, _even) = addr.strip_prefix(BUS_LINK_PREFIX)?.split_once('-')?;
+    ChannelId::bus(odd.parse().ok()?).ok()
 }
 
 pub(crate) fn of(channel: ChannelId, param: ChannelParam) -> String {
@@ -123,6 +146,7 @@ mod tests {
             ChannelId::aux_return(),
             ChannelId::fx_return(4).unwrap(),
             ChannelId::main(),
+            ChannelId::bus(3).unwrap(),
         ];
         for ch in channels {
             for param in ChannelParam::ALL {
@@ -138,6 +162,19 @@ mod tests {
         assert_eq!(parse_solo("/-stat/solosw/07"), Some(ch));
         assert_eq!(parse_solo("/-stat/solosw/17"), None);
         assert_eq!(solo(ChannelId::aux_return()), None);
+    }
+
+    #[test]
+    fn buses_are_linked_in_pairs() {
+        for (n, addr) in [(1, "1-2"), (2, "1-2"), (5, "5-6"), (6, "5-6")] {
+            let link = bus_link(ChannelId::bus(n).unwrap());
+            assert_eq!(link, Some(format!("/config/buslink/{addr}")));
+        }
+        assert_eq!(
+            parse_bus_link("/config/buslink/3-4"),
+            ChannelId::bus(3).ok()
+        );
+        assert_eq!(bus_link(ChannelId::main()), None);
     }
 
     #[test]

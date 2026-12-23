@@ -220,6 +220,12 @@ impl MixerPort for OscMixer {
         Ok(())
     }
 
+    async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let addr = address::bus_link(channel)
+            .ok_or_else(|| PortError::Protocol(format!("{channel} is not a bus")))?;
+        codec::parse_switch(&self.query(&addr).await?)
+    }
+
     async fn keepalive(&self) -> Result<(), PortError> {
         self.send("/xremote", vec![]).await
     }

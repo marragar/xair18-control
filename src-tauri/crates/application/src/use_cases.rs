@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
+use xair_domain::{ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, MixerInfo, Mute, Pan};
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
 
@@ -110,6 +110,8 @@ pub struct ChannelSnapshot {
     pub pan: Option<Pan>,
     /// `None` si la tira no tiene solo.
     pub solo: Option<bool>,
+    /// Bus enlazado con su pareja (spec 016).
+    pub linked: bool,
 }
 
 /// Spec: `specs/002-channel-control` (RF-3).
@@ -151,6 +153,14 @@ impl<M: MixerPort> GetChannelState<M> {
         } else {
             None
         };
+        let linked = if matches!(channel.kind(), ChannelKind::Bus(_)) {
+            match self.mixer.get_bus_link(channel).await {
+                Err(PortError::Timeout) => false,
+                other => other?,
+            }
+        } else {
+            false
+        };
         Ok(ChannelSnapshot {
             fader,
             mute,
@@ -158,6 +168,7 @@ impl<M: MixerPort> GetChannelState<M> {
             color,
             pan,
             solo,
+            linked,
         })
     }
 }

@@ -5,7 +5,7 @@
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import PanControl from "./PanControl.svelte";
-  import { defaultName, stripLabel, stripTitle } from "../strips";
+  import { defaultName, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
   let { channel }: { channel: ChannelState } = $props();
@@ -46,8 +46,14 @@
     {/if}
   </button>
 
-  <!-- Los huecos alinean la escala del LR con la de las demas tiras. -->
-  {#if channel.pan !== null}
+  {#if channel.id.startsWith("bus")}
+    <span class={["link", { empty: !channel.linked }]}>
+      {channel.linked ? `Enlazado ${linkedPair(channel.id)}` : ""}
+    </span>
+  {/if}
+
+  <!-- Los huecos alinean las escalas de unas tiras con otras. -->
+  {#if showsPan(channel)}
     <PanControl {channel} />
   {:else}
     <div class="pan-gap"></div>
@@ -152,6 +158,20 @@
   }
   .muted .head {
     opacity: 0.62;
+  }
+  .link {
+    flex: none;
+    margin: -6px -5px 0;
+    padding: 2px;
+    background: var(--ac);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    min-height: 20px;
+  }
+  .link.empty {
+    background: transparent;
   }
   .pan-gap {
     flex: none;

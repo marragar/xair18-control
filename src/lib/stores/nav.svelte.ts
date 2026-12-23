@@ -1,6 +1,7 @@
 // Seccion visible (spec 067). La sesion con la mesa vive en mixer.svelte.ts.
 
 import type { SectionId } from "../sections";
+import type { LayerId } from "../strips";
 
 class NavStore {
   section = $state<SectionId>("mix");
@@ -8,6 +9,8 @@ class NavStore {
   showConnection = $state(false);
   /** Tira que se ve en "Canal" (spec 012). */
   selected = $state("ch1");
+  /** Capa de tiras que se ve en "Mezcla" (spec 016). */
+  layer = $state<LayerId>("inputs");
 
   go(section: SectionId): void {
     this.section = section;
