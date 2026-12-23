@@ -110,6 +110,31 @@ const fn param_suffix(param: Param) -> &'static str {
         Param::CompFilterOn => "/dyn/filter/on",
         Param::CompFilterType => "/dyn/filter/type",
         Param::CompFilterFrequency => "/dyn/filter/f",
+        Param::EqOn => "/eq/on",
+        Param::EqType(band) => match band.number() {
+            1 => "/eq/1/type",
+            2 => "/eq/2/type",
+            3 => "/eq/3/type",
+            _ => "/eq/4/type",
+        },
+        Param::EqFrequency(band) => match band.number() {
+            1 => "/eq/1/f",
+            2 => "/eq/2/f",
+            3 => "/eq/3/f",
+            _ => "/eq/4/f",
+        },
+        Param::EqGain(band) => match band.number() {
+            1 => "/eq/1/g",
+            2 => "/eq/2/g",
+            3 => "/eq/3/g",
+            _ => "/eq/4/g",
+        },
+        Param::EqQ(band) => match band.number() {
+            1 => "/eq/1/q",
+            2 => "/eq/2/q",
+            3 => "/eq/3/q",
+            _ => "/eq/4/q",
+        },
     }
 }
 
@@ -294,6 +319,9 @@ mod tests {
                 assert_eq!(parse_param(&param(channel, p)), Some((channel, p)));
             }
         }
+        let band = xair_domain::EqBand::ALL[3];
+        assert_eq!(param(ch, Param::EqGain(band)), "/ch/03/eq/4/g");
+        assert_eq!(parse_param("/ch/03/eq/5/g"), None);
         assert_eq!(parse_param("/lr/preamp/hpf"), None);
         assert_eq!(parse_param("/ch/03/preamp"), None);
         assert_eq!(parse_param("/xinfo"), None);

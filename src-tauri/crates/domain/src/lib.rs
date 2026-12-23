@@ -26,5 +26,5 @@ pub use mixer::MixerInfo;
 pub use mute::Mute;
 pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
 pub use pan::Pan;
-pub use param::{Param, ParamBlock, Scale, Setting};
+pub use param::{EqBand, Param, ParamBlock, Scale, Setting};
 pub use send::{BusId, SendTap};

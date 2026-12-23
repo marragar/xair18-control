@@ -117,6 +117,7 @@ pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
         "preamp" => Ok(ParamBlock::Preamp),
         "gate" => Ok(ParamBlock::Gate),
         "comp" => Ok(ParamBlock::Comp),
+        "eq" => Ok(ParamBlock::Eq),
         _ => Err(format!("bloque de parametros desconocido: {id}")),
     }
 }
@@ -156,6 +157,31 @@ fn param_id(param: Param) -> &'static str {
         Param::CompFilterOn => "comp.filter.on",
         Param::CompFilterType => "comp.filter.type",
         Param::CompFilterFrequency => "comp.filter.freq",
+        Param::EqOn => "eq.on",
+        Param::EqType(band) => match band.number() {
+            1 => "eq.1.type",
+            2 => "eq.2.type",
+            3 => "eq.3.type",
+            _ => "eq.4.type",
+        },
+        Param::EqFrequency(band) => match band.number() {
+            1 => "eq.1.freq",
+            2 => "eq.2.freq",
+            3 => "eq.3.freq",
+            _ => "eq.4.freq",
+        },
+        Param::EqGain(band) => match band.number() {
+            1 => "eq.1.gain",
+            2 => "eq.2.gain",
+            3 => "eq.3.gain",
+            _ => "eq.4.gain",
+        },
+        Param::EqQ(band) => match band.number() {
+            1 => "eq.1.q",
+            2 => "eq.2.q",
+            3 => "eq.3.q",
+            _ => "eq.4.q",
+        },
     }
 }
 

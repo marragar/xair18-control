@@ -72,6 +72,19 @@ pub enum ParamBlock {
     Preamp,
     Gate,
     Comp,
+    Eq,
+}
+
+/// Banda del EQ de una entrada o de un retorno: 1 a 4.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct EqBand(u8);
+
+impl EqBand {
+    pub const ALL: [Self; 4] = [Self(1), Self(2), Self(3), Self(4)];
+
+    pub const fn number(self) -> u8 {
+        self.0
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -131,6 +144,15 @@ pub enum Param {
     CompFilterType,
     /// Hz.
     CompFilterFrequency,
+    EqOn,
+    /// 0 corte de graves, 1 shelf de graves, 2 campana, 3 campana vintage,
+    /// 4 shelf de agudos, 5 corte de agudos.
+    EqType(EqBand),
+    /// Hz.
+    EqFrequency(EqBand),
+    /// dB.
+    EqGain(EqBand),
+    EqQ(EqBand),
 }
 
 /// Fuentes de key: la propia tira, los canales y los buses.
@@ -154,7 +176,8 @@ impl Param {
             | Self::GateFilterOn
             | Self::CompOn
             | Self::CompAuto
-            | Self::CompFilterOn => Scale::Switch,
+            | Self::CompFilterOn
+            | Self::EqOn => Scale::Switch,
             Self::LowCutFrequency => Scale::Log {
                 from: 20.0,
                 to: 400.0,
@@ -176,13 +199,20 @@ impl Param {
             Self::GateFilterType | Self::CompFilterType => Scale::Choice {
                 count: KEY_FILTER_TYPES,
             },
-            Self::GateFilterFrequency | Self::CompFilterFrequency => AUDIBLE,
+            Self::GateFilterFrequency | Self::CompFilterFrequency | Self::EqFrequency(_) => AUDIBLE,
             Self::CompMode | Self::CompDetector | Self::CompEnvelope => Scale::Choice { count: 2 },
             Self::CompThreshold => linear(-60.0, 0.0, 0.5),
             Self::CompRatio => Scale::Choice { count: 12 },
             Self::CompKnee => linear(0.0, 5.0, 1.0),
             Self::CompMakeup => linear(0.0, 24.0, 0.5),
             Self::CompMix => linear(0.0, 100.0, 5.0),
+            Self::EqType(_) => Scale::Choice { count: 6 },
+            Self::EqGain(_) => linear(-15.0, 15.0, 0.25),
+            // Al reves: en la posicion 0 esta el mas estrecho.
+            Self::EqQ(_) => Scale::Log {
+                from: 10.0,
+                to: 0.3,
+            },
         }
     }
 
@@ -227,8 +257,23 @@ impl Param {
                 Self::CompFilterType,
                 Self::CompFilterFrequency,
             ],
-            // Los compresores de buses y LR son de la spec 026.
-            (ParamBlock::Preamp | ParamBlock::Gate | ParamBlock::Comp, _) => Vec::new(),
+            (
+                ParamBlock::Eq,
+                ChannelKind::Input(_) | ChannelKind::AuxReturn | ChannelKind::FxReturn(_),
+            ) => std::iter::once(Self::EqOn)
+                .chain(EqBand::ALL.into_iter().flat_map(|band| {
+                    [
+                        Self::EqType(band),
+                        Self::EqFrequency(band),
+                        Self::EqGain(band),
+                        Self::EqQ(band),
+                    ]
+                }))
+                .collect(),
+            // El compresor y el EQ de buses y LR son de la spec 026.
+            (ParamBlock::Preamp | ParamBlock::Gate | ParamBlock::Comp | ParamBlock::Eq, _) => {
+                Vec::new()
+            }
         }
     }
 
@@ -242,7 +287,7 @@ impl Param {
 }
 
 impl ParamBlock {
-    pub const ALL: [Self; 3] = [Self::Preamp, Self::Gate, Self::Comp];
+    pub const ALL: [Self; 4] = [Self::Preamp, Self::Gate, Self::Comp, Self::Eq];
 }
 
 /// Un parametro con un valor valido, en su unidad (dB, Hz, ms, indice...).
@@ -327,6 +372,22 @@ mod tests {
             assert!(Setting::new(param, f32::NAN).is_err());
             assert!(Setting::new(param, param.scale().max() + 1.0).is_err());
         }
+    }
+
+    #[test]
+    fn q_goes_backwards() {
+        let q = Param::EqQ(EqBand::ALL[0]);
+        assert_eq!(value(q, 0.0), 10.0);
+        assert_eq!(value(q, 1.0), 0.3);
+        assert_eq!((q.scale().min(), q.scale().max()), (0.3, 10.0));
+    }
+
+    #[test]
+    fn inputs_and_returns_have_a_four_band_eq() {
+        let of = |channel| Param::in_block(channel, ParamBlock::Eq).len();
+        assert_eq!(of(ChannelId::input(1).unwrap()), 17);
+        assert_eq!(of(ChannelId::aux_return()), 17);
+        assert_eq!(of(ChannelId::bus(1).unwrap()), 0);
     }
 
     #[test]

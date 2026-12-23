@@ -5,10 +5,11 @@
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
-  import { BLOCK_TITLES, defaultName, stripBlocks, stripLabel, stripTitle } from "../strips";
+  import { BLOCK_TITLES, defaultName, hasSends, stripBlocks, stripLabel, stripTitle } from "../strips";
   import type { BlockId } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
   import CompCard from "./CompCard.svelte";
+  import EqCard from "./EqCard.svelte";
   import GateCard from "./GateCard.svelte";
   import PreampCard from "./PreampCard.svelte";
   import SendsCard from "./SendsCard.svelte";
@@ -37,6 +38,9 @@
     <GateCard {channel} />
   {:else if id === "comp" && channel.id.startsWith("ch")}
     <CompCard {channel} />
+  {:else if id === "eq" && hasSends(channel.id)}
+    <!-- Las tiras con envios son las que tienen el EQ de 4 bandas. -->
+    <EqCard {channel} />
   {:else if id === "sends"}
     <SendsCard {channel} />
   {:else}
