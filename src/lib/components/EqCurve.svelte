@@ -1,7 +1,9 @@
 <script lang="ts">
   // Spec 025: curva del EQ con una bola por banda para arrastrarla.
   import { eqDb, isCut, type EqBand } from "../eq";
+  import { history } from "../stores/history.svelte";
   import { params } from "../stores/params.svelte";
+  import { stripTitle } from "../strips";
   import { formatValue } from "../units";
 
   let {
@@ -71,10 +73,14 @@
     if (drag?.pointer !== e.pointerId) return;
     const box = plot.getBoundingClientRect();
     const { band, dx, dy } = drag;
-    params.setPosition(id, name(band, "freq"), clamp((e.clientX - box.left - dx) / box.width));
-    if (isCut(bands[band].type)) return;
     const db = (0.5 - (e.clientY - box.top - dy) / box.height) * 2 * RANGE_DB;
-    params.setPosition(id, name(band, "gain"), clamp((db + 15) / 30));
+    // Frecuencia y ganancia se deshacen juntas.
+    history.group(`ball:${id}:${band}`, `banda ${band + 1} del EQ del ${stripTitle(id)}`, () => {
+      params.setPosition(id, name(band, "freq"), clamp((e.clientX - box.left - dx) / box.width));
+      if (!isCut(bands[band].type)) {
+        params.setPosition(id, name(band, "gain"), clamp((db + 15) / 30));
+      }
+    });
   }
 
   function end(): void {

@@ -3,6 +3,7 @@
 import { shortcutOf, type ActionId } from "../shortcuts";
 import { hasSends, LAYERS, layerStrips } from "../strips";
 import type { ChannelState } from "../types";
+import { history } from "./history.svelte";
 import { mixer } from "./mixer.svelte";
 import { nav } from "./nav.svelte";
 import { settings } from "./settings.svelte";
@@ -71,6 +72,7 @@ const RUN: Record<ActionId, () => void> = {
     const strip = target();
     if (strip && strip.solo !== null) void mixer.toggleSolo(strip.id);
   },
+  undo: () => history.undo(),
   clearSolos: () => void mixer.clearSolos(),
   layer: () => nav.section === "mix" && nextLayer(),
   goMix: () => nav.go("mix"),

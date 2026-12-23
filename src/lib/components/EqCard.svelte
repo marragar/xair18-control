@@ -2,7 +2,9 @@
   // Spec 025: EQ de 4 bandas de una tira.
   import { onMount } from "svelte";
   import { EQ_TYPES, isCut, usesQ, type EqBand } from "../eq";
+  import { history } from "../stores/history.svelte";
   import { params } from "../stores/params.svelte";
+  import { stripTitle } from "../strips";
   import type { ChannelState } from "../types";
   import EqCurve from "./EqCurve.svelte";
   import ParamSelect from "./ParamSelect.svelte";
@@ -37,7 +39,9 @@
   const ready = $derived(bands.length === BANDS.length);
 
   function flatten(): void {
-    for (const n of BANDS) params.set(id, `eq.${n}.gain`, 0);
+    history.group(`flat:${id}`, `dejar plano el EQ del ${stripTitle(id)}`, () => {
+      for (const n of BANDS) params.set(id, `eq.${n}.gain`, 0);
+    });
   }
 </script>
 

@@ -16,6 +16,7 @@ export const SHORTCUT_GROUPS = [
   {
     title: "Mezcla",
     actions: [
+      { id: "undo", label: "Deshacer", key: "Ctrl+Z" },
       { id: "clearSolos", label: "Quitar solos", key: "Shift+S" },
       { id: "layer", label: "Siguiente capa", key: "L" },
     ],

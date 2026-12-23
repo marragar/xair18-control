@@ -3,7 +3,19 @@
 import { LatestSender } from "../latest";
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
 import type { MixerEvent, MixerInfo, ParamBlock, Setting } from "../types";
+import { stripTitle } from "../strips";
+import { history } from "./history.svelte";
 import { mixer } from "./mixer.svelte";
+
+/** Como llamar a cada bloque al deshacer. */
+const BLOCK_NAMES: Record<string, string> = {
+  lowcut: "low-cut",
+  usb: "trim de USB",
+  polarity: "polaridad",
+  gate: "gate",
+  comp: "compresor",
+  eq: "EQ",
+};
 
 function keyOf(id: string, param: string): string {
   return `${id}:${param}`;
@@ -64,6 +76,8 @@ class ParamsStore {
     const now = this.get(id, param);
     if (!now || Number.isNaN(value)) return;
     const next = Math.min(now.max, Math.max(now.min, value));
+    if (next === now.value) return;
+    this.#record(id, now);
     now.value = next;
     this.#send(id, param, () => mixerClient.setParam(id, param, next));
   }
@@ -71,9 +85,29 @@ class ParamsStore {
   /** Al arrastrar: posicion 0..1. */
   setPosition(id: string, param: string, position: number): void {
     const now = this.get(id, param);
-    if (!now) return;
+    if (!now || position === now.position) return;
+    this.#record(id, now, position);
     now.position = position;
     this.#send(id, param, () => mixerClient.setParamPosition(id, param, position));
+  }
+
+  /**
+   * Se compara la posicion y no el valor: la mesa solo tiene 71 pasos en el Q y
+   * 200 en las frecuencias, y al releerlas no vuelve justo lo enviado. Si aun no
+   * se sabe la posicion, llega con la respuesta.
+   */
+  #record(id: string, now: Setting, position = now.position): void {
+    const { param } = now;
+    const before = now.value;
+    history.record({
+      key: keyOf(id, param),
+      label: `${BLOCK_NAMES[param.split(".")[0]] ?? param} del ${stripTitle(id)}`,
+      after: position,
+      current: () => this.get(id, param)?.position,
+      restore: () => this.set(id, param, before),
+      continuous: true,
+      tolerance: 0.0075,
+    });
   }
 
   drag(id: string, param: string, on: boolean): void {
@@ -88,6 +122,7 @@ class ParamsStore {
       try {
         const sent = await send();
         this.#confirmed.set(key, sent);
+        history.settle(key, sent.position);
         // Hay algo mas nuevo esperando: la pantalla ya va por ahi.
         if (this.#sender.waiting(key) && !this.#dragging.has(key)) return;
         // Mientras se arrastra, el mando sigue al dedo y no a la respuesta.
@@ -96,6 +131,7 @@ class ParamsStore {
       } catch (e) {
         const before = this.#confirmed.get(key);
         if (before) this.#values[key] = { ...before };
+        history.drop(key);
         throw e;
       }
     });

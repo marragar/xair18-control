@@ -2,10 +2,23 @@
 
 import { LatestSender } from "../latest";
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
+import { stripTitle } from "../strips";
 import type { ChannelState, MixerEvent, MixerInfo, SendState } from "../types";
+import { history } from "./history.svelte";
 
 /** Controles que se arrastran. */
 type Control = "fader" | "pan" | "send";
+
+/** Como llamar a cada cosa al deshacerla. */
+const FIELD_NAMES = {
+  fader: "fader",
+  pan: "paneo",
+  gain: "ganancia",
+  muted: "mute",
+  phantom: "48 V",
+  name: "nombre",
+  color: "color",
+};
 
 function sendKey(id: string, bus: number): string {
   return `${id}:${bus}`;
@@ -47,6 +60,7 @@ class MixerStore {
     this.connected = null;
     this.channels = [];
     this.sends = {};
+    history.clear();
   }
 
   strip(id: string): ChannelState | undefined {
@@ -84,6 +98,15 @@ class MixerStore {
     const key = sendKey(id, bus);
     const send = this.sends[key];
     if (!send) return;
+    const before = send.level;
+    history.record({
+      key: `send:${key}`,
+      label: `envío del ${stripTitle(id)} al bus ${bus}`,
+      after: value,
+      current: () => this.sends[key]?.level,
+      restore: () => this.setSendLevel(id, bus, before),
+      continuous: true,
+    });
     send.level = value;
     void this.#latest(`send:${key}`, async () => {
       const db = await mixerClient.setSendLevel(id, bus, value);
@@ -95,11 +118,20 @@ class MixerStore {
     const send = this.send(id, bus);
     if (!send) return;
     const before = send.tap;
+    const key = `tap:${sendKey(id, bus)}`;
+    history.record({
+      key,
+      label: `punto de envío del ${stripTitle(id)} al bus ${bus}`,
+      after: tap,
+      current: () => this.send(id, bus)?.tap,
+      restore: () => void this.setSendTap(id, bus, before),
+    });
     send.tap = tap;
     try {
       await mixerClient.setSendTap(id, bus, tap);
     } catch (e) {
       send.tap = before;
+      history.drop(key);
       this.error = errorMessage(e);
     }
   }
@@ -115,7 +147,10 @@ class MixerStore {
   /** Actualiza la UI al instante y envia a la mesa. */
   setFader(id: string, value: number): void {
     const ch = this.strip(id);
-    if (ch) ch.fader = value;
+    if (ch) {
+      this.#record(ch, "fader", value, (before) => this.setFader(id, before), true);
+      ch.fader = value;
+    }
     void this.#latest(`fader:${id}`, async () => {
       const db = await mixerClient.setFader(id, value);
       const strip = this.strip(id);
@@ -125,16 +160,23 @@ class MixerStore {
 
   setPan(id: string, value: number): void {
     const ch = this.strip(id);
-    if (ch) ch.pan = value;
+    if (ch) {
+      this.#record(ch, "pan", value, (before) => before !== null && this.setPan(id, before), true);
+      ch.pan = value;
+    }
     void this.#latest(`pan:${id}`, () => mixerClient.setPan(id, value));
   }
 
   async toggleMute(id: string): Promise<void> {
+    const strip = this.strip(id);
+    if (strip) this.#record(strip, "muted", !strip.muted, () => void this.toggleMute(id));
     try {
       const muted = await mixerClient.toggleMute(id);
       const ch = this.strip(id);
       if (ch) ch.muted = muted;
+      history.settle(`muted:${id}`, muted);
     } catch (e) {
+      history.drop(`muted:${id}`);
       this.error = errorMessage(e);
     }
   }
@@ -145,19 +187,25 @@ class MixerStore {
     if (!ch || ch.gain === null || Number.isNaN(db)) return;
     const value = Math.min(60, Math.max(-12, db));
     const before = ch.gain;
+    this.#record(ch, "gain", value, (gain) => gain !== null && this.setGain(id, gain), true);
     ch.gain = value;
     void this.#latest(`gain:${id}`, async () => {
       try {
         const sent = await mixerClient.setGain(id, value);
-        if (ch.gain === value) ch.gain = sent;
+        if (ch.gain === value) {
+          ch.gain = sent;
+          history.settle(`gain:${id}`, sent);
+        }
       } catch (e) {
         ch.gain = before;
+        history.drop(`gain:${id}`);
         throw e;
       }
     });
   }
 
   async setPhantom(id: string, on: boolean): Promise<void> {
+    this.#recordChoice(id, "phantom", on, (before) => this.setPhantom(id, before === true));
     await this.#optimistic(id, "phantom", on, () => mixerClient.setPhantom(id, on));
   }
 
@@ -181,11 +229,43 @@ class MixerStore {
   }
 
   async setName(id: string, name: string): Promise<void> {
+    this.#recordChoice(id, "name", name, (before) => this.setName(id, before));
     await this.#optimistic(id, "name", name, () => mixerClient.setName(id, name));
   }
 
   async setColor(id: string, color: number): Promise<void> {
+    this.#recordChoice(id, "color", color, (before) => this.setColor(id, before));
     await this.#optimistic(id, "color", color, () => mixerClient.setColor(id, color));
+  }
+
+  /** Apunta un cambio para poder deshacerlo. Se llama antes de hacerlo. */
+  #record<K extends keyof typeof FIELD_NAMES>(
+    ch: ChannelState,
+    key: K,
+    after: NonNullable<ChannelState[K]>,
+    restore: (before: ChannelState[K]) => void,
+    continuous = false,
+  ): void {
+    const before = ch[key];
+    if (before === after) return;
+    history.record({
+      key: `${key}:${ch.id}`,
+      label: `${FIELD_NAMES[key]} del ${stripTitle(ch.id)}`,
+      after,
+      current: () => this.strip(ch.id)?.[key] ?? undefined,
+      restore: () => restore(before),
+      continuous,
+    });
+  }
+
+  #recordChoice<K extends "phantom" | "name" | "color">(
+    id: string,
+    key: K,
+    after: NonNullable<ChannelState[K]>,
+    restore: (before: ChannelState[K]) => Promise<void>,
+  ): void {
+    const ch = this.strip(id);
+    if (ch) this.#record(ch, key, after, (before) => void restore(before));
   }
 
   /** Cambia la pantalla y, si la mesa no lo acepta, vuelve atras. */
@@ -203,6 +283,7 @@ class MixerStore {
       await send();
     } catch (e) {
       ch[key] = before;
+      history.drop(`${key}:${id}`);
       this.error = errorMessage(e);
     }
   }
