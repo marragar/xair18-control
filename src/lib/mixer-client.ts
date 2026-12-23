@@ -14,6 +14,11 @@ export const mixerClient = {
     return invoke("discover_mixers", { timeoutMs });
   },
 
+  /** Pregunta a una IP concreta (spec 052). null = no hay mesa alli. */
+  findMixer(ip: string, timeoutMs = 2000): Promise<MixerInfo | null> {
+    return invoke("find_mixer", { ip, timeoutMs });
+  },
+
   connect(ip: string): Promise<void> {
     return invoke("connect_mixer", { ip });
   },

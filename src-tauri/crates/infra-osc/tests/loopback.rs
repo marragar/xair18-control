@@ -92,3 +92,39 @@ async fn connect_from_binds_to_given_local_ip() {
 
     assert_eq!(fader, Fader::UNITY);
 }
+
+#[tokio::test]
+async fn probe_finds_the_mixer_at_that_ip_without_waiting_the_timeout() {
+    let addr = spawn_responder(vec![
+        OscType::String("127.0.0.1".into()),
+        OscType::String("XR18-TEST".into()),
+        OscType::String("XR18".into()),
+        OscType::String("1.17".into()),
+    ])
+    .await;
+    let discovery = OscDiscovery::with_target(addr);
+    let start = std::time::Instant::now();
+
+    let found = discovery
+        .probe(addr.ip(), Duration::from_secs(5))
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(found.name(), "XR18-TEST");
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(discovery.local_addr_for(addr.ip()).is_some());
+}
+
+#[tokio::test]
+async fn probe_is_none_when_nobody_answers() {
+    let silent = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = silent.local_addr().unwrap();
+
+    let found = OscDiscovery::with_target(addr)
+        .probe(addr.ip(), Duration::from_millis(200))
+        .await
+        .unwrap();
+
+    assert_eq!(found, None);
+}

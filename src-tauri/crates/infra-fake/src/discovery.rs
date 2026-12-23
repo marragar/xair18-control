@@ -48,4 +48,9 @@ impl DiscoveryPort for FakeDiscovery {
         }
         Ok(self.mixers.clone())
     }
+
+    async fn probe(&self, ip: IpAddr, timeout: Duration) -> Result<Option<MixerInfo>, PortError> {
+        let mixers = self.discover(timeout).await?;
+        Ok(mixers.into_iter().find(|m| m.ip() == ip))
+    }
 }

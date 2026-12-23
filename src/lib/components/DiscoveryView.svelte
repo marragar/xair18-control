@@ -1,10 +1,20 @@
 <script lang="ts">
-  // Specs 001 y 068: lista de mesas con estados buscando / vacio / error.
+  // Specs 001, 052 y 068: lista de mesas con estados buscando / vacio / error,
+  // y conexion escribiendo la IP.
   import { onMount } from "svelte";
+  import { errorMessage } from "../mixer-client";
   import { discovery } from "../stores/discovery.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import type { MixerInfo } from "../types";
+
+  /** Spec 052, RF-6: IPv4 sin ceros a la izquierda, como la acepta el backend. */
+  const OCTET = "(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+  const IPV4 = new RegExp(`^${OCTET}(\\.${OCTET}){3}$`);
+
+  let ip = $state("192.168.1.1");
+  let ipError = $state<string | null>(null);
+  const busy = $derived(mixer.connecting || discovery.probing);
 
   // RF-1: busqueda automatica al iniciar.
   onMount(() => {
@@ -14,6 +24,26 @@
   async function connect(info: MixerInfo): Promise<void> {
     await mixer.connect(info);
     nav.reset();
+  }
+
+  // Spec 052, RF-4 a RF-6.
+  async function connectByIp(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    ipError = null;
+    // El teclado numerico en espanol ofrece la coma, no el punto.
+    const address = ip.trim().replaceAll(",", ".");
+    if (!IPV4.test(address)) {
+      ipError = "Esa IP no es válida. Ejemplo: 192.168.1.1";
+      return;
+    }
+    ip = address;
+    try {
+      const found = await discovery.find(address);
+      if (found) await connect(found);
+      else ipError = `No hay ninguna mesa en ${address}.`;
+    } catch (e) {
+      ipError = `No se pudo preguntar a ${address}: ${errorMessage(e)}`;
+    }
   }
 
   async function disconnect(): Promise<void> {
@@ -26,8 +56,8 @@
   <div class="col">
     {#if mixer.connected}
       <div class="session">
-        <button onclick={() => nav.closeConnection()} disabled={mixer.connecting}>Volver</button>
-        <button class="danger" onclick={disconnect} disabled={mixer.connecting}>
+        <button onclick={() => nav.closeConnection()} disabled={busy}>Volver</button>
+        <button class="danger" onclick={disconnect} disabled={busy}>
           Desconectar de {mixer.connected.name}
         </button>
       </div>
@@ -65,7 +95,7 @@
             {#if mixer.connected?.ip === m.ip}
               <span class="muted-text">Conectada</span>
             {:else}
-              <button class="primary" onclick={() => connect(m)} disabled={mixer.connecting}>
+              <button class="primary" onclick={() => connect(m)} disabled={busy}>
                 {mixer.connecting ? "Conectando…" : "Conectar"}
               </button>
             {/if}
@@ -77,10 +107,35 @@
     <button
       class="search"
       onclick={() => discovery.search()}
-      disabled={discovery.status === "searching" || mixer.connecting}
+      disabled={discovery.status === "searching" || busy}
     >
       {discovery.status === "searching" ? "Buscando…" : "Buscar de nuevo"}
     </button>
+
+    <form class="card manual" onsubmit={connectByIp}>
+      <h2><label for="mixer-ip">¿No aparece? Escribe su IP</label></h2>
+      <div class="row">
+        <input
+          id="mixer-ip"
+          class="field mono"
+          inputmode="decimal"
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="mixer-ip-help"
+          bind:value={ip}
+          oninput={() => (ipError = null)}
+        />
+        <button type="submit" disabled={busy}>
+          {busy ? "Conectando…" : "Conectar"}
+        </button>
+      </div>
+      {#if ipError}
+        <p class="error" role="alert">{ipError}</p>
+      {/if}
+      <p id="mixer-ip-help" class="muted-text">
+        Si te has conectado al wifi de la propia mesa, es 192.168.1.1.
+      </p>
+    </form>
   </div>
 </section>
 
@@ -140,6 +195,19 @@
   }
   .search {
     align-self: flex-start;
+  }
+  .manual {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
   }
   .error {
     color: var(--am);

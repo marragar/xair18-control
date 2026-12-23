@@ -8,6 +8,7 @@
 
 use std::fmt;
 use std::future::Future;
+use std::net::IpAddr;
 use std::time::Duration;
 
 use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
@@ -84,4 +85,12 @@ pub trait DiscoveryPort: Send + Sync {
         &self,
         timeout: Duration,
     ) -> impl Future<Output = Result<Vec<MixerInfo>, PortError>> + Send;
+
+    /// Pregunta a una IP concreta si hay un mezclador (spec 052). `None` si no
+    /// responde dentro de `timeout`.
+    fn probe(
+        &self,
+        ip: IpAddr,
+        timeout: Duration,
+    ) -> impl Future<Output = Result<Option<MixerInfo>, PortError>> + Send;
 }

@@ -1,6 +1,7 @@
 //! Casos de uso. Cada uno es un struct pequeno que recibe sus puertos por
 //! constructor y expone `execute`. Los comandos Tauri solo deben llamar aqui.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,6 +30,30 @@ impl<D: DiscoveryPort> DiscoverMixers<D> {
         mixers.sort_by_key(MixerInfo::ip);
         mixers.dedup_by_key(|m| m.ip());
         Ok(mixers)
+    }
+}
+
+/// Spec: `specs/052-conexion-manual` (RF-4, RF-5).
+#[derive(Debug)]
+pub struct FindMixer<D> {
+    discovery: Arc<D>,
+}
+
+impl<D: DiscoveryPort> FindMixer<D> {
+    pub fn new(discovery: Arc<D>) -> Self {
+        Self { discovery }
+    }
+
+    /// El mezclador que responde en `ip`, o `None` si no hay ninguno.
+    pub async fn execute(
+        &self,
+        ip: IpAddr,
+        timeout: Duration,
+    ) -> Result<Option<MixerInfo>, AppError> {
+        if timeout.is_zero() {
+            return Err(AppError::InvalidInput("discovery timeout must be > 0"));
+        }
+        Ok(self.discovery.probe(ip, timeout).await?)
     }
 }
 

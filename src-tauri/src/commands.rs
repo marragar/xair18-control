@@ -3,7 +3,7 @@
 //!
 //! Los argumentos llegan desde JS en camelCase (`timeoutMs` -> `timeout_ms`).
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use tauri::{AppHandle, State};
@@ -31,6 +31,22 @@ pub async fn discover_mixers(
         .await
         .map_err(msg)?;
     Ok(mixers.iter().map(MixerInfoDto::from).collect())
+}
+
+/// Spec 052, RF-4. `null` = nadie respondio en esa IP.
+#[tauri::command]
+pub async fn find_mixer(
+    state: State<'_, AppState>,
+    ip: String,
+    timeout_ms: u32,
+) -> CmdResult<Option<MixerInfoDto>> {
+    let ip: Ipv4Addr = ip.parse().map_err(|_| format!("IP no valida: {ip}"))?;
+    let found = state
+        .find
+        .execute(IpAddr::V4(ip), Duration::from_millis(timeout_ms.into()))
+        .await
+        .map_err(msg)?;
+    Ok(found.as_ref().map(MixerInfoDto::from))
 }
 
 /// Spec 002, RF-1.

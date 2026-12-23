@@ -1,7 +1,7 @@
 ---
 type: protocol
 title: Descubrimiento con /xinfo
-description: Localizar mezcladores X Air en la red local enviando /xinfo por broadcast desde cada interfaz.
+description: Localizar mezcladores X Air enviando /xinfo por broadcast desde cada interfaz o a una IP concreta.
 tags: [osc, descubrimiento, broadcast, windows]
 status: stable
 generated:
@@ -70,11 +70,22 @@ loopback y recuerda por cual respondio cada mezclador
 - Ignorar datagramas que no sean `/xinfo` validos.
 - Solo es error si fallan todas las interfaces.
 
+Sin broadcast ([spec 052](https://github.com/marragar/xair18-control/blob/master/specs/052-conexion-manual/spec.md)):
+
+- Cada busqueda envia ademas `/xinfo` por unicast a `192.168.1.1`, la IP de la
+  mesa en modo punto de acceso, desde los mismos sockets.
+- Con la IP escrita a mano se envia `/xinfo` a esa IP desde cada interfaz y
+  desde un socket sin ligar (para IPs alcanzables por una ruta), y vale la
+  primera respuesta. Sin respuesta en 2 s se considera que no hay mesa.
+
 ## Pendiente de verificar
 
 - Firewalls: en esta prueba no hizo falta abrir nada, pero Windows puede pedir
   permiso la primera vez que arranca la app compilada.
 - Comportamiento con la mesa conectada a un router (modo cliente) y en macOS
   y Linux.
+- El envio a una IP concreta de la spec 052 solo se ha probado con una mesa
+  simulada. En Linux y macOS, con dos interfaces en la misma subred, ligar el
+  socket a una puede no bastar para que el paquete salga por ella.
 
 Relacionado: [Transporte OSC](/protocol/osc-transport.md).
