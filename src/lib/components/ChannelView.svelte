@@ -1,12 +1,24 @@
 <script lang="ts">
-  // Spec 012: cabecera de "Canal", con el nombre y el color de la tira.
+  // Spec 021: detalle de una tira. Cabecera con el canal, su nombre y color
+  // (spec 012) y las pestanas de sus bloques.
+  import { MediaQuery } from "svelte/reactivity";
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import { BLOCK_TITLES, defaultName, stripBlocks, stripLabel, stripTitle } from "../strips";
+  import type { BlockId } from "../strips";
+  import ChannelStrip from "./ChannelStrip.svelte";
   import PreampCard from "./PreampCard.svelte";
-  import { defaultName, stripLabel, stripTitle } from "../strips";
+
+  const narrow = new MediaQuery("max-width: 699.98px");
+  let colors = $state(false);
 
   const channel = $derived(mixer.strip(nav.selected) ?? mixer.channels[0]);
+  // En estrecho no hay vista general: se ve un bloque cada vez.
+  const tabs = $derived<BlockId[]>(
+    channel ? [...(narrow.current ? [] : (["general"] as const)), ...stripBlocks(channel.id)] : [],
+  );
+  const block = $derived(tabs.includes(nav.block) ? nav.block : tabs[0]);
 
   function step(by: number): void {
     const ids = mixer.channels.map((c) => c.id);
@@ -15,103 +27,154 @@
   }
 </script>
 
+{#snippet card(id: BlockId)}
+  {#if id === "preamp"}
+    <PreampCard {channel} />
+  {:else}
+    <div class="card pending">
+      <h2>{BLOCK_TITLES[id]}</h2>
+      <p class="muted-text">Todavía no disponible.</p>
+    </div>
+  {/if}
+{/snippet}
+
 {#if channel}
   <section class="channel">
     <div class="bar">
-      <button aria-label="Canal anterior" onclick={() => step(-1)}>‹</button>
-      <select
-        class="field"
-        aria-label="Canal"
-        value={channel.id}
-        onchange={(e) => (nav.selected = e.currentTarget.value)}
-      >
-        {#each mixer.channels as c (c.id)}
-          <option value={c.id}>{stripLabel(c.id)} {c.name || defaultName(c.id)}</option>
-        {/each}
-      </select>
-      <button aria-label="Canal siguiente" onclick={() => step(1)}>›</button>
-    </div>
-
-    {#key channel.id}
-      <div class="card head">
-        <label>
-          Nombre
-          <input
-            class="field"
-            maxlength="12"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder={stripTitle(channel.id)}
-            value={channel.name}
-            onchange={(e) => mixer.setName(channel.id, e.currentTarget.value)}
-            onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
-        </label>
-
-        <fieldset>
-          <legend>Color</legend>
-          <div class="colors">
-            {#each STRIP_COLORS as color (color.index)}
-              <button
-                class={["color", { inverted: color.inverted }]}
-                style:--hue={color.hue}
-                aria-label={`Color ${color.label}`}
-                aria-pressed={channel.color === color.index}
-                title={color.label}
-                onclick={() => mixer.setColor(channel.id, color.index)}
-              ></button>
-            {/each}
-          </div>
-        </fieldset>
+      <div class="who">
+        <button class="step" aria-label="Canal anterior" onclick={() => step(-1)}>‹</button>
+        <select
+          class="field"
+          aria-label="Canal"
+          value={channel.id}
+          onchange={(e) => (nav.selected = e.currentTarget.value)}
+        >
+          {#each mixer.channels as c (c.id)}
+            <option value={c.id}>{stripLabel(c.id)} {c.name || defaultName(c.id)}</option>
+          {/each}
+        </select>
+        <button class="step" aria-label="Canal siguiente" onclick={() => step(1)}>›</button>
       </div>
 
-      {#if channel.id.startsWith("ch")}
-        <PreampCard {channel} />
+      {#key channel.id}
+        <input
+          class="field name"
+          aria-label="Nombre"
+          maxlength="12"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={defaultName(channel.id) || stripTitle(channel.id)}
+          value={channel.name}
+          onchange={(e) => mixer.setName(channel.id, e.currentTarget.value)}
+          onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        />
+      {/key}
+
+      <button
+        class="paint"
+        aria-expanded={colors}
+        onclick={() => (colors = !colors)}
+        style:--hue={(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]).hue}
+      >
+        <span class="swatch" aria-hidden="true"></span>
+        Color
+      </button>
+
+      <div class="segmented tabs" role="group" aria-label="Bloques del canal">
+        {#each tabs as id (id)}
+          <button aria-pressed={block === id} onclick={() => (nav.block = id)}>
+            {BLOCK_TITLES[id]}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    {#if colors}
+      <div class="colors" role="group" aria-label="Color">
+        {#each STRIP_COLORS as color (color.index)}
+          <button
+            class={["color", { inverted: color.inverted }]}
+            style:--hue={color.hue}
+            aria-label={`Color ${color.label}`}
+            aria-pressed={channel.color === color.index}
+            title={color.label}
+            onclick={() => mixer.setColor(channel.id, color.index)}
+          ></button>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="body">
+      {#if !narrow.current}
+        <div class="side">
+          <ChannelStrip {channel} />
+        </div>
       {/if}
-    {/key}
+      {#key channel.id}
+        {#if block === "general"}
+          <div class="blocks">
+            {#each stripBlocks(channel.id) as id (id)}
+              {@render card(id)}
+            {/each}
+          </div>
+        {:else}
+          <div class="single">
+            {@render card(block)}
+          </div>
+        {/if}
+      {/key}
+    </div>
   </section>
 {/if}
 
 <style>
-  .channel > :global(*) {
-    flex: none;
-  }
   .channel {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     min-height: 0;
-    overflow-y: auto;
   }
   .bar {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    max-width: 420px;
   }
-  .bar button {
+  .who {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  select {
+    width: 150px;
+  }
+  .step {
     flex: none;
     width: 44px;
     font-size: 20px;
   }
-  .head {
+  .name {
+    width: 170px;
+    font-size: 19px;
+    font-weight: 600;
+  }
+  .paint {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 16px 28px;
+    align-items: center;
+    gap: 8px;
   }
-  label {
-    display: grid;
-    gap: 4px;
-    width: 220px;
+  .swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: var(--hue);
+    box-shadow: inset 0 0 0 1px var(--ln);
+  }
+  .tabs {
+    margin-left: auto;
     max-width: 100%;
-  }
-  fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  legend {
-    padding: 0 0 4px;
+    overflow-x: auto;
   }
   .colors {
     display: grid;
@@ -140,7 +203,58 @@
     outline: 2px solid var(--tx);
     outline-offset: 1px;
   }
+  .body {
+    flex: 1;
+    display: flex;
+    gap: 10px;
+    min-height: 0;
+  }
+  .side {
+    flex: none;
+    display: flex;
+    width: 116px;
+  }
+  .side > :global(.strip) {
+    flex: 1;
+  }
+  .blocks,
+  .single {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .blocks {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    align-items: start;
+  }
+  .single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pending {
+    display: grid;
+    gap: 6px;
+  }
   @media (max-width: 699.98px) {
+    .who {
+      flex: 1 0 100%;
+    }
+    select {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+    .name {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+    .tabs {
+      flex: 1 0 100%;
+      margin-left: 0;
+    }
     .colors {
       grid-template-columns: repeat(4, 44px);
     }

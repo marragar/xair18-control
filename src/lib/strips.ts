@@ -72,3 +72,21 @@ export function linkedPair(id: string): string {
   const odd = n % 2 === 1 ? n : n - 1;
   return `${odd}-${odd + 1}`;
 }
+
+export type BlockId = "general" | "preamp" | "gate" | "eq" | "comp" | "sends";
+
+export const BLOCK_TITLES: Record<BlockId, string> = {
+  general: "General",
+  preamp: "Previo",
+  gate: "Gate",
+  eq: "EQ",
+  comp: "Comp",
+  sends: "Envíos",
+};
+
+/** Los bloques que tiene cada tipo de tira, sin contar "General" (spec 021). */
+export function stripBlocks(id: string): BlockId[] {
+  if (id.startsWith("ch")) return ["preamp", "gate", "eq", "comp", "sends"];
+  if (id === "aux" || id.startsWith("fx")) return ["eq", "sends"];
+  return ["eq", "comp"];
+}
