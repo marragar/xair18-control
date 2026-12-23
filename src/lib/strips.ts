@@ -100,3 +100,8 @@ export function hasSends(id: string): boolean {
 
 /** Puntos de envio, en el orden de la mesa. */
 export const SEND_TAPS = ["Entrada", "Pre EQ", "Post EQ", "Pre fader", "Post fader", "Grupo"];
+
+/** Como llamar a una tira en una lista, aunque no tenga nombre. */
+export function displayName(strip: Pick<ChannelState, "id" | "name">): string {
+  return strip.name || defaultName(strip.id) || `Canal ${number(strip.id)}`;
+}
