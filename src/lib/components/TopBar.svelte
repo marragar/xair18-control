@@ -1,8 +1,16 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import { settings } from "../stores/settings.svelte";
+  import ConcertToggle from "./ConcertToggle.svelte";
 
   let { title }: { title: string } = $props();
+
+  const narrow = new MediaQuery("max-width: 699.98px");
+  // En el movil no cabe en todas las pantallas: esta en la mezcla, y en las
+  // demas solo si ya se esta en concierto, para poder salir.
+  const concert = $derived(!narrow.current || nav.section === "mix" || settings.values.concert);
 </script>
 
 <header>
@@ -13,6 +21,9 @@
   </button>
   {#if mixer.solos > 0}
     <button class="solos" onclick={() => mixer.clearSolos()}>Quitar solos ({mixer.solos})</button>
+  {/if}
+  {#if concert}
+    <ConcertToggle />
   {/if}
   {#if mixer.error}
     <p class="error" role="alert">{mixer.error}</p>

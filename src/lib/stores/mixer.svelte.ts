@@ -2,9 +2,13 @@
 
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
 import type { ChannelState, MixerEvent, MixerInfo, SendState } from "../types";
+import { settings } from "./settings.svelte";
 
 /** Controles que se arrastran. */
 type Control = "fader" | "pan" | "send";
+
+const LOCKED = "Modo concierto: eso está bloqueado. Sal del modo para cambiarlo.";
+const NOTICE_MS = 3500;
 
 function sendKey(id: string, bus: number): string {
   return `${id}:${bus}`;
@@ -96,7 +100,23 @@ class MixerStore {
     });
   }
 
+  /**
+   * Spec 073: en concierto no se cambia nada que no sean faders, mutes, solos y
+   * envios. Es el unico sitio por el que se escribe, asi que se comprueba aqui
+   * ademas de desactivar los controles.
+   */
+  #locked(): boolean {
+    if (!settings.values.concert) return false;
+    this.error = LOCKED;
+    // Es un aviso, no un fallo: se quita solo.
+    setTimeout(() => {
+      if (this.error === LOCKED) this.error = null;
+    }, NOTICE_MS);
+    return true;
+  }
+
   async setSendTap(id: string, bus: number, tap: number): Promise<void> {
+    if (this.#locked()) return;
     const send = this.send(id, bus);
     if (!send) return;
     const before = send.tap;
@@ -129,6 +149,7 @@ class MixerStore {
   }
 
   setPan(id: string, value: number): void {
+    if (this.#locked()) return;
     const ch = this.strip(id);
     if (ch) ch.pan = value;
     void this.#latest(`pan:${id}`, () => mixerClient.setPan(id, value));
@@ -146,6 +167,7 @@ class MixerStore {
 
   /** Ganancia en dB, dentro de lo que admite la mesa. */
   setGain(id: string, db: number): void {
+    if (this.#locked()) return;
     const ch = this.strip(id);
     if (!ch || ch.gain === null || Number.isNaN(db)) return;
     const value = Math.min(60, Math.max(-12, db));
@@ -163,6 +185,7 @@ class MixerStore {
   }
 
   async setPhantom(id: string, on: boolean): Promise<void> {
+    if (this.#locked()) return;
     await this.#optimistic(id, "phantom", on, () => mixerClient.setPhantom(id, on));
   }
 
@@ -186,10 +209,12 @@ class MixerStore {
   }
 
   async setName(id: string, name: string): Promise<void> {
+    if (this.#locked()) return;
     await this.#optimistic(id, "name", name, () => mixerClient.setName(id, name));
   }
 
   async setColor(id: string, color: number): Promise<void> {
+    if (this.#locked()) return;
     await this.#optimistic(id, "color", color, () => mixerClient.setColor(id, color));
   }
 

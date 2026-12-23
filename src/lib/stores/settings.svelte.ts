@@ -25,6 +25,8 @@ export interface Settings {
   lastMixer: string;
   /** Escucha de este dispositivo, 1..6. */
   myBus: number;
+  /** En concierto: solo faders, mutes, solos y envios (spec 073). */
+  concert: boolean;
   /** Canales de cada musico, por bus: la posicion 0 es el bus 1 (spec 077). */
   ownChannels: string[][];
 }
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   remember: true,
   lastMixer: "",
   myBus: 1,
+  concert: false,
   ownChannels: [[], [], [], [], [], []],
 };
 
