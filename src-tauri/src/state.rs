@@ -5,17 +5,50 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter};
+use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, NextMixerEvent,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, NextMixerEvent, Observed,
     PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain,
     SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
 use crate::dto::MixerEventDto;
+use crate::hub::{Hub, HubMessage, DESKTOP, MESA};
+use crate::server::{Assets, Book, MixerSource, Server};
 use crate::MIXER_EVENT;
+
+/// La sesion en curso. La comparten los comandos y el servidor de musicos.
+#[derive(Clone, Default)]
+pub struct SessionSlot(Arc<Mutex<Option<Arc<Session>>>>);
+
+impl SessionSlot {
+    pub async fn get(&self) -> Option<Arc<Session>> {
+        self.0.lock().await.clone()
+    }
+}
+
+impl MixerSource for SessionSlot {
+    type Mixer = OscMixer;
+
+    async fn current(&self) -> Option<Arc<OscMixer>> {
+        self.get().await.map(|s| Arc::clone(&s.mixer))
+    }
+}
+
+/// La interfaz que lleva la app dentro, para servirla a los moviles.
+pub struct AppAssets(pub AppHandle);
+
+impl Assets for AppAssets {
+    fn get(&self, path: &str) -> Option<(Vec<u8>, String)> {
+        self.0
+            .asset_resolver()
+            .get(path.to_owned())
+            .map(|asset| (asset.bytes, asset.mime_type))
+    }
+}
 
 pub struct AppState {
     pub discover: DiscoverMixers<OscDiscovery>,
@@ -23,7 +56,11 @@ pub struct AppState {
     /// El mismo adaptador que usan `discover` y `find`: recuerda por que interfaz
     /// respondio cada mezclador (spec 001, RF-10).
     discovery: Arc<OscDiscovery>,
-    session: Mutex<Option<Arc<Session>>>,
+    pub slot: SessionSlot,
+    pub hub: Hub,
+    pub book: Arc<Book>,
+    /// El servidor de musicos, si esta encendido (spec 076).
+    pub server: Mutex<Option<Server>>,
 }
 
 impl AppState {
@@ -33,7 +70,10 @@ impl AppState {
             discover: DiscoverMixers::new(Arc::clone(&discovery)),
             find: FindMixer::new(Arc::clone(&discovery)),
             discovery,
-            session: Mutex::new(None),
+            slot: SessionSlot::default(),
+            hub: Hub::new(),
+            book: Arc::new(Book::default()),
+            server: Mutex::new(None),
         }
     }
 
@@ -45,36 +85,41 @@ impl AppState {
     /// Sesion activa. Se clona el `Arc` y se suelta el lock enseguida para
     /// no bloquear otros comandos mientras se habla con la mesa.
     pub async fn session(&self) -> Result<Arc<Session>, String> {
-        self.session
-            .lock()
+        self.slot
+            .get()
             .await
-            .clone()
             .ok_or_else(|| "no hay ningun mezclador conectado".to_owned())
     }
 
     /// Sustituye la sesion. La anterior se cierra al soltar su ultimo `Arc`.
     pub async fn replace_session(&self, session: Option<Session>) {
-        *self.session.lock().await = session.map(Arc::new);
+        *self.slot.0.lock().await = session.map(Arc::new);
+        self.hub.reload();
     }
 }
 
+/// El puerto tal y como escribe la ventana de la app.
+type Desk = Observed<OscMixer>;
+
 /// Conexion activa con un mezclador.
 pub struct Session {
-    pub set_fader: SetChannelFader<OscMixer>,
-    pub toggle_mute: ToggleMute<OscMixer>,
-    pub get_strips: GetStrips<OscMixer>,
-    pub set_name: SetChannelName<OscMixer>,
-    pub set_color: SetChannelColor<OscMixer>,
-    pub set_pan: SetChannelPan<OscMixer>,
-    pub set_gain: SetGain<OscMixer>,
-    pub set_phantom: SetPhantom<OscMixer>,
-    pub set_solo: SetSolo<OscMixer>,
-    pub clear_solos: ClearSolos<OscMixer>,
-    pub get_sends: GetSends<OscMixer>,
-    pub set_send_level: SetSendLevel<OscMixer>,
-    pub set_send_tap: SetSendTap<OscMixer>,
-    keepalive: JoinHandle<()>,
-    events: JoinHandle<()>,
+    /// Sin envolver: cada movil pone su propio origen.
+    pub mixer: Arc<OscMixer>,
+    pub ip: IpAddr,
+    pub set_fader: SetChannelFader<Desk>,
+    pub toggle_mute: ToggleMute<Desk>,
+    pub get_strips: GetStrips<Desk>,
+    pub set_name: SetChannelName<Desk>,
+    pub set_color: SetChannelColor<Desk>,
+    pub set_pan: SetChannelPan<Desk>,
+    pub set_gain: SetGain<Desk>,
+    pub set_phantom: SetPhantom<Desk>,
+    pub set_solo: SetSolo<Desk>,
+    pub clear_solos: ClearSolos<Desk>,
+    pub get_sends: GetSends<Desk>,
+    pub set_send_level: SetSendLevel<Desk>,
+    pub set_send_tap: SetSendTap<Desk>,
+    tasks: [JoinHandle<()>; 3],
 }
 
 impl Session {
@@ -84,47 +129,68 @@ impl Session {
         app: AppHandle,
         addr: SocketAddr,
         local: Option<IpAddr>,
+        hub: &Hub,
     ) -> Result<Self, AppError> {
         let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
+        let desk = hub.observe(Arc::clone(&mixer), DESKTOP);
+        // La ventana se suscribe antes de que se empiece a leer la mesa.
+        let window = tokio::spawn(forward_to_window(app, hub.subscribe()));
         let keepalive = spawn_keepalive(Arc::clone(&mixer), KEEPALIVE_INTERVAL);
-        let events = tokio::spawn(forward_events(app, NextMixerEvent::new(Arc::clone(&mixer))));
+        let events = tokio::spawn(forward_events(
+            NextMixerEvent::new(Arc::clone(&mixer)),
+            hub.clone(),
+        ));
         Ok(Self {
-            set_fader: SetChannelFader::new(Arc::clone(&mixer)),
-            toggle_mute: ToggleMute::new(Arc::clone(&mixer)),
-            set_name: SetChannelName::new(Arc::clone(&mixer)),
-            set_color: SetChannelColor::new(Arc::clone(&mixer)),
-            set_pan: SetChannelPan::new(Arc::clone(&mixer)),
-            set_solo: SetSolo::new(Arc::clone(&mixer)),
-            clear_solos: ClearSolos::new(Arc::clone(&mixer)),
-            set_gain: SetGain::new(Arc::clone(&mixer)),
-            set_phantom: SetPhantom::new(Arc::clone(&mixer)),
-            get_sends: GetSends::new(Arc::clone(&mixer)),
-            set_send_level: SetSendLevel::new(Arc::clone(&mixer)),
-            set_send_tap: SetSendTap::new(Arc::clone(&mixer)),
-            get_strips: GetStrips::new(mixer),
-            keepalive,
-            events,
+            mixer,
+            ip: addr.ip(),
+            set_fader: SetChannelFader::new(Arc::clone(&desk)),
+            toggle_mute: ToggleMute::new(Arc::clone(&desk)),
+            set_name: SetChannelName::new(Arc::clone(&desk)),
+            set_color: SetChannelColor::new(Arc::clone(&desk)),
+            set_pan: SetChannelPan::new(Arc::clone(&desk)),
+            set_solo: SetSolo::new(Arc::clone(&desk)),
+            clear_solos: ClearSolos::new(Arc::clone(&desk)),
+            set_gain: SetGain::new(Arc::clone(&desk)),
+            set_phantom: SetPhantom::new(Arc::clone(&desk)),
+            get_sends: GetSends::new(Arc::clone(&desk)),
+            set_send_level: SetSendLevel::new(Arc::clone(&desk)),
+            set_send_tap: SetSendTap::new(Arc::clone(&desk)),
+            get_strips: GetStrips::new(desk),
+            tasks: [keepalive, events, window],
         })
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        self.keepalive.abort();
-        self.events.abort();
+        for task in &self.tasks {
+            task.abort();
+        }
     }
 }
 
-async fn forward_events(app: AppHandle, next: NextMixerEvent<OscMixer>) {
+/// Lo que notifica la mesa, para todos.
+async fn forward_events(next: NextMixerEvent<OscMixer>, hub: Hub) {
     loop {
         match next.execute().await {
-            Ok(event) => {
-                // Si no hay ventana escuchando no es un error.
-                let _ = app.emit(MIXER_EVENT, MixerEventDto::from_event(&event));
-            }
+            Ok(event) => hub.publish(MESA, event),
             Err(AppError::Port(PortError::NotConnected)) => break,
             // Errores puntuales: pausa breve para no girar en vacio.
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
+/// Lo que llega de la mesa y de los moviles, a la ventana.
+async fn forward_to_window(app: AppHandle, mut hub: broadcast::Receiver<HubMessage>) {
+    loop {
+        match hub.recv().await {
+            Ok(HubMessage::Change { origin, event }) if origin != DESKTOP => {
+                // Si no hay ventana escuchando no es un error.
+                let _ = app.emit(MIXER_EVENT, MixerEventDto::from_event(&event));
+            }
+            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => break,
         }
     }
 }

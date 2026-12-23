@@ -6,6 +6,8 @@
 
 mod commands;
 mod dto;
+mod hub;
+mod server;
 mod state;
 
 use state::AppState;
@@ -37,6 +39,9 @@ pub fn run() {
             commands::get_bus_sends,
             commands::set_send_level,
             commands::set_send_tap,
+            commands::server_start,
+            commands::server_stop,
+            commands::server_status,
         ])
         .run(tauri::generate_context!());
 

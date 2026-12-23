@@ -4,11 +4,15 @@
 //! Los adaptadores (`infra-*`) implementan los puertos; la futura capa Tauri
 //! solo construye y llama casos de uso.
 
+pub mod access;
 mod error;
+pub mod observed;
 pub mod ports;
 pub mod use_cases;
 
+pub use access::{Grant, MusicianMix, StripLabel};
 pub use error::AppError;
+pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
     ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetSends, GetStrips,

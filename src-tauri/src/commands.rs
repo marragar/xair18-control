@@ -4,14 +4,18 @@
 //! Los argumentos llegan desde JS en camelCase (`timeoutMs` -> `timeout_ms`).
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{AppHandle, State};
 use xair_domain::{BusId, Fader};
 use xair_infra_osc::XAIR_PORT;
 
-use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerInfoDto, SendDto};
-use crate::state::{AppState, Session};
+use crate::dto::{
+    finite_db, parse_strip, strip_id, ChannelStateDto, InviteDto, MixerInfoDto, SendDto, ServerDto,
+};
+use crate::server::{local_addresses, Assets, Server, PORT};
+use crate::state::{AppAssets, AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -59,7 +63,7 @@ pub async fn connect_mixer(
     let ip: IpAddr = ip.parse().map_err(|_| format!("IP no valida: {ip}"))?;
     state.replace_session(None).await;
     let local = state.local_addr_for(ip);
-    let session = Session::connect(app, SocketAddr::new(ip, XAIR_PORT), local)
+    let session = Session::connect(app, SocketAddr::new(ip, XAIR_PORT), local, &state.hub)
         .await
         .map_err(msg)?;
     state.replace_session(Some(session)).await;
@@ -222,4 +226,63 @@ pub async fn set_send_tap(
         .execute(channel, bus, tap)
         .await
         .map_err(msg)
+}
+
+async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {
+    let mixer = state.slot.get().await.map(|s| s.ip);
+    let route = mixer.and_then(|ip| state.local_addr_for(ip));
+    let invites = state.book.invites().map_err(msg)?;
+    Ok(ServerDto {
+        port,
+        addresses: local_addresses(route, mixer),
+        invites: invites
+            .into_iter()
+            .map(|(bus, token)| InviteDto {
+                bus: bus.number(),
+                token,
+            })
+            .collect(),
+    })
+}
+
+/// Spec 076. Empieza a servir las escuchas.
+#[tauri::command]
+pub async fn server_start(app: AppHandle, state: State<'_, AppState>) -> CmdResult<ServerDto> {
+    let mut server = state.server.lock().await;
+    if let Some(running) = server.as_ref() {
+        return server_dto(&state, running.port()).await;
+    }
+    let assets = AppAssets(app);
+    if assets.get("index.html").is_none() {
+        return Err("falta compilar la interfaz que se sirve: npm run build".to_owned());
+    }
+    let running = Server::start(
+        PORT,
+        Arc::new(state.slot.clone()),
+        Box::new(assets),
+        state.hub.clone(),
+        Arc::clone(&state.book),
+    )
+    .await
+    .map_err(msg)?;
+    let dto = server_dto(&state, running.port()).await?;
+    *server = Some(running);
+    Ok(dto)
+}
+
+/// Spec 076. Deja de servir y echa a los moviles.
+#[tauri::command]
+pub async fn server_stop(state: State<'_, AppState>) -> CmdResult<()> {
+    *state.server.lock().await = None;
+    Ok(())
+}
+
+/// Spec 076. `null` = apagado.
+#[tauri::command]
+pub async fn server_status(state: State<'_, AppState>) -> CmdResult<Option<ServerDto>> {
+    let port = state.server.lock().await.as_ref().map(Server::port);
+    match port {
+        Some(port) => server_dto(&state, port).await.map(Some),
+        None => Ok(None),
+    }
 }

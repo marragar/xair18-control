@@ -1,15 +1,33 @@
 // Unico modulo que habla con el backend (invoke/listen). Los componentes y
-// stores nunca llaman a Tauri directamente (CLAUDE.md, regla 6).
+// stores nunca llaman a Tauri directamente (CLAUDE.md, regla 6). En el movil de
+// un musico no hay Tauri: las mismas ordenes van por WebSocket (spec 076).
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ChannelState, MixerEvent, MixerInfo, SendState } from "./types";
+import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
+import type { ChannelState, MixerEvent, MixerInfo, SendState, ServerInfo } from "./types";
 
+export { Denied, type Hello } from "./remote";
 export type { UnlistenFn };
 
 const MIXER_EVENT = "mixer-event";
 
+/** La pagina la ha servido la app a un navegador, no esta dentro de ella. */
+const remote = !("__TAURI_INTERNALS__" in window);
+const link = new RemoteLink();
+
+function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  return remote ? (link.call(cmd, args) as Promise<T>) : tauriInvoke<T>(cmd, args);
+}
+
 export const mixerClient = {
+  remote,
+
+  /** Solo en el movil: presenta la invitacion. */
+  join(token: string, handlers: RemoteHandlers): Promise<Hello> {
+    return link.join(token, handlers);
+  },
+
   discoverMixers(timeoutMs = 2000): Promise<MixerInfo[]> {
     return invoke("discover_mixers", { timeoutMs });
   },
@@ -19,12 +37,13 @@ export const mixerClient = {
     return invoke("find_mixer", { ip, timeoutMs });
   },
 
+  // La conexion con la mesa es del ordenador: el movil no la abre ni la cierra.
   connect(ip: string): Promise<void> {
-    return invoke("connect_mixer", { ip });
+    return remote ? Promise.resolve() : invoke("connect_mixer", { ip });
   },
 
   disconnect(): Promise<void> {
-    return invoke("disconnect_mixer");
+    return remote ? Promise.resolve() : invoke("disconnect_mixer");
   },
 
   getStrips(): Promise<ChannelState[]> {
@@ -77,16 +96,36 @@ export const mixerClient = {
     return invoke("get_bus_sends", { bus });
   },
 
-  /** Devuelve los dB resultantes (null = -inf). */
-  setSendLevel(id: string, bus: number, value: number): Promise<number | null> {
-    return invoke("set_send_level", { id, bus, value });
+  /** Devuelve lo que se ha puesto, que en un movil puede tener tope. */
+  async setSendLevel(
+    id: string,
+    bus: number,
+    value: number,
+  ): Promise<{ level: number; db: number | null }> {
+    const out = await invoke("set_send_level", { id, bus, value });
+    return remote
+      ? (out as { level: number; db: number | null })
+      : { level: value, db: out as number | null };
   },
 
   setSendTap(id: string, bus: number, tap: number): Promise<void> {
     return invoke("set_send_tap", { id, bus, tap });
   },
 
+  serverStart(): Promise<ServerInfo> {
+    return invoke("server_start");
+  },
+
+  serverStop(): Promise<void> {
+    return invoke("server_stop");
+  },
+
+  serverStatus(): Promise<ServerInfo | null> {
+    return invoke("server_status");
+  },
+
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {
+    if (remote) return Promise.resolve(link.listen(handler));
     return listen<MixerEvent>(MIXER_EVENT, (e) => handler(e.payload));
   },
 };

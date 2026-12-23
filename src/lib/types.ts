@@ -42,6 +42,14 @@ export interface SendState {
   tap: number;
 }
 
+/** El servidor de musicos en marcha (spec 076). */
+export interface ServerInfo {
+  port: number;
+  /** IPs de este equipo, la mas probable primero. */
+  addresses: string[];
+  invites: { bus: number; token: string }[];
+}
+
 export type MixerEvent =
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }

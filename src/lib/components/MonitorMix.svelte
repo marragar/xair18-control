@@ -8,7 +8,8 @@
   import { displayName, hasSends, stripLabel, stripTitle } from "../strips";
   import Level from "./Level.svelte";
 
-  let { bus }: { bus: number } = $props();
+  /** Sin `master` no se ofrece el volumen del bus (spec 077). */
+  let { bus, master: withMaster = true }: { bus: number; master?: boolean } = $props();
 
   const master = $derived(mixer.strip(`bus${bus}`));
   const rows = $derived(
@@ -31,7 +32,7 @@
 </script>
 
 <div class="mix">
-  {#if master}
+  {#if master && withMaster}
     <div class="card master">
       <strong>Volumen de {displayName(master)}</strong>
       <span class="mono">{formatDb(master.db)}</span>

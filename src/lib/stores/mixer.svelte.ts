@@ -87,8 +87,12 @@ class MixerStore {
     if (!send) return;
     send.level = value;
     void this.#latest(`send:${key}`, async () => {
-      const db = await mixerClient.setSendLevel(id, bus, value);
-      if (send.level === value) send.db = db;
+      const set = await mixerClient.setSendLevel(id, bus, value);
+      // Si entretanto se ha vuelto a mover, esta respuesta ya no cuenta.
+      if (send.level === value) {
+        send.level = set.level;
+        send.db = set.db;
+      }
     });
   }
 
