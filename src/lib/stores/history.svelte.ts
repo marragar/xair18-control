@@ -48,7 +48,7 @@ class HistoryStore {
   notice = $state("");
   #noticeTimer: ReturnType<typeof setTimeout> | undefined;
   #group: { id: string; label: string } | null = null;
-  #undoing = false;
+  #quiet = false;
 
   /** Que se deshara; null si no hay nada. */
   get next(): string | null {
@@ -56,7 +56,7 @@ class HistoryStore {
   }
 
   record(change: Change): void {
-    if (this.#undoing) return;
+    if (this.#quiet) return;
     const id = this.#group?.id ?? change.key;
     const now = performance.now();
     const last = this.#entries.at(-1);
@@ -85,6 +85,16 @@ class HistoryStore {
     }
   }
 
+  /** Lo que se cambie dentro de `run` no se apunta: es repetir algo ya apuntado. */
+  quietly(run: () => void): void {
+    this.#quiet = true;
+    try {
+      run();
+    } finally {
+      this.#quiet = false;
+    }
+  }
+
   /** La mesa ha redondeado el ultimo cambio de un control. */
   settle(key: string, after: Value): void {
     const change = this.#last(key)?.changes.find((c) => c.key === key);
@@ -109,12 +119,7 @@ class HistoryStore {
     this.#entries = this.#entries.slice(0, -1);
     // Lo que ha movido otro despues no se toca (RF-4).
     const mine = entry.changes.filter(untouched);
-    this.#undoing = true;
-    try {
-      for (const change of mine) change.restore();
-    } finally {
-      this.#undoing = false;
-    }
+    this.quietly(() => mine.forEach((change) => change.restore()));
     const all = mine.length === entry.changes.length;
     this.#say(
       all

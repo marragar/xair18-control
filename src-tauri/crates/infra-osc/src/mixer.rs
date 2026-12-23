@@ -14,6 +14,7 @@ use tokio::net::UdpSocket;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
@@ -32,6 +33,10 @@ const METERS_CAPACITY: usize = 16;
 /// mesa son cientos de consultas y basta perder una.
 const QUERY_ATTEMPTS: u8 = 3;
 
+/// Separacion minima entre escrituras: la mesa descarta los mensajes en rafaga.
+/// Con 30 ms no se pierde ninguno; con menos esta sin medir.
+const WRITE_GAP: Duration = Duration::from_millis(10);
+
 #[derive(Debug)]
 pub struct OscMixer {
     socket: Arc<UdpSocket>,
@@ -42,6 +47,7 @@ pub struct OscMixer {
     reader: JoinHandle<()>,
     renewer: JoinHandle<()>,
     request_timeout: Duration,
+    last_write: Mutex<Instant>,
 }
 
 impl OscMixer {
@@ -88,6 +94,7 @@ impl OscMixer {
             reader,
             renewer,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
+            last_write: Mutex::new(Instant::now()),
         })
     }
 
@@ -103,7 +110,15 @@ impl OscMixer {
     }
 
     async fn send(&self, addr: &str, args: Vec<OscType>) -> Result<(), PortError> {
+        let is_write = !args.is_empty();
         let bytes = codec::encode(addr, args)?;
+        // Las consultas, sin argumentos, ya esperan su respuesta.
+        if is_write {
+            // Quien llega mientras se espera, se pone a la cola.
+            let mut last = self.last_write.lock().await;
+            tokio::time::sleep_until(*last + WRITE_GAP).await;
+            *last = Instant::now();
+        }
         self.socket.send(&bytes).await.map_err(io_err)?;
         Ok(())
     }
@@ -256,8 +271,6 @@ impl MixerPort for OscMixer {
         for n in 1..=address::SOLO_SWITCHES {
             self.send(&address::solo_switch(n), vec![OscType::Int(0)])
                 .await?;
-            // La mesa descarta mensajes en rafaga.
-            tokio::time::sleep(Duration::from_millis(2)).await;
         }
         Ok(())
     }

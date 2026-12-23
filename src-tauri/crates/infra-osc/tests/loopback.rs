@@ -218,3 +218,32 @@ async fn meter_blocks_are_not_asked_in_a_burst() {
         assert!(pair[1] - pair[0] >= Duration::from_millis(10));
     }
 }
+
+#[tokio::test]
+async fn writes_are_spaced_out() {
+    const WRITES: u8 = 16;
+    let desk = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mixer = std::sync::Arc::new(OscMixer::connect(desk.local_addr().unwrap()).await.unwrap());
+    let start = tokio::time::Instant::now();
+    let writes: Vec<_> = (1..=WRITES)
+        .map(|n| {
+            let mixer = std::sync::Arc::clone(&mixer);
+            tokio::spawn(async move {
+                let channel = ChannelId::input(n).unwrap();
+                mixer.set_fader(channel, Fader::UNITY).await.unwrap();
+            })
+        })
+        .collect();
+    for write in writes {
+        write.await.unwrap();
+    }
+    assert!(start.elapsed() >= Duration::from_millis(10) * u32::from(WRITES - 1));
+
+    let mut buf = [0_u8; 256];
+    for _ in 0..WRITES {
+        tokio::time::timeout(Duration::from_secs(1), desk.recv_from(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+    }
+}

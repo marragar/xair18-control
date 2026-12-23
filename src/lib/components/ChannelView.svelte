@@ -15,6 +15,7 @@
   import EqCard from "./EqCard.svelte";
   import GateCard from "./GateCard.svelte";
   import PreampCard from "./PreampCard.svelte";
+  import PresetBar from "./PresetBar.svelte";
   import SendsCard from "./SendsCard.svelte";
   import SymbolPicker from "./SymbolPicker.svelte";
 
@@ -136,6 +137,12 @@
           ></button>
         {/each}
       </div>
+    {/if}
+
+    {#if hasSends(channel.id) && block !== "sends"}
+      {#key channel.id}
+        <PresetBar {channel} {block} />
+      {/key}
     {/if}
 
     <div class="body">

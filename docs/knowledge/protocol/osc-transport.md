@@ -69,3 +69,6 @@ Relacionado: [Descubrimiento](/protocol/discovery.md),
   pausa solo obtuvieron respuesta a la ultima. Con 30 ms entre consultas
   respondieron todas. Al leer el estado inicial de muchos parametros hay que
   espaciar las peticiones o limitar las que estan en vuelo.
+- Sin medir: si tambien descarta **escrituras** seguidas. Por si acaso la app las
+  separa 10 ms (`WRITE_GAP` en `infra-osc`) y, tras un preset, relee y repite lo
+  que falte.
