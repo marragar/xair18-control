@@ -4,7 +4,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  Applied,
   ChannelState,
+  Copies,
+  CopySummary,
   MeterBlock,
   Meters,
   MixerEvent,
@@ -147,6 +150,28 @@ export const mixerClient = {
   /** Devuelve el nombre que ha quedado: vacio si se ha borrado. */
   deleteSnapshot(number: number): Promise<string> {
     return invoke("delete_snapshot", { number });
+  },
+
+  listCopies(): Promise<Copies> {
+    return invoke("list_copies");
+  },
+
+  /** Lee la mesa entera y la guarda. Devuelve cuantos valores faltan. */
+  saveCopy(name: string, overwrite: boolean): Promise<number> {
+    return invoke("save_copy", { name, overwrite });
+  },
+
+  openCopy(name: string): Promise<string> {
+    return invoke("open_copy", { name });
+  },
+
+  /** Comprueba una copia sin tocar la mesa. */
+  checkCopy(content: string): Promise<CopySummary> {
+    return invoke("check_copy", { content });
+  },
+
+  applyCopy(content: string): Promise<Applied> {
+    return invoke("apply_copy", { content });
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

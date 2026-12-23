@@ -4,11 +4,13 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use xair_application::{ChannelSnapshot, MixerEvent, SendState, Snapshot};
+use xair_application::{Applied, ChannelSnapshot, MixerEvent, SendState, Snapshot};
 use xair_domain::{
-    ChannelId, ChannelKind, Fader, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan, Param,
-    ParamBlock, Setting,
+    ChannelId, ChannelKind, ControlValue, Desk, Fader, MeterBlock, MeterFrame, MeterPoint,
+    MixerInfo, Pan, Param, ParamBlock, Setting,
 };
+
+use crate::desk_file::CopyFile;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MixerInfoDto {
@@ -123,7 +125,7 @@ pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
 }
 
 /// Nombre de un parametro en el frontend.
-fn param_id(param: Param) -> &'static str {
+pub fn param_id(param: Param) -> &'static str {
     match param {
         Param::LowCutOn => "lowcut.on",
         Param::LowCutFrequency => "lowcut.freq",
@@ -204,6 +206,56 @@ impl From<Snapshot> for SceneDto {
         Self {
             number: snapshot.id.number(),
             name: snapshot.name.as_str().to_owned(),
+        }
+    }
+}
+
+/// La carpeta de copias (spec 046).
+#[derive(Debug, Clone, Serialize)]
+pub struct CopiesDto {
+    pub folder: String,
+    pub files: Vec<CopyFile>,
+}
+
+/// Lo que conviene saber de una copia antes de ponerla.
+#[derive(Debug, Clone, Serialize)]
+pub struct CopySummaryDto {
+    pub strips: usize,
+    /// Tiras con los 48 V encendidos.
+    pub phantom: Vec<String>,
+}
+
+impl From<&Desk> for CopySummaryDto {
+    fn from(desk: &Desk) -> Self {
+        let mut strips: Vec<_> = desk.values().iter().map(|(channel, _)| *channel).collect();
+        strips.sort();
+        strips.dedup();
+        let mut phantom: Vec<_> = desk
+            .values()
+            .iter()
+            .filter(|(_, value)| *value == ControlValue::Phantom(true))
+            .map(|(channel, _)| *channel)
+            .collect();
+        phantom.sort();
+        Self {
+            strips: strips.len(),
+            phantom: phantom.into_iter().map(strip_id).collect(),
+        }
+    }
+}
+
+/// Resultado de escribir muchos valores.
+#[derive(Debug, Clone, Serialize)]
+pub struct AppliedDto {
+    pub changed: usize,
+    pub failed: usize,
+}
+
+impl From<Applied> for AppliedDto {
+    fn from(applied: Applied) -> Self {
+        Self {
+            changed: applied.changed,
+            failed: applied.failed,
         }
     }
 }

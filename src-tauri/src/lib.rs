@@ -5,6 +5,7 @@
 //! una llamada a un caso de uso (CLAUDE.md, regla 5).
 
 mod commands;
+mod desk_file;
 mod dto;
 mod state;
 
@@ -49,6 +50,11 @@ pub fn run() {
             commands::save_snapshot,
             commands::rename_snapshot,
             commands::delete_snapshot,
+            commands::list_copies,
+            commands::save_copy,
+            commands::open_copy,
+            commands::check_copy,
+            commands::apply_copy,
         ])
         .run(tauri::generate_context!());
 

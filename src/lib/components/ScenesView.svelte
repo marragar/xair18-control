@@ -1,12 +1,15 @@
 <script lang="ts">
   // Specs 043 y 044: las escenas que guarda la mesa.
   import { onMount } from "svelte";
+  import CopiesCard from "./CopiesCard.svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { settings } from "../stores/settings.svelte";
 
   /** Los que admite la mesa. */
   const MAX_NAME = 31;
 
+  /** Que se ve en pantallas estrechas; en las demas caben las dos cosas. */
+  let place = $state<"mixer" | "device">("mixer");
   let asking = $state<"load" | "save" | "delete" | null>(null);
   /** Lo escrito para guardar; null = el nombre que ya tiene. */
   let typed = $state<string | null>(null);
@@ -48,80 +51,89 @@
   }
 </script>
 
-<section class="scenes">
-  {#if scene}
-    <div class="card detail">
-      <h2>
-        Escena {scene.number}{scene.name ? `: ${scene.name}` : " (vacía)"}
-      </h2>
-      {#if scenes.current?.number === scene.number}
-        <p class="muted-text">Es la última que se ha cargado o guardado.</p>
-      {/if}
+<section class={["scenes", place]}>
+  <div class="tabs" role="group" aria-label="Dónde están las escenas">
+    <button aria-pressed={place === "mixer"} onclick={() => (place = "mixer")}>En la mesa</button>
+    <button aria-pressed={place === "device"} onclick={() => (place = "device")}>
+      En este dispositivo
+    </button>
+  </div>
+  <div class="side">
+    {#if scene}
+      <div class="card detail">
+        <h2>
+          Escena {scene.number}{scene.name ? `: ${scene.name}` : " (vacía)"}
+        </h2>
+        {#if scenes.current?.number === scene.number}
+          <p class="muted-text">Es la última que se ha cargado o guardado.</p>
+        {/if}
 
-      {#if asking === "load"}
-        <div class="ask" role="alertdialog" aria-label="Confirmar la carga">
-          <p>Toda la mesa pasará a estar como en «{scene.name}». Lo que suena ahora se pierde si no está guardado.</p>
-          <div class="buttons">
-            <button class="danger" onclick={load}>Cargar</button>
-            <button onclick={() => (asking = null)}>No</button>
+        {#if asking === "load"}
+          <div class="ask" role="alertdialog" aria-label="Confirmar la carga">
+            <p>Toda la mesa pasará a estar como en «{scene.name}». Lo que suena ahora se pierde si no está guardado.</p>
+            <div class="buttons">
+              <button class="danger" onclick={load}>Cargar</button>
+              <button onclick={() => (asking = null)}>No</button>
+            </div>
           </div>
-        </div>
-      {:else}
-        <button
-          class="primary"
-          disabled={!used || scenes.busy !== null}
-          onclick={() => (settings.values.confirmScene ? (asking = "load") : load())}
-        >
-          {scenes.busy === "load" ? "Cargando…" : "Cargar escena"}
-        </button>
-      {/if}
+        {:else}
+          <button
+            class="primary"
+            disabled={!used || scenes.busy !== null}
+            onclick={() => (settings.values.confirmScene ? (asking = "load") : load())}
+          >
+            {scenes.busy === "load" ? "Cargando…" : "Cargar escena"}
+          </button>
+        {/if}
 
-      <label>
-        Nombre
-        <input
-          class="field"
-          maxlength={MAX_NAME}
-          autocomplete="off"
-          spellcheck="false"
-          value={typed ?? scene.name}
-          oninput={(e) => (typed = e.currentTarget.value)}
-        />
-      </label>
-      {#if used && name && name !== scene.name}
-        <button disabled={scenes.busy !== null} onclick={rename}>Renombrar</button>
-      {/if}
-      {#if asking === "save"}
-        <div class="ask" role="alertdialog" aria-label="Confirmar el guardado">
-          <p>
-            {used
-              ? `Se perderá lo que hay en «${scene.name}».`
-              : `Se guardará en el hueco ${scene.number}, que está vacío.`}
-          </p>
-          <div class="buttons">
-            <button class="danger" onclick={save}>Guardar «{name}»</button>
-            <button onclick={() => (asking = null)}>No</button>
+        <label>
+          Nombre
+          <input
+            class="field"
+            maxlength={MAX_NAME}
+            autocomplete="off"
+            spellcheck="false"
+            value={typed ?? scene.name}
+            oninput={(e) => (typed = e.currentTarget.value)}
+          />
+        </label>
+        {#if used && name && name !== scene.name}
+          <button disabled={scenes.busy !== null} onclick={rename}>Renombrar</button>
+        {/if}
+        {#if asking === "save"}
+          <div class="ask" role="alertdialog" aria-label="Confirmar el guardado">
+            <p>
+              {used
+                ? `Se perderá lo que hay en «${scene.name}».`
+                : `Se guardará en el hueco ${scene.number}, que está vacío.`}
+            </p>
+            <div class="buttons">
+              <button class="danger" onclick={save}>Guardar «{name}»</button>
+              <button onclick={() => (asking = null)}>No</button>
+            </div>
           </div>
-        </div>
-      {:else}
-        <button disabled={!name || scenes.busy !== null} onclick={() => (asking = "save")}>
-          {scenes.busy === "save" ? "Guardando…" : "Guardar aquí lo que suena"}
-        </button>
-      {/if}
-      {#if asking === "delete"}
-        <div class="ask" role="alertdialog" aria-label="Confirmar el borrado">
-          <p>Se borrará «{scene.name}» de la mesa. No se puede deshacer.</p>
-          <div class="buttons">
-            <button class="danger" onclick={remove}>Borrar</button>
-            <button onclick={() => (asking = null)}>No</button>
+        {:else}
+          <button disabled={!name || scenes.busy !== null} onclick={() => (asking = "save")}>
+            {scenes.busy === "save" ? "Guardando…" : "Guardar aquí lo que suena"}
+          </button>
+        {/if}
+        {#if asking === "delete"}
+          <div class="ask" role="alertdialog" aria-label="Confirmar el borrado">
+            <p>Se borrará «{scene.name}» de la mesa. No se puede deshacer.</p>
+            <div class="buttons">
+              <button class="danger" onclick={remove}>Borrar</button>
+              <button onclick={() => (asking = null)}>No</button>
+            </div>
           </div>
-        </div>
-      {:else if used}
-        <button disabled={scenes.busy !== null} onclick={() => (asking = "delete")}>
-          Borrar escena
-        </button>
-      {/if}
-    </div>
-  {/if}
+        {:else if used}
+          <button disabled={scenes.busy !== null} onclick={() => (asking = "delete")}>
+            Borrar escena
+          </button>
+        {/if}
+      </div>
+    {/if}
+    <CopiesCard />
+  </div>
 
   <div class="card list">
     <div class="title">
@@ -159,21 +171,29 @@
     flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
-    align-items: start;
+    grid-template-rows: minmax(0, 1fr);
     gap: 10px;
     min-height: 0;
+  }
+  .tabs {
+    display: none;
+  }
+  /* Cada columna se desplaza sola: el detalle no se pierde al bajar por la lista. */
+  .side {
+    grid-column: 2;
+    display: grid;
+    align-content: start;
+    gap: 10px;
     overflow-y: auto;
   }
   .detail {
-    position: sticky;
-    top: 0;
-    grid-column: 2;
     display: grid;
     gap: 12px;
   }
   .list {
     grid-column: 1;
     grid-row: 1;
+    overflow-y: auto;
   }
   h2 {
     overflow-wrap: anywhere;
@@ -244,13 +264,39 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
+      overflow-y: auto;
+    }
+    .side {
+      display: contents;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+    .tabs button {
+      flex: 1;
+    }
+    .tabs button[aria-pressed="true"] {
+      background: var(--ac);
+      color: var(--ink);
+    }
+    .mixer :global(.copies),
+    .device .detail,
+    .device .list {
+      display: none;
     }
     .detail {
+      position: sticky;
+      top: 0;
       z-index: 1;
       box-shadow: 0 6px 12px #0008;
     }
-    .scenes > * {
+    .scenes > *,
+    .side > :global(*) {
       flex: none;
+    }
+    .list {
+      overflow: visible;
     }
   }
 </style>

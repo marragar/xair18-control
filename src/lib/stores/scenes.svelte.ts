@@ -11,7 +11,7 @@ const SETTLE_MS = 300;
 /** Las respuestas a nuestras consultas llegan tambien como avisos. */
 const ECHO_MS = 1000;
 
-type Work = "list" | "load" | "save" | "rename" | "delete";
+type Work = "list" | "load" | "save" | "rename" | "delete" | "backup" | "restore";
 
 class ScenesStore {
   /** La ultima cargada o guardada. */
@@ -41,7 +41,7 @@ class ScenesStore {
   }
 
   async loadList(): Promise<void> {
-    await this.#work("list", async () => {
+    await this.work("list", async () => {
       const list = await mixerClient.getSnapshots();
       this.list = list;
     });
@@ -49,14 +49,14 @@ class ScenesStore {
 
   /** Carga una escena y vuelve a leer la mesa. */
   async load(number: number): Promise<void> {
-    await this.#work("load", async () => {
+    await this.work("load", async () => {
       await mixerClient.loadSnapshot(number);
       await this.#changed(number);
     });
   }
 
   async save(number: number, name: string): Promise<void> {
-    await this.#work("save", async () => {
+    await this.work("save", async () => {
       const saved = await mixerClient.saveSnapshot(number, name);
       this.#rename(number, saved);
       this.current = { number, name: saved };
@@ -67,7 +67,7 @@ class ScenesStore {
   }
 
   async rename(number: number, name: string): Promise<void> {
-    await this.#work("rename", async () => {
+    await this.work("rename", async () => {
       const left = await mixerClient.renameSnapshot(number, name);
       this.#rename(number, left);
       if (left !== name) mixer.error = `La mesa no confirma el nombre de la escena ${number}.`;
@@ -75,7 +75,7 @@ class ScenesStore {
   }
 
   async remove(number: number): Promise<void> {
-    await this.#work("delete", async () => {
+    await this.work("delete", async () => {
       const left = await mixerClient.deleteSnapshot(number);
       this.#rename(number, left);
       if (left) mixer.error = `La mesa no confirma que haya borrado la escena ${number}.`;
@@ -83,7 +83,8 @@ class ScenesStore {
     });
   }
 
-  async #work(kind: Work, run: () => Promise<void>): Promise<void> {
+  /** Una cosa a la vez: lo que lee o cambia la mesa entera no se mezcla. */
+  async work(kind: Work, run: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.busy = kind;
     try {
@@ -95,15 +96,20 @@ class ScenesStore {
     }
   }
 
+  /** Vuelve a leer lo que se ve. Lo que se podia deshacer ya no vale. */
+  async reread(): Promise<void> {
+    params.reset();
+    await mixer.refresh();
+    history.clear();
+  }
+
   /** La mesa entera ha cambiado: lo leido y lo que se podia deshacer ya no vale. */
   async #changed(number: number): Promise<void> {
     const name = this.list?.find((scene) => scene.number === number)?.name ?? "";
     this.current = { number, name };
     history.clear();
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-    params.reset();
-    await mixer.refresh();
-    history.clear();
+    await this.reread();
     if (!name) await this.#readCurrent();
   }
 

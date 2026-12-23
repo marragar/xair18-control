@@ -111,7 +111,10 @@ pub struct Preamp {
 
 /// Si la tira usa el previo de su mismo numero. Con el routing cambiado no se
 /// sabe a que entrada fisica iria la ganancia o los 48 V, asi que no se toca.
-async fn uses_own_preamp<M: MixerPort>(mixer: &M, channel: ChannelId) -> Result<bool, AppError> {
+pub(crate) async fn uses_own_preamp<M: MixerPort>(
+    mixer: &M,
+    channel: ChannelId,
+) -> Result<bool, AppError> {
     let Some(number) = channel.preamp() else {
         return Ok(false);
     };

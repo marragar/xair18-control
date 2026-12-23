@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app guarda la mesa en un archivo y la recupera ([escenas](/protocol/snapshots.md), spec 046). Sin probar con la mesa.
 * **Update**: la app lista, carga, guarda, renombra y borra escenas con `/-snap/...` ([escenas](/protocol/snapshots.md), specs 043 y 044). Sin probar con la mesa.
 * **Update**: la app separa 10 ms sus escrituras ([transporte](/protocol/osc-transport.md), spec 074): un preset son unos 45 valores seguidos. Falta comprobar con la mesa que baste.
 * **Update**: la app lee y cambia compresor y EQ de 4 bandas (specs 024 y 025) y pide `/meters/6`, lo que bajan gates y compresores ([medidores](/protocol/meters.md), spec 035). Sin probar con la mesa: paso de `dyn/mix`, orden de `eq/N/type` y signo de `/meters/6`.

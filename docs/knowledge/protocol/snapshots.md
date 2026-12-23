@@ -49,7 +49,9 @@ Hay dos caminos, compatibles entre si:
 1. Usar los 64 huecos internos (`/-snap/...`): rapido y funciona sin la app.
 2. Guardar escenas como archivos en el ordenador/movil leyendo todos los
    parametros: se pueden versionar y compartir, pero requiere conocer todo el
-   arbol de parametros.
+   arbol de parametros. La app lo hace desde la spec 046 con lo que sabe leer (unos
+   1300 valores, de uno en uno); efectos, routing, enlaces y el procesado de buses y
+   master no entran. Sin medir cuanto tarda con la mesa.
 
 Relacionado: [Procesado de canal](/protocol/channel-processing.md), [Efectos](/protocol/effects.md).
 

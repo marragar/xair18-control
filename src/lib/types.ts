@@ -72,6 +72,25 @@ export interface Scene {
   name: string;
 }
 
+/** Las copias de la mesa guardadas en este dispositivo (spec 046). */
+export interface Copies {
+  folder: string;
+  files: { name: string; modified: number }[];
+}
+
+/** Lo que conviene saber de una copia antes de ponerla. */
+export interface CopySummary {
+  strips: number;
+  /** Tiras con los 48 V encendidos. */
+  phantom: string[];
+}
+
+/** Resultado de escribir muchos valores en la mesa. */
+export interface Applied {
+  changed: number;
+  failed: number;
+}
+
 export type MixerEvent =
   | { kind: "scene"; number: number }
   | { kind: "scenename"; number: number; name: string }

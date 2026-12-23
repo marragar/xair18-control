@@ -5,6 +5,7 @@
 
 mod channel;
 mod color;
+mod desk;
 mod error;
 mod fader;
 mod gain;
@@ -19,6 +20,7 @@ mod snapshot;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
+pub use desk::{Change, Control, ControlValue, Desk};
 pub use error::DomainError;
 pub use fader::Fader;
 pub use gain::Gain;

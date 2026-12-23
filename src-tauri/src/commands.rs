@@ -6,13 +6,14 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use xair_domain::{BusId, Fader, Setting, SnapshotId, SnapshotName};
 use xair_infra_osc::XAIR_PORT;
 
+use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
-    finite_db, parse_block, parse_param, parse_param_block, parse_strip, strip_id, ChannelStateDto,
-    MixerInfoDto, SceneDto, SendDto, SettingDto,
+    finite_db, parse_block, parse_param, parse_param_block, parse_strip, strip_id, AppliedDto,
+    ChannelStateDto, CopiesDto, CopySummaryDto, MixerInfoDto, SceneDto, SendDto, SettingDto,
 };
 use crate::state::{AppState, Session};
 
@@ -359,4 +360,63 @@ pub async fn delete_snapshot(state: State<'_, AppState>, number: u8) -> CmdResul
     let id = SnapshotId::new(number).map_err(msg)?;
     let left = session.delete_snapshot.execute(id).await.map_err(msg)?;
     Ok(left.as_str().to_owned())
+}
+
+/// `Documentos/xair-control`. Sin carpeta de documentos, la de datos de la app.
+fn copy_folder(app: &AppHandle) -> CmdResult<CopyFolder> {
+    let paths = app.path();
+    let base = paths
+        .document_dir()
+        .map(|dir| dir.join("xair-control"))
+        .or_else(|_| paths.app_data_dir().map(|dir| dir.join("copias")))
+        .map_err(msg)?;
+    Ok(CopyFolder::new(base))
+}
+
+/// Spec 046. Las copias guardadas en este dispositivo.
+#[tauri::command]
+pub async fn list_copies(app: AppHandle) -> CmdResult<CopiesDto> {
+    let folder = copy_folder(&app)?;
+    Ok(CopiesDto {
+        folder: folder.path().display().to_string(),
+        files: folder.list()?,
+    })
+}
+
+/// Spec 046. Lee la mesa entera y la guarda en un archivo. Devuelve cuantos
+/// valores no ha contestado la mesa.
+#[tauri::command]
+pub async fn save_copy(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    overwrite: bool,
+) -> CmdResult<usize> {
+    let folder = copy_folder(&app)?;
+    folder.check_new(&name, overwrite)?;
+    let session = state.session().await?;
+    let reading = session.read_desk.execute().await.map_err(msg)?;
+    folder.write(&name, &desk_file::encode(&reading.desk)?)?;
+    Ok(reading.missing)
+}
+
+/// Spec 046. El contenido de una copia de la carpeta.
+#[tauri::command]
+pub async fn open_copy(app: AppHandle, name: String) -> CmdResult<String> {
+    copy_folder(&app)?.read(&name)
+}
+
+/// Spec 046. Comprueba una copia entera sin tocar la mesa.
+#[tauri::command]
+pub async fn check_copy(content: String) -> CmdResult<CopySummaryDto> {
+    Ok(CopySummaryDto::from(&desk_file::decode(&content)?))
+}
+
+/// Spec 046. Deja la mesa como en la copia: despues hay que releerla.
+#[tauri::command]
+pub async fn apply_copy(state: State<'_, AppState>, content: String) -> CmdResult<AppliedDto> {
+    let desk = desk_file::decode(&content)?;
+    let session = state.session().await?;
+    let applied = session.apply_desk.execute(&desk).await.map_err(msg)?;
+    Ok(applied.into())
 }

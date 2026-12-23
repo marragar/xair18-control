@@ -4,10 +4,12 @@
 //! Los adaptadores (`infra-*`) implementan los puertos; la futura capa Tauri
 //! solo construye y llama casos de uso.
 
+mod desk;
 mod error;
 pub mod ports;
 pub mod use_cases;
 
+pub use desk::{Applied, ApplyDesk, DeskReading, ReadDesk};
 pub use error::AppError;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
