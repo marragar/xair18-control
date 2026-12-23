@@ -98,6 +98,14 @@ export function hasSends(id: string): boolean {
   return id.startsWith("ch") || id === "aux" || id.startsWith("fx");
 }
 
+export function hasGate(id: string): boolean {
+  return stripBlocks(id).includes("gate");
+}
+
+export function hasComp(id: string): boolean {
+  return stripBlocks(id).includes("comp");
+}
+
 /** Aux in, retornos y master tienen izquierda y derecha. */
 export function isStereo(id: string): boolean {
   return id === "aux" || id === "lr" || id.startsWith("fx");

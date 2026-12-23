@@ -7,8 +7,9 @@
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import Meter from "./Meter.svelte";
+  import ReductionBar from "./ReductionBar.svelte";
   import PanControl from "./PanControl.svelte";
-  import { defaultName, hasSends, isStereo, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
+  import { defaultName, hasComp, hasGate, hasSends, isStereo, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
   /** Con `bus`, el fader mueve lo que la tira manda a ese bus (spec 027). */
@@ -160,6 +161,14 @@
         channels={isStereo(channel.id) ? 2 : 1}
       />
     </div>
+    <div class="reductions">
+      {#if hasGate(channel.id)}
+        <ReductionBar id={channel.id} by="gate" label={`Cuánto baja el gate, ${title}`} />
+      {/if}
+      {#if hasComp(channel.id)}
+        <ReductionBar id={channel.id} by="comp" label={`Cuánto baja el compresor, ${title}`} />
+      {/if}
+    </div>
     <div class="track" aria-hidden="true"></div>
     <input
       bind:this={input}
@@ -300,8 +309,9 @@
     height: 40px;
   }
   .fader {
-    /* El recorrido va desplazado para dejar sitio al medidor. */
-    --axis: calc(50% + 10px);
+    /* El recorrido va desplazado para dejar sitio al medidor. En la tira mas
+       estrecha (68 px) no sobra ni un pixel: escala, medidor, mando y barras. */
+    --axis: calc(50% + 8px);
     position: relative;
     flex: 1;
     min-height: 130px;
@@ -309,6 +319,7 @@
   /* El centro del mando (32 px de alto) se mueve entre 16 px y alto - 16 px. */
   .scale,
   .meter,
+  .reductions,
   .track {
     position: absolute;
     top: 16px;
@@ -326,8 +337,14 @@
     transform: translateY(-50%);
   }
   .meter {
-    left: calc(var(--axis) - 26px);
+    left: calc(var(--axis) - 25px);
     width: 7px;
+  }
+  /* A la derecha del mando. */
+  .reductions {
+    left: calc(var(--axis) + 19px);
+    display: flex;
+    gap: 1px;
   }
   .track {
     left: var(--axis);

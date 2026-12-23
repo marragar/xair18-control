@@ -21,6 +21,9 @@ export interface MeterReading {
   clipped: boolean;
 }
 
+/** Que puede estar bajando el nivel de una tira. */
+export type Reducer = "gate" | "comp";
+
 /** Lo que se recuerda de un punto entre lecturas. */
 interface Held {
   peaks: { db: number; at: number }[];
@@ -43,6 +46,13 @@ class MetersStore {
   /** Lectura de un punto; null si no llegan niveles. */
   reading(block: MeterBlock, id: string): MeterReading | null {
     return this.#blocks[block]?.[id] ?? null;
+  }
+
+  /** dB que baja el gate o el compresor de una tira; null si no se sabe. */
+  reduction(by: Reducer, id: string): number | null {
+    const db = this.reading("dynamics", `${by}:${id}`)?.levels[0];
+    // Sin confirmar si la mesa lo manda en negativo.
+    return db === undefined ? null : Math.abs(db);
   }
 
   clearPeaks(): void {

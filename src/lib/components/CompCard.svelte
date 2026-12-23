@@ -53,6 +53,8 @@
     <LevelHistory
       strip={heard}
       {threshold}
+    {id}
+    by="comp"
       label={`Nivel de ${stripTitle(heard)} en los últimos segundos y umbral`}
     />
   </div>

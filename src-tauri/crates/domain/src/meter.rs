@@ -51,6 +51,10 @@ pub enum MeterPoint {
     /// Diez valores que el documento llama "fx return", sin explicar.
     EffectDetail(u8),
     EffectOutput(u8),
+    /// Lo que baja el gate de una entrada, no un nivel.
+    Gate(ChannelId),
+    /// Lo que baja el compresor de una entrada, un bus o el master.
+    Comp(ChannelId),
 }
 
 /// Grupo de medidores que la mesa manda junto.
@@ -64,10 +68,18 @@ pub enum MeterBlock {
     Outputs,
     /// Entrada y salida de los procesadores de efectos.
     Effects,
+    /// Lo que bajan gates y compresores.
+    Dynamics,
 }
 
 impl MeterBlock {
-    pub const ALL: [Self; 4] = [Self::Strips, Self::Inputs, Self::Outputs, Self::Effects];
+    pub const ALL: [Self; 5] = [
+        Self::Strips,
+        Self::Inputs,
+        Self::Outputs,
+        Self::Effects,
+        Self::Dynamics,
+    ];
 
     /// Los puntos del bloque, en el orden de la mesa, y cuantos valores seguidos
     /// tiene cada uno (1 = mono, 2 = izquierda y derecha).
@@ -113,6 +125,19 @@ impl MeterBlock {
                     ]
                 })
                 .collect(),
+            Self::Dynamics => {
+                let strips = |wanted: fn(ChannelKind) -> bool| {
+                    ChannelId::strips().filter(move |c| wanted(c.kind()))
+                };
+                let inputs = || strips(|kind| matches!(kind, ChannelKind::Input(_)));
+                inputs()
+                    .map(MeterPoint::Gate)
+                    .chain(inputs().map(MeterPoint::Comp))
+                    .chain(strips(|kind| matches!(kind, ChannelKind::Bus(_))).map(MeterPoint::Comp))
+                    .chain([MeterPoint::Comp(ChannelId::main())])
+                    .map(|point| (point, 1))
+                    .collect()
+            }
         }
     }
 
@@ -183,6 +208,7 @@ mod tests {
         assert_eq!(MeterBlock::Inputs.value_count(), 36);
         assert_eq!(MeterBlock::Outputs.value_count(), 44);
         assert_eq!(MeterBlock::Effects.value_count(), 56);
+        assert_eq!(MeterBlock::Dynamics.value_count(), 39);
     }
 
     #[test]
@@ -225,6 +251,17 @@ mod tests {
         assert_eq!(at(&frame, MeterPoint::EffectOutput(1)), [-12.0, -13.0]);
         assert_eq!(at(&frame, MeterPoint::EffectInput(4)), [-42.0, -43.0]);
         assert_eq!(at(&frame, MeterPoint::EffectOutput(4)), [-54.0, -55.0]);
+    }
+
+    #[test]
+    fn dynamics_go_gates_first() {
+        let frame = MeterFrame::new(MeterBlock::Dynamics, &levels(39)).unwrap();
+        let input = |n| ChannelId::input(n).unwrap();
+        assert_eq!(at(&frame, MeterPoint::Gate(input(16))), [-15.0]);
+        assert_eq!(at(&frame, MeterPoint::Comp(input(1))), [-16.0]);
+        let bus = ChannelId::bus(1).unwrap();
+        assert_eq!(at(&frame, MeterPoint::Comp(bus)), [-32.0]);
+        assert_eq!(at(&frame, MeterPoint::Comp(ChannelId::main())), [-38.0]);
     }
 
     #[test]

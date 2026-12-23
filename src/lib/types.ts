@@ -43,7 +43,7 @@ export interface SendState {
 }
 
 /** Grupo de medidores que la mesa manda junto (spec 030). */
-export type MeterBlock = "strips" | "inputs" | "outputs" | "effects";
+export type MeterBlock = "strips" | "inputs" | "outputs" | "effects" | "dynamics";
 
 export interface Meters {
   block: MeterBlock;

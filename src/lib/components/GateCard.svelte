@@ -31,6 +31,8 @@
   <LevelHistory
     strip={heard}
     {threshold}
+    {id}
+    by="gate"
     label={`Nivel de ${stripTitle(heard)} en los últimos segundos y umbral`}
   />
   <ParamSlider {id} param="gate.threshold" label="Umbral" unit="dB" />

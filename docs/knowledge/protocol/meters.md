@@ -45,6 +45,9 @@ Igual que `/xremote`, la suscripcion caduca (el documento oficial da 10 s para
 
 ## Como lo usa la app (spec 030)
 
+De `/meters/6` se ensena el valor absoluto (spec 035): falta confirmar si la
+reduccion llega en negativo, como parece por el formato en dB.
+
 Pide solo los bloques que se estan viendo, con `/meters ,s "/meters/N"`, los
 renueva cada 8 s, con 30 ms entre peticiones, y si uno deja de llegar durante 1 s, lo vuelve a pedir. Todo
 esto son **suposiciones sin probar con la mesa**:

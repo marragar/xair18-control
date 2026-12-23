@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app lee y cambia compresor y EQ de 4 bandas (specs 024 y 025) y pide `/meters/6`, lo que bajan gates y compresores ([medidores](/protocol/meters.md), spec 035). Sin probar con la mesa: paso de `dyn/mix`, orden de `eq/N/type` y signo de `/meters/6`.
 * **Update**: listas y pasos de [procesado de canal](/protocol/channel-processing.md) y tablas de fuentes de [routing](/protocol/routing.md), de un programa de la comunidad. El orden de los modos del gate no coincide entre fuentes.
 * **Update**: la app lee y cambia low-cut, trim de USB y polaridad (spec 022). Sin probar con la mesa.
 * **Update**: la app pide y descifra `/meters/1`, `/2`, `/3` y `/5` ([medidores](/protocol/meters.md), specs 030 a 033). Orden de bytes, de aux y de retornos sin verificar. `sniff --meters N` los ensena.

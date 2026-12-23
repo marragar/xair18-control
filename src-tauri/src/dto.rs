@@ -347,6 +347,7 @@ fn block_id(block: MeterBlock) -> &'static str {
         MeterBlock::Inputs => "inputs",
         MeterBlock::Outputs => "outputs",
         MeterBlock::Effects => "effects",
+        MeterBlock::Dynamics => "dynamics",
     }
 }
 
@@ -374,6 +375,8 @@ fn point_id(point: MeterPoint) -> String {
         MeterPoint::EffectInput(n) => format!("fxin{n}"),
         MeterPoint::EffectDetail(n) => format!("fxdetail{n}"),
         MeterPoint::EffectOutput(n) => format!("fxout{n}"),
+        MeterPoint::Gate(channel) => format!("gate:{}", strip_id(channel)),
+        MeterPoint::Comp(channel) => format!("comp:{}", strip_id(channel)),
     }
 }
 
