@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
-use xair_domain::{ChannelColor, ChannelName, Fader, MixerInfo, Mute, CHANNEL_NAME_MAX_CHARS};
+use xair_domain::{ChannelColor, ChannelName, Fader, MixerInfo, Mute, Pan, CHANNEL_NAME_MAX_CHARS};
 
 use crate::address::{self, ChannelParam};
 
@@ -116,6 +116,16 @@ pub(crate) fn parse_color(msg: &OscMessage) -> Result<ChannelColor, PortError> {
         })
 }
 
+pub(crate) fn parse_pan(msg: &OscMessage) -> Result<Pan, PortError> {
+    match msg.args.first() {
+        Some(OscType::Float(v)) => Pan::new(*v).map_err(|e| PortError::Protocol(e.to_string())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected pan payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     let (channel, param) = address::parse(&msg.addr)?;
@@ -132,6 +142,9 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         ChannelParam::Color => parse_color(msg)
             .ok()
             .map(|color| MixerEvent::ColorChanged { channel, color }),
+        ChannelParam::Pan => parse_pan(msg)
+            .ok()
+            .map(|pan| MixerEvent::PanChanged { channel, pan }),
     }
 }
 

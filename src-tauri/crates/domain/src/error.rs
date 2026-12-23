@@ -19,6 +19,8 @@ pub enum DomainError {
     ChannelNameInvalidChars,
     /// Color fuera de la tabla de la mesa.
     ColorOutOfRange(u8),
+    /// Panorama fuera de `0.0..=1.0` o NaN.
+    InvalidPan(f32),
 }
 
 impl fmt::Display for DomainError {
@@ -34,6 +36,7 @@ impl fmt::Display for DomainError {
             }
             Self::ChannelNameInvalidChars => write!(f, "channel name contains control characters"),
             Self::ColorOutOfRange(c) => write!(f, "color {c} out of range"),
+            Self::InvalidPan(v) => write!(f, "pan value {v} out of range 0.0..=1.0"),
         }
     }
 }

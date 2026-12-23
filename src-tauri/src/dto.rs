@@ -57,6 +57,8 @@ pub struct ChannelStateDto {
     pub name: String,
     /// Indice de color de la mesa, `0..=15`.
     pub color: u8,
+    /// 0 = izquierda, 0.5 = centro, 1 = derecha.
+    pub pan: f32,
 }
 
 impl ChannelStateDto {
@@ -68,6 +70,7 @@ impl ChannelStateDto {
             muted: snapshot.mute.is_muted(),
             name: snapshot.name.as_str().to_owned(),
             color: snapshot.color.index(),
+            pan: snapshot.pan.value(),
         }
     }
 }
@@ -93,6 +96,10 @@ pub enum MixerEventDto {
         id: String,
         color: u8,
     },
+    Pan {
+        id: String,
+        pan: f32,
+    },
 }
 
 impl MixerEventDto {
@@ -115,6 +122,10 @@ impl MixerEventDto {
             MixerEvent::ColorChanged { channel, color } => Some(Self::Color {
                 id: strip_id(channel)?,
                 color: color.index(),
+            }),
+            MixerEvent::PanChanged { channel, pan } => Some(Self::Pan {
+                id: strip_id(channel)?,
+                pan: pan.value(),
             }),
         }
     }

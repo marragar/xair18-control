@@ -4,6 +4,7 @@
   import { formatDb } from "../fader";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import PanControl from "./PanControl.svelte";
   import { stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
@@ -28,7 +29,7 @@
 
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
   // eventos de la mesa quedarian ignorados para este canal.
-  onDestroy(() => mixer.endDrag(channel.id));
+  onDestroy(() => mixer.endDrag("fader", channel.id));
 </script>
 
 <div class="strip" class:muted={channel.muted}>
@@ -43,6 +44,8 @@
       <span class="name">{channel.name}</span>
     {/if}
   </button>
+
+  <PanControl {channel} />
 
   <div class="fader">
     <div class="scale mono" aria-hidden="true">
@@ -60,9 +63,9 @@
       aria-label={`Fader ${title}`}
       aria-valuetext={`${formatDb(channel.db)} dB`}
       oninput={(e) => mixer.setFader(channel.id, e.currentTarget.valueAsNumber)}
-      onpointerdown={() => mixer.beginDrag(channel.id)}
-      onpointerup={() => mixer.endDrag(channel.id)}
-      onpointercancel={() => mixer.endDrag(channel.id)}
+      onpointerdown={() => mixer.beginDrag("fader", channel.id)}
+      onpointerup={() => mixer.endDrag("fader", channel.id)}
+      onpointercancel={() => mixer.endDrag("fader", channel.id)}
     />
     <!-- El mando que se ve. WebKitGTK pinta descolocado el del propio input, asi
          que el input queda invisible y solo atiende raton, dedo y teclado. -->

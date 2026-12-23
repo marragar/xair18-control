@@ -7,10 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, DiscoverMixers, FindMixer, GetChannelState, MixerEvent,
-    NextMixerEvent, PortError, SetChannelColor, SetChannelFader, SetChannelName, ToggleMute,
+    AppError, ChannelSnapshot, DiscoverMixers, FindMixer, GetChannelState, MixerEvent, MixerPort,
+    NextMixerEvent, PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
+    ToggleMute,
 };
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
 fn mixer_at(last_octet: u8, name: &str) -> MixerInfo {
@@ -133,6 +134,7 @@ async fn get_channel_state_reads_fader_and_mute() {
             mute: fake.mute(ch),
             name: ChannelName::new("").unwrap(),
             color: ChannelColor::default(),
+            pan: Pan::CENTER,
         }
     );
 }
@@ -226,4 +228,16 @@ async fn name_and_color_are_validated_and_stored() {
     let snapshot = GetChannelState::new(fake).execute(ch).await.unwrap();
     assert_eq!(snapshot.name.as_str(), "Bombo");
     assert_eq!(snapshot.color.index(), 3);
+}
+
+#[tokio::test]
+async fn pan_is_validated_and_stored() {
+    let fake = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(3).unwrap();
+    let set_pan = SetChannelPan::new(Arc::clone(&fake));
+
+    set_pan.execute(ch, 0.2).await.unwrap();
+    assert!(set_pan.execute(ch, 1.5).await.is_err());
+
+    assert_eq!(fake.get_pan(ch).await.unwrap(), Pan::new(0.2).unwrap());
 }

@@ -15,7 +15,7 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
 
 use crate::address::{self, ChannelParam};
 use crate::{codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
@@ -185,6 +185,17 @@ impl MixerPort for OscMixer {
             .query(&address::of(channel, ChannelParam::Color))
             .await?;
         codec::parse_color(&reply)
+    }
+
+    async fn set_pan(&self, channel: ChannelId, pan: Pan) -> Result<(), PortError> {
+        let arg = OscType::Float(pan.value());
+        self.send(&address::of(channel, ChannelParam::Pan), vec![arg])
+            .await
+    }
+
+    async fn get_pan(&self, channel: ChannelId) -> Result<Pan, PortError> {
+        let reply = self.query(&address::of(channel, ChannelParam::Pan)).await?;
+        codec::parse_pan(&reply)
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {
