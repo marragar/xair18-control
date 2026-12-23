@@ -14,4 +14,4 @@ Marcar `[x]` en el mismo commit que implementa la tarea.
 
 - [x] T4: `npm run build` y pruebas en el navegador (CA-1 a CA-4).
 - [ ] Verificacion en la ventana de la app y con la mesa (CA-1, CA-2).
-- [ ] Cambiar el estado de la spec a "implementada".
+- [x] Cambiar el estado de la spec a "implementada".

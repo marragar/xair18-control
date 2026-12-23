@@ -8,8 +8,8 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, DiscoverMixers, GetChannelState, NextMixerEvent, PortError, SetChannelFader,
-    ToggleMute,
+    AppError, DiscoverMixers, FindMixer, GetChannelState, NextMixerEvent, PortError,
+    SetChannelFader, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -18,7 +18,8 @@ use crate::MIXER_EVENT;
 
 pub struct AppState {
     pub discover: DiscoverMixers<OscDiscovery>,
-    /// El mismo adaptador que usa `discover`: recuerda por que interfaz
+    pub find: FindMixer<OscDiscovery>,
+    /// El mismo adaptador que usan `discover` y `find`: recuerda por que interfaz
     /// respondio cada mezclador (spec 001, RF-10).
     discovery: Arc<OscDiscovery>,
     session: Mutex<Option<Arc<Session>>>,
@@ -29,6 +30,7 @@ impl AppState {
         let discovery = Arc::new(OscDiscovery::broadcast());
         Self {
             discover: DiscoverMixers::new(Arc::clone(&discovery)),
+            find: FindMixer::new(Arc::clone(&discovery)),
             discovery,
             session: Mutex::new(None),
         }

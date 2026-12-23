@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-23
+
+* **Update**: [descubrimiento](/protocol/discovery.md): la app pregunta tambien a `192.168.1.1` en cada busqueda y permite escribir la IP (spec 052). Sin probar con la mesa.
+
 ## 2026-12-09
 
 * **Verificado**: tabla del punto de envio (`tap` 0..5), solo (`/-stat/solosw/NN` y `/-stat/solo`, ambos notificados) y entrada USB del aux in. El routing de las salidas aux sigue sin capturar.

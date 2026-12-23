@@ -9,6 +9,8 @@ class DiscoveryStore {
   status = $state<Status>("idle");
   mixers = $state<MixerInfo[]>([]);
   error = $state<string | null>(null);
+  /** Preguntando a una IP escrita a mano (spec 052). */
+  probing = $state(false);
 
   /** RF-7: no se lanza otra busqueda mientras hay una en curso. */
   async search(timeoutMs = 2000): Promise<void> {
@@ -21,6 +23,16 @@ class DiscoveryStore {
     } catch (e) {
       this.error = errorMessage(e);
       this.status = "error";
+    }
+  }
+
+  /** La mesa que responde en `ip`, o null. Los errores los trata quien llama. */
+  async find(ip: string, timeoutMs = 2000): Promise<MixerInfo | null> {
+    this.probing = true;
+    try {
+      return await mixerClient.findMixer(ip, timeoutMs);
+    } finally {
+      this.probing = false;
     }
   }
 }

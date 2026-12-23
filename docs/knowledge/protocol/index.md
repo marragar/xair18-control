@@ -6,7 +6,7 @@
 
 ## Sesion
 
-* [Descubrimiento con /xinfo](/protocol/discovery.md) - Localizar mezcladores en la LAN por broadcast
+* [Descubrimiento con /xinfo](/protocol/discovery.md) - Localizar mezcladores por broadcast o preguntando a una IP
 * [Keepalive con /xremote](/protocol/keepalive.md) - Suscripcion a cambios, renovar cada menos de 10 s
 
 ## Parametros

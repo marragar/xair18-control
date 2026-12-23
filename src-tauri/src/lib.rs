@@ -20,6 +20,7 @@ pub fn run() {
         .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
             commands::discover_mixers,
+            commands::find_mixer,
             commands::connect_mixer,
             commands::disconnect_mixer,
             commands::get_input_channels,

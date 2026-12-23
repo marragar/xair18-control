@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, DiscoverMixers, GetChannelState, MixerEvent, NextMixerEvent,
-    PortError, SetChannelFader, ToggleMute,
+    AppError, ChannelSnapshot, DiscoverMixers, FindMixer, GetChannelState, MixerEvent,
+    NextMixerEvent, PortError, SetChannelFader, ToggleMute,
 };
 use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
@@ -167,4 +167,41 @@ async fn next_mixer_event_without_events_is_timeout_in_fake() {
         .execute()
         .await;
     assert_eq!(event, Err(AppError::Port(PortError::Timeout)));
+}
+
+#[tokio::test]
+async fn find_mixer_returns_the_one_at_that_ip() {
+    let fake = FakeDiscovery::new(vec![mixer_at(10, "A"), mixer_at(20, "B")]);
+    let use_case = FindMixer::new(Arc::new(fake));
+
+    let found = use_case
+        .execute(mixer_at(20, "B").ip(), Duration::from_millis(100))
+        .await
+        .unwrap();
+
+    assert_eq!(found, Some(mixer_at(20, "B")));
+}
+
+#[tokio::test]
+async fn find_mixer_is_none_when_nobody_answers() {
+    let use_case = FindMixer::new(Arc::new(FakeDiscovery::default()));
+    let found = use_case
+        .execute(mixer_at(20, "B").ip(), Duration::from_millis(100))
+        .await
+        .unwrap();
+    assert_eq!(found, None);
+}
+
+#[tokio::test]
+async fn find_mixer_rejects_zero_timeout_and_propagates_port_errors() {
+    let fake = FakeDiscovery::default();
+    fake.set_offline(true);
+    let use_case = FindMixer::new(Arc::new(fake));
+    let ip = mixer_at(20, "B").ip();
+
+    let zero = use_case.execute(ip, Duration::ZERO).await;
+    let offline = use_case.execute(ip, Duration::from_millis(100)).await;
+
+    assert!(matches!(zero, Err(AppError::InvalidInput(_))));
+    assert_eq!(offline, Err(AppError::Port(PortError::NotConnected)));
 }

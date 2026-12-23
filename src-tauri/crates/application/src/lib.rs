@@ -11,5 +11,6 @@ pub mod use_cases;
 pub use error::AppError;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
-    ChannelSnapshot, DiscoverMixers, GetChannelState, NextMixerEvent, SetChannelFader, ToggleMute,
+    ChannelSnapshot, DiscoverMixers, FindMixer, GetChannelState, NextMixerEvent, SetChannelFader,
+    ToggleMute,
 };
