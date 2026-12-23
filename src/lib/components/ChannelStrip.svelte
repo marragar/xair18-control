@@ -309,8 +309,9 @@
     height: 40px;
   }
   .fader {
-    /* El recorrido va desplazado para dejar sitio al medidor. En la tira mas
-       estrecha (68 px) no sobra ni un pixel: escala, medidor, mando y barras. */
+    /* El recorrido va desplazado para dejar sitio al medidor. Con el ancho
+       normal (68 px) no sobra ni un pixel: escala, medidor, mando y barras. */
+    --cap-w: 36px;
     --axis: calc(50% + 8px);
     position: relative;
     flex: 1;
@@ -337,12 +338,12 @@
     transform: translateY(-50%);
   }
   .meter {
-    left: calc(var(--axis) - 25px);
+    left: calc(var(--axis) - var(--cap-w) / 2 - 7px);
     width: 7px;
   }
   /* A la derecha del mando. */
   .reductions {
-    left: calc(var(--axis) + 19px);
+    left: calc(var(--axis) + var(--cap-w) / 2 + 1px);
     display: flex;
     gap: 1px;
   }
@@ -357,9 +358,9 @@
     position: absolute;
     top: 0;
     left: var(--axis);
-    width: 36px;
+    width: var(--cap-w);
     height: 100%;
-    margin: 0 0 0 -18px;
+    margin: 0 0 0 calc(var(--cap-w) / -2);
     padding: 0;
     appearance: none;
     opacity: 0;
@@ -373,11 +374,11 @@
      valor toma un clic. */
   input[type="range"]::-webkit-slider-thumb {
     appearance: none;
-    width: 36px;
+    width: var(--cap-w);
     height: 32px;
   }
   input[type="range"]::-moz-range-thumb {
-    width: 36px;
+    width: var(--cap-w);
     height: 32px;
     border: 0;
   }
@@ -385,9 +386,9 @@
     position: absolute;
     top: calc((100% - 32px) * (1 - var(--value)));
     left: var(--axis);
-    width: 36px;
+    width: var(--cap-w);
     height: 32px;
-    margin-left: -18px;
+    margin-left: calc(var(--cap-w) / -2);
     border-radius: 5px;
     background: linear-gradient(var(--cap) 46%, var(--pz) 46%, var(--pz) 54%, var(--cap) 54%);
     box-shadow: 0 2px 5px #000a;
@@ -414,6 +415,21 @@
   /* Que se note que no es el fader principal. */
   .sending .cap {
     background: linear-gradient(var(--ac) 46%, var(--pz) 46%, var(--pz) 54%, var(--ac) 54%);
+  }
+  /* Tira estrecha, 58 px: todo mas justo. */
+  :global(:root[data-strip-width="estrecho"]) .strip {
+    padding: 0 3px 8px;
+  }
+  :global(:root[data-strip-width="estrecho"]) .head {
+    margin: 0 -3px;
+  }
+  :global(:root[data-strip-width="estrecho"]) .fader {
+    --cap-w: 30px;
+    --axis: calc(50% + 7px);
+  }
+  :global(:root[data-strip-width="estrecho"]) .reductions {
+    --bar-w: 2px;
+    margin-left: -1px;
   }
   .db {
     text-align: center;

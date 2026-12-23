@@ -26,7 +26,7 @@
 
 <style>
   .reduction {
-    width: 3px;
+    width: var(--bar-w, 3px);
     height: 100%;
   }
   b {
