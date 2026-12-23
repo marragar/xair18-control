@@ -99,6 +99,8 @@ struct Inner {
     last_id: u32,
     /// Como mucho uno por bus.
     notices: Vec<Notice>,
+    /// Escuchas que copian a otra (spec 060).
+    locked: Vec<BusId>,
     last_notice: u32,
 }
 
@@ -137,7 +139,10 @@ impl Connection {
         let inner = self.book.lock();
         let device = inner.devices.iter().find(|d| d.id == self.id)?;
         Some(View {
-            grant: device.grant,
+            grant: Grant {
+                locked: inner.locked.contains(&device.grant.bus),
+                ..device.grant
+            },
             paused: device.paused,
             own: inner
                 .own
@@ -357,6 +362,12 @@ impl Book {
         self.changed();
     }
 
+    /// Las escuchas que ahora copian a otra: sus musicos no las tocan.
+    pub fn set_locked(&self, buses: Vec<BusId>) {
+        self.lock().locked = buses;
+        self.changed();
+    }
+
     pub fn set_own(&self, bus: BusId, channels: Vec<ChannelId>) {
         self.lock().own.insert(bus, channels);
         self.changed();
@@ -484,6 +495,20 @@ mod tests {
         // Y ya sin acceso no puede dejar otro.
         phone.notify(Some(Problem::TooLoud));
         assert!(book.notices().is_empty());
+    }
+
+    #[test]
+    fn a_linked_mix_locks_its_musicians() {
+        let book = Arc::new(Book::default());
+        let phone = book
+            .connect(&invite(&book, 2), Kind::Phone)
+            .unwrap()
+            .unwrap();
+        assert!(!phone.view().unwrap().grant.locked);
+        book.set_locked(vec![BusId::new(2).unwrap()]);
+        assert!(phone.view().unwrap().grant.locked);
+        book.set_locked(Vec::new());
+        assert!(!phone.view().unwrap().grant.locked);
     }
 
     #[test]

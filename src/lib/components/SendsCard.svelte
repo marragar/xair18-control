@@ -2,6 +2,7 @@
   // Spec 027: cuanto manda una tira a cada bus y desde que punto.
   import { untrack } from "svelte";
   import { formatDb } from "../fader";
+  import { links } from "../stores/links.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { settings } from "../stores/settings.svelte";
   import { BUS_NUMBERS, SEND_TAPS, defaultName, stripTitle } from "../strips";
@@ -57,6 +58,7 @@
             value={row.send.level}
             label={`Envío de ${stripTitle(channel.id)} al bus ${row.bus}`}
             valueText={`${formatDb(row.send.db)} dB`}
+            disabled={links.of(row.bus)?.mode === "exact"}
             onchange={(v) => mixer.setSendLevel(channel.id, row.bus, v)}
             ondrag={(on) =>
               on

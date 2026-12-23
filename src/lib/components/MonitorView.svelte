@@ -1,10 +1,12 @@
 <script lang="ts">
   // Spec 047: "Escuchas". Se elige el bus y se ajusta lo que se oye en el.
   import { STRIP_COLORS } from "../colors";
+  import { links } from "../stores/links.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import { BUS_NUMBERS, defaultName, linkedPair } from "../strips";
+  import LinkBanner from "./LinkBanner.svelte";
   import MonitorMix from "./MonitorMix.svelte";
 
   function choose(bus: number): void {
@@ -53,8 +55,9 @@
   </div>
 
   <div class="body">
+    <div class="banner"><LinkBanner bus={nav.monitorBus} /></div>
     {#key nav.monitorBus}
-      <MonitorMix bus={nav.monitorBus} />
+      <MonitorMix bus={nav.monitorBus} locked={links.of(nav.monitorBus)?.mode === "exact"} />
     {/key}
   </div>
 </section>
@@ -129,6 +132,9 @@
   }
   .body > :global(*) {
     flex: 1;
+  }
+  .body > .banner {
+    flex: none;
   }
 
   /* En estrecho los buses van arriba, en una fila que se desliza. */

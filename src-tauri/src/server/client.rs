@@ -87,6 +87,7 @@ fn welcome(view: &View) -> Value {
         "own": view.own.iter().map(|c| strip_id(*c)).collect::<Vec<_>>(),
         "token": view.token,
         "notice": view.notice,
+        "locked": view.grant.locked,
     } })
 }
 

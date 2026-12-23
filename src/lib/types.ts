@@ -52,6 +52,13 @@ export interface ServerInfo {
   notices: Notice[];
 }
 
+/** La escucha `bus` sigue a `from`; `null` = mezcla principal (spec 060). */
+export interface Link {
+  bus: number;
+  from: number | null;
+  mode: "exact" | "relative";
+}
+
 /** Lo que un musico puede avisar (spec 101). */
 export type Problem = "cant_hear" | "feedback" | "too_loud" | "help";
 

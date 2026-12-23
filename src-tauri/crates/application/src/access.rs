@@ -16,6 +16,9 @@ pub struct Grant {
     /// Hasta donde puede subir cada canal. Lo que ya este por encima solo se
     /// puede bajar.
     pub ceiling: Fader,
+    /// La escucha repite a otra y la lleva el tecnico (spec 060): no se tocan
+    /// sus envios.
+    pub locked: bool,
 }
 
 impl Grant {
@@ -25,6 +28,7 @@ impl Grant {
             bus,
             master: true,
             ceiling: Fader::MAX,
+            locked: false,
         }
     }
 
@@ -86,6 +90,14 @@ fn nudged(current: Fader, step: f32, ceiling: Fader) -> Result<Fader, DomainErro
     } else {
         target
     })
+}
+
+fn require_unlocked(grant: &Grant) -> Result<(), AppError> {
+    if grant.locked {
+        Err(AppError::InvalidInput("the technician leads this mix"))
+    } else {
+        Ok(())
+    }
 }
 
 /// Como se ve una tira desde una escucha.
@@ -166,6 +178,7 @@ impl<M: MixerPort> MusicianMix<M> {
         if !channel.has_sends() {
             return Err(AppError::InvalidInput("this strip has no sends"));
         }
+        require_unlocked(grant)?;
         let mut level = level;
         if level.value() > grant.ceiling.value() {
             let current = self.mixer.get_send_level(channel, grant.bus).await?;
@@ -189,6 +202,7 @@ impl<M: MixerPort> MusicianMix<M> {
         own: &[ChannelId],
         up: bool,
     ) -> Result<Nudge, AppError> {
+        require_unlocked(grant)?;
         if !own.iter().any(|c| c.has_sends()) {
             return Err(AppError::InvalidInput("no channel is marked as yours"));
         }

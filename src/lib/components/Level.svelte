@@ -9,6 +9,7 @@
     label,
     valueText,
     hue = "var(--ac)",
+    disabled = false,
     onchange,
     ondrag,
   }: {
@@ -17,6 +18,8 @@
     label: string;
     valueText: string;
     hue?: string;
+    /** Se ve pero no se puede mover. */
+    disabled?: boolean;
     onchange: (value: number) => void;
     /** true al agarrar, false al soltar. */
     ondrag: (dragging: boolean) => void;
@@ -35,7 +38,7 @@
   }
 
   function grab(event: PointerEvent & { currentTarget: HTMLElement }): void {
-    if (event.button !== 0) return;
+    if (disabled || event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     input.focus({ preventScroll: true });
@@ -80,7 +83,7 @@
   onDestroy(() => ondrag(false));
 </script>
 
-<div class={["level", { guarded: settings.values.guardFaders }]} style:--value={value} style:--hue={hue}>
+<div class={["level", { guarded: settings.values.guardFaders, off: disabled }]} style:--value={value} style:--hue={hue}>
   <div class="track" aria-hidden="true"><i></i></div>
   <input
     bind:this={input}
@@ -89,11 +92,12 @@
     max="1"
     step="0.001"
     {value}
+    {disabled}
     aria-label={label}
     aria-valuetext={valueText}
     oninput={(e) => set(e.currentTarget.valueAsNumber)}
     onkeydown={arrows}
-    ondblclick={() => settings.values.doubleTapZero && set(ZERO_DB)}
+    ondblclick={() => !disabled && settings.values.doubleTapZero && set(ZERO_DB)}
     onpointerdown={() => ondrag(true)}
     onpointerup={() => ondrag(false)}
     onpointercancel={() => ondrag(false)}
@@ -178,6 +182,13 @@
     content: "";
     position: absolute;
     inset: -6px -10px;
+  }
+  .off {
+    opacity: 0.45;
+  }
+  .off input,
+  .off .cap {
+    cursor: default;
   }
   input:focus-visible + .cap {
     outline: 2px solid var(--ac);

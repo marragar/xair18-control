@@ -14,6 +14,7 @@
     own = [],
     ceiling = null,
     notice,
+    locked = false,
   }: {
     bus: number;
     onexit?: () => void;
@@ -22,6 +23,8 @@
     ceiling?: number | null;
     /** Solo en el movil de un musico, que es quien tiene a quien avisar. */
     notice?: Problem | null;
+    /** La escucha copia a otra: la lleva el tecnico (spec 060). */
+    locked?: boolean;
   } = $props();
 
   let leaving = $state(false);
@@ -51,13 +54,17 @@
 
 <main>
   <div class="side">
-    <MoreOfMe {bus} {own} />
+    {#if locked}
+      <p class="card" role="status">Esta escucha la lleva el técnico. Pídele a él los cambios.</p>
+    {:else}
+      <MoreOfMe {bus} {own} />
+    {/if}
     {#if notice !== undefined}
       <NotifyTech {notice} />
     {/if}
   </div>
   <div class="mix">
-    <MonitorMix {bus} {master} {own} {ceiling} />
+    <MonitorMix {bus} {master} {own} {ceiling} {locked} />
   </div>
 </main>
 

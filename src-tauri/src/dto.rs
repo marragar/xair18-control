@@ -1,11 +1,13 @@
 //! DTOs serializables para el frontend. El dominio no conoce serde: la
 //! conversion vive aqui. Los tipos TS equivalentes estan en `src/lib/types.ts`.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::server::{Notice, Problem};
-use xair_application::{ChannelSnapshot, MixerEvent, Nudge, SendState, StripLabel};
-use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
+use xair_application::{
+    ChannelSnapshot, Link, LinkMode, MixSource, MixerEvent, Nudge, SendState, StripLabel,
+};
+use xair_domain::{BusId, ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MixerInfoDto {
@@ -166,6 +168,45 @@ impl From<&Nudge> for NudgeDto {
 pub struct InviteDto {
     pub bus: u8,
     pub token: String,
+}
+
+/// Enlace entre escuchas (spec 060). `from` = `null` es la mezcla principal.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct LinkDto {
+    pub bus: u8,
+    pub from: Option<u8>,
+    pub mode: LinkModeDto,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkModeDto {
+    Exact,
+    Relative,
+}
+
+pub fn parse_bus(bus: u8) -> Result<BusId, String> {
+    BusId::new(bus).map_err(|e| e.to_string())
+}
+
+/// `null` es la mezcla principal.
+pub fn parse_source(from: Option<u8>) -> Result<MixSource, String> {
+    from.map_or(Ok(MixSource::Main), |bus| {
+        parse_bus(bus).map(MixSource::Bus)
+    })
+}
+
+impl LinkDto {
+    pub fn parse(self) -> Result<Link, String> {
+        Ok(Link {
+            bus: parse_bus(self.bus)?,
+            from: parse_source(self.from)?,
+            mode: match self.mode {
+                LinkModeDto::Exact => LinkMode::Exact,
+                LinkModeDto::Relative => LinkMode::Relative,
+            },
+        })
+    }
 }
 
 /// Aviso de un musico sin atender (spec 101).

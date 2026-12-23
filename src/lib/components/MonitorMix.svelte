@@ -17,7 +17,15 @@
     master: withMaster = true,
     own = [],
     ceiling = null,
-  }: { bus: number; master?: boolean; own?: string[]; ceiling?: number | null } = $props();
+    locked = false,
+  }: {
+    bus: number;
+    master?: boolean;
+    own?: string[];
+    ceiling?: number | null;
+    /** Copia a otra escucha: los envios se ven pero no se tocan (spec 060). */
+    locked?: boolean;
+  } = $props();
 
   const master = $derived(mixer.strip(`bus${bus}`));
   // Los canales del musico van primero; el resto, en su orden.
@@ -90,6 +98,7 @@
                 label={`${displayName(strip)} en el bus ${bus}`}
                 valueText={`${formatDb(send.db)} dB`}
                 {hue}
+                disabled={locked}
                 onchange={(v) => mixer.setSendLevel(strip.id, bus, v)}
                 ondrag={(on) => drag("send", `${strip.id}:${bus}`, on)}
               />
