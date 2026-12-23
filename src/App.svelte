@@ -7,11 +7,14 @@
   import { mixerClient } from "./lib/mixer-client";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
+  import { server } from "./lib/stores/server.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
   import { settings } from "./lib/stores/settings.svelte";
 
   onMount(() => {
-    if (!mixerClient.remote) void reconnectLast();
+    if (mixerClient.remote) return;
+    void server.watch();
+    void reconnectLast();
   });
 
   function unlock(): void {

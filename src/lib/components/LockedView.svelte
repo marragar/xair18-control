@@ -4,6 +4,8 @@
   import { mixer } from "../stores/mixer.svelte";
   import MonitorMix from "./MonitorMix.svelte";
   import MoreOfMe from "./MoreOfMe.svelte";
+  import NotifyTech from "./NotifyTech.svelte";
+  import type { Problem } from "../types";
 
   let {
     bus,
@@ -11,12 +13,15 @@
     master = true,
     own = [],
     ceiling = null,
+    notice,
   }: {
     bus: number;
     onexit?: () => void;
     master?: boolean;
     own?: string[];
     ceiling?: number | null;
+    /** Solo en el movil de un musico, que es quien tiene a quien avisar. */
+    notice?: Problem | null;
   } = $props();
 
   let leaving = $state(false);
@@ -47,6 +52,9 @@
 <main>
   <div class="side">
     <MoreOfMe {bus} {own} />
+    {#if notice !== undefined}
+      <NotifyTech {notice} />
+    {/if}
   </div>
   <div class="mix">
     <MonitorMix {bus} {master} {own} {ceiling} />
@@ -107,6 +115,9 @@
   }
   .side {
     flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     width: 270px;
   }
   .mix {

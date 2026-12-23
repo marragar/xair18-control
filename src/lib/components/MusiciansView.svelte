@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { STRIP_COLORS } from "../colors";
   import { mixerClient } from "../mixer-client";
+  import { PROBLEMS } from "../notices";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { server } from "../stores/server.svelte";
@@ -68,6 +69,15 @@
   const here = $derived(devices.filter((d) => d.bus === bus));
   const inputs = $derived(mixer.channels.filter((c) => /^ch\d+$/.test(c.id)));
 
+  function time(at: number): string {
+    return new Date(at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function visit(bus: number): void {
+    nav.monitorBus = bus;
+    nav.go("monitors");
+  }
+
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(url);
@@ -80,6 +90,18 @@
 </script>
 
 <section class="musicians">
+  {#each server.info?.notices ?? [] as notice (notice.id)}
+    <div class="card notice" role="alert">
+      <span>
+        <strong>{busName(notice.bus)}: {PROBLEMS[notice.kind]}</strong>
+        <small class="muted-text">A las {time(notice.at)}</small>
+      </span>
+      <span class="actions">
+        <button onclick={() => visit(notice.bus)}>Ir a su escucha</button>
+        <button class="primary" onclick={() => server.seen(notice.id)}>Visto</button>
+      </span>
+    </div>
+  {/each}
   <div class="card serve">
     <span>
       <strong>Servir las escuchas</strong>
@@ -246,6 +268,14 @@
 </section>
 
 <style>
+  .notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    box-shadow: inset 0 0 0 2px var(--am);
+  }
   .musicians {
     flex: 1;
     display: flex;

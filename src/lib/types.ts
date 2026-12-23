@@ -49,6 +49,19 @@ export interface ServerInfo {
   addresses: string[];
   invites: { bus: number; token: string }[];
   devices: Device[];
+  notices: Notice[];
+}
+
+/** Lo que un musico puede avisar (spec 101). */
+export type Problem = "cant_hear" | "feedback" | "too_loud" | "help";
+
+/** Aviso de un musico sin atender. */
+export interface Notice {
+  id: number;
+  bus: number;
+  kind: Problem;
+  /** Milisegundos desde 1970. */
+  at: number;
 }
 
 /** Lo que ha cambiado un "Mas de mi" (spec 100). */

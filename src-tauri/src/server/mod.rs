@@ -26,7 +26,7 @@ use tokio::task::JoinHandle;
 use xair_application::MixerPort;
 
 pub use addresses::local_addresses;
-pub use book::{Book, DeviceInfo, Kind};
+pub use book::{Book, DeviceInfo, Kind, Notice, Problem};
 
 use crate::hub::{Hub, FIRST_CLIENT};
 

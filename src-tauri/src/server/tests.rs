@@ -12,7 +12,7 @@ use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 use xair_domain::{BusId, ChannelId, Fader};
 use xair_infra_fake::FakeMixer;
 
-use super::{asset_path, Assets, Book, MixerSource, Server};
+use super::{asset_path, Assets, Book, MixerSource, Problem, Server};
 use crate::hub::{Hub, DESKTOP};
 
 struct Source(Arc<FakeMixer>);
@@ -210,6 +210,24 @@ async fn more_of_me_uses_the_channels_the_technician_marked() {
         rig.mixer.send_level(ChannelId::input(5).unwrap(), bus1),
         Fader::MIN
     );
+}
+
+#[tokio::test]
+async fn a_notice_reaches_the_technician_and_back() {
+    let rig = rig().await;
+    let (mut phone, hello) = join(&rig, &rig.tokens[3].1).await;
+    assert_eq!(hello["hello"]["notice"], Value::Null);
+
+    let sent = ask(&mut phone, "notify", json!({ "kind": "cant_hear" })).await;
+    assert!(sent.get("error").is_none(), "{sent}");
+    assert_eq!(hear(&mut phone).await["hello"]["notice"], "cant_hear");
+    assert_eq!(rig.book.notices()[0].problem, Problem::CantHear);
+    let unknown = ask(&mut phone, "notify", json!({ "kind": "otra cosa" })).await;
+    assert!(unknown["error"].is_string());
+
+    // Cuando el tecnico lo ve, el movil se entera.
+    rig.book.seen(rig.book.notices()[0].id);
+    assert_eq!(hear(&mut phone).await["hello"]["notice"], Value::Null);
 }
 
 #[tokio::test]

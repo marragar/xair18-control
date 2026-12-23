@@ -9,6 +9,16 @@ class ServerStore {
   busy = $state(false);
   error = $state<string | null>(null);
 
+  /** Se entera de los avisos en cualquier pantalla (spec 101). */
+  async watch(): Promise<void> {
+    await mixerClient.onMusiciansChanged(() => void this.refresh());
+    await this.refresh();
+  }
+
+  seen(id: number): void {
+    void this.#change(() => mixerClient.noticeSeen(id));
+  }
+
   /** Lee como esta. Se llama cada poco para ver quien entra y sale. */
   async refresh(): Promise<void> {
     if (this.busy) return;

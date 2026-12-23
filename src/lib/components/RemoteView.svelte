@@ -20,6 +20,7 @@
     master={remote.hello.master}
     own={remote.hello.own}
     ceiling={remote.hello.ceiling}
+    notice={remote.hello.notice}
   />
 {:else}
   <div class="waiting">

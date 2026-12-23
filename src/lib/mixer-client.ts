@@ -5,12 +5,21 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
-import type { ChannelState, MixerEvent, MixerInfo, Nudge, SendState, ServerInfo } from "./types";
+import type {
+  ChannelState,
+  MixerEvent,
+  MixerInfo,
+  Nudge,
+  Problem,
+  SendState,
+  ServerInfo,
+} from "./types";
 
 export { Denied, type Hello } from "./remote";
 export type { UnlistenFn };
 
 const MIXER_EVENT = "mixer-event";
+const MUSICIANS_EVENT = "musicians-changed";
 
 /** La pagina la ha servido la app a un navegador, no esta dentro de ella. */
 const remote = !("__TAURI_INTERNALS__" in window);
@@ -149,6 +158,21 @@ export const mixerClient = {
 
   musicianOwn(bus: number, ids: string[]): Promise<void> {
     return invoke("musician_own", { bus, ids });
+  },
+
+  /** Solo en el movil: avisa al tecnico; null retira el aviso (spec 101). */
+  notifyTechnician(kind: Problem | null): Promise<void> {
+    return invoke("notify", { kind });
+  },
+
+  noticeSeen(id: number): Promise<void> {
+    return invoke("notice_seen", { id });
+  },
+
+  /** Cambios en los avisos o permisos de los musicos. El movil no los recibe. */
+  onMusiciansChanged(handler: () => void): Promise<UnlistenFn> {
+    if (remote) return Promise.resolve(() => {});
+    return listen(MUSICIANS_EVENT, () => handler());
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {
