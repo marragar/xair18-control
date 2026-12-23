@@ -8,12 +8,13 @@ use std::time::Duration;
 
 use xair_application::{
     AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetSends,
-    GetStrips, MixerEvent, MixerPort, NextMixerEvent, PortError, Preamp, SetChannelColor,
-    SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap,
-    SetSolo, ToggleMute,
+    GetStrips, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
+    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom,
+    SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MeterLevel,
+    MixerInfo, Mute, Pan, SendTap,
 };
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
@@ -391,4 +392,30 @@ async fn buses_and_master_have_no_sends() {
         .execute(ChannelId::input(1).unwrap(), bus, 6)
         .await
         .is_err());
+}
+
+#[tokio::test]
+async fn meters_arrive_only_while_watched() {
+    let mixer = Arc::new(FakeMixer::new());
+    let watch = WatchMeters::new(Arc::clone(&mixer));
+    let next = NextMeters::new(Arc::clone(&mixer));
+    let values = [MeterLevel::from_raw(-2560); 40];
+    let frame = MeterFrame::new(MeterBlock::Strips, &values).unwrap();
+
+    mixer.simulate_meters(frame.clone());
+    assert_eq!(
+        next.execute().await,
+        Err(AppError::Port(PortError::Timeout))
+    );
+
+    watch
+        .execute(vec![MeterBlock::Strips, MeterBlock::Strips])
+        .await
+        .unwrap();
+    assert_eq!(mixer.watched_meters(), [MeterBlock::Strips]);
+    mixer.simulate_meters(frame.clone());
+    assert_eq!(next.execute().await, Ok(frame));
+
+    watch.execute(vec![]).await.unwrap();
+    assert!(mixer.watched_meters().is_empty());
 }

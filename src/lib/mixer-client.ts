@@ -3,11 +3,12 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ChannelState, MixerEvent, MixerInfo, SendState } from "./types";
+import type { ChannelState, MeterBlock, Meters, MixerEvent, MixerInfo, SendState } from "./types";
 
 export type { UnlistenFn };
 
 const MIXER_EVENT = "mixer-event";
+const METERS_EVENT = "mixer-meters";
 
 export const mixerClient = {
   discoverMixers(timeoutMs = 2000): Promise<MixerInfo[]> {
@@ -84,6 +85,15 @@ export const mixerClient = {
 
   setSendTap(id: string, bus: number, tap: number): Promise<void> {
     return invoke("set_send_tap", { id, bus, tap });
+  },
+
+  /** Bloques de medidores que se quieren recibir; sustituye a los anteriores. */
+  watchMeters(blocks: MeterBlock[]): Promise<void> {
+    return invoke("watch_meters", { blocks });
+  },
+
+  onMeters(handler: (meters: Meters) => void): Promise<UnlistenFn> {
+    return listen<Meters>(METERS_EVENT, (e) => handler(e.payload));
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

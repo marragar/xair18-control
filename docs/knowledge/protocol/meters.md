@@ -43,12 +43,30 @@ Igual que `/xremote`, la suscripcion caduca (el documento oficial da 10 s para
 | `/meters/8` | DCA | 4 |
 | `/meters/9` | Grabador: 2 rec, 2 play | 4 |
 
+## Como lo usa la app (spec 030)
+
+Pide solo los bloques que se estan viendo, con `/meters ,s "/meters/N"`, los
+renueva cada 8 s y, si uno deja de llegar durante 1 s, lo vuelve a pedir. Todo
+esto son **suposiciones sin probar con la mesa**:
+
+- El bloque empieza por el entero de tamano. El orden de bytes se deduce de el:
+  en el orden equivocado saldria un numero enorme.
+- En `/meters/1`, tras las 16 entradas van aux in (L, R) y los retornos FX 1..4
+  (L, R cada uno). El documento solo dice "5x2 fx/aux".
+- `lr` se mide despues del fader; el resto de tiras, antes ("all pre").
+
+`rosc` 0.10 rechaza los blobs cuyo tamano es multiplo de 4 (pide un relleno que
+no existe), como los 84 bytes de `/meters/1`: la app los lee a mano.
+
+Para mirarlo con la mesa: `cargo run -p xair-infra-osc --example sniff -- --secs 5 --meters 1 --filter /meters`.
+
 ## Pendiente de verificar
 
 - Endianness del entero de tamano y de los `int16` (el resto del protocolo es
   big-endian, pero hay implementaciones que leen los medidores en little-endian).
 - Frecuencia de envio y tiempo de caducidad.
-- Orden exacto de los 40 valores de `/meters/1`.
+- Orden exacto de los 40 valores de `/meters/1`: dando senal a un solo canal cada
+  vez, ver que posicion se mueve.
 
 Relacionado: [Keepalive](/protocol/keepalive.md).
 

@@ -1,9 +1,13 @@
 //! DTOs serializables para el frontend. El dominio no conoce serde: la
 //! conversion vive aqui. Los tipos TS equivalentes estan en `src/lib/types.ts`.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use xair_application::{ChannelSnapshot, MixerEvent, SendState};
-use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
+use xair_domain::{
+    ChannelId, ChannelKind, Fader, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan,
+};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MixerInfoDto {
@@ -217,6 +221,49 @@ impl MixerEventDto {
                 bus: bus.number(),
                 tap: tap.index(),
             },
+        }
+    }
+}
+
+/// Nombre de un bloque de medidores en el frontend.
+fn block_id(block: MeterBlock) -> &'static str {
+    match block {
+        MeterBlock::Strips => "strips",
+    }
+}
+
+pub fn parse_block(id: &str) -> Result<MeterBlock, String> {
+    MeterBlock::ALL
+        .into_iter()
+        .find(|b| block_id(*b) == id)
+        .ok_or_else(|| format!("bloque de medidores desconocido: {id}"))
+}
+
+/// Las tiras usan su identificador (`ch1`, `lr`...).
+fn point_id(point: MeterPoint) -> String {
+    match point {
+        MeterPoint::Strip(channel) => strip_id(channel),
+        MeterPoint::FxSend(n) => format!("fxsend{n}"),
+        MeterPoint::Monitor => "monitor".to_owned(),
+    }
+}
+
+/// Lectura de medidores: dB por punto, uno o dos valores.
+#[derive(Debug, Clone, Serialize)]
+pub struct MetersDto {
+    pub block: &'static str,
+    pub levels: BTreeMap<String, Vec<f32>>,
+}
+
+impl From<&MeterFrame> for MetersDto {
+    fn from(frame: &MeterFrame) -> Self {
+        Self {
+            block: block_id(frame.block),
+            levels: frame
+                .readings
+                .iter()
+                .map(|r| (point_id(r.point), r.levels.iter().map(|l| l.db()).collect()))
+                .collect(),
         }
     }
 }

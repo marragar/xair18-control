@@ -2,7 +2,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, Mute, Pan, SendTap};
+use xair_domain::{
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, Mute, Pan,
+    SendTap,
+};
 
 #[derive(Debug, Default)]
 struct State {
@@ -19,6 +22,8 @@ struct State {
     send_levels: HashMap<(ChannelId, BusId), Fader>,
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
     events: VecDeque<MixerEvent>,
+    watched: Vec<MeterBlock>,
+    meters: VecDeque<MeterFrame>,
     offline: bool,
     keepalives: usize,
 }
@@ -112,6 +117,19 @@ impl FakeMixer {
         state
             .events
             .push_back(MixerEvent::FaderChanged { channel, fader });
+    }
+
+    /// Bloques de medidores pedidos.
+    pub fn watched_meters(&self) -> Vec<MeterBlock> {
+        self.lock().watched.clone()
+    }
+
+    /// Simula una lectura de medidores. Como la mesa, solo llega si se ha pedido.
+    pub fn simulate_meters(&self, frame: MeterFrame) {
+        let mut state = self.lock();
+        if state.watched.contains(&frame.block) {
+            state.meters.push_back(frame);
+        }
     }
 
     /// Simula que otro cliente cambia un mute.
@@ -313,5 +331,19 @@ impl MixerPort for FakeMixer {
         let mut state = self.lock();
         state.ensure_online()?;
         state.events.pop_front().ok_or(PortError::Timeout)
+    }
+
+    async fn watch_meters(&self, blocks: Vec<MeterBlock>) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.watched = blocks;
+        Ok(())
+    }
+
+    /// No bloquea, como `next_event`.
+    async fn next_meters(&self) -> Result<MeterFrame, PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.meters.pop_front().ok_or(PortError::Timeout)
     }
 }

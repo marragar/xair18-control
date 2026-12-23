@@ -42,6 +42,15 @@ export interface SendState {
   tap: number;
 }
 
+/** Grupo de medidores que la mesa manda junto (spec 030). */
+export type MeterBlock = "strips";
+
+export interface Meters {
+  block: MeterBlock;
+  /** dB por punto (`ch1`, `lr`, `fxsend1`, `monitor`...): uno o dos valores. */
+  levels: Record<string, number[]>;
+}
+
 export type MixerEvent =
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }

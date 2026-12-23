@@ -12,7 +12,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
+    Mute, Pan, SendTap,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -226,6 +227,17 @@ pub trait MixerPort: Send + Sync {
 
     /// Espera el siguiente cambio notificado por el mezclador.
     fn next_event(&self) -> impl Future<Output = Result<MixerEvent, PortError>> + Send;
+
+    /// Bloques de medidores que se quieren recibir; sustituye a los anteriores.
+    /// Mantener viva la peticion es responsabilidad de infraestructura.
+    fn watch_meters(
+        &self,
+        blocks: Vec<MeterBlock>,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Espera la siguiente lectura de un bloque pedido. Si se consumen despacio
+    /// se pierden las mas antiguas.
+    fn next_meters(&self) -> impl Future<Output = Result<MeterFrame, PortError>> + Send;
 }
 
 /// Descubrimiento de mezcladores en la red local.

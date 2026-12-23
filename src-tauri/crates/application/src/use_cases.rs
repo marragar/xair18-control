@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MixerInfo, Mute, Pan,
-    SendTap, BUSES,
+    BusId, ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MeterBlock, MeterFrame,
+    MixerInfo, Mute, Pan, SendTap, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -494,5 +494,41 @@ impl<M: MixerPort> GetSends<M> {
             Err(PortError::Timeout) if !channel.is_input() => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+/// Spec: `specs/030-medidores` (RF-1).
+#[derive(Debug)]
+pub struct WatchMeters<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> WatchMeters<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Pide solo estos bloques. Vacio = ninguno.
+    pub async fn execute(&self, mut blocks: Vec<MeterBlock>) -> Result<(), AppError> {
+        blocks.sort();
+        blocks.dedup();
+        self.mixer.watch_meters(blocks).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/030-medidores` (RF-3).
+#[derive(Debug)]
+pub struct NextMeters<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> NextMeters<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self) -> Result<MeterFrame, AppError> {
+        Ok(self.mixer.next_meters().await?)
     }
 }

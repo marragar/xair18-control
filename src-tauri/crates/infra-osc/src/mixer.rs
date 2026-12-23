@@ -16,13 +16,17 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
+    Mute, Pan, SendTap,
 };
 
 use crate::address::{self, ChannelParam};
+use crate::meters::{self, Subscriptions};
 use crate::{codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
 
 const INCOMING_CAPACITY: usize = 256;
+/// Los medidores van aparte para que nunca desplacen un cambio de parametro.
+const METERS_CAPACITY: usize = 16;
 
 /// Veces que se envia una consulta antes de rendirse. Es UDP: al leer toda la
 /// mesa son cientos de consultas y basta perder una.
@@ -33,7 +37,10 @@ pub struct OscMixer {
     socket: Arc<UdpSocket>,
     incoming: broadcast::Sender<OscMessage>,
     events: Mutex<broadcast::Receiver<OscMessage>>,
+    meters: Mutex<broadcast::Receiver<MeterFrame>>,
+    subscriptions: Arc<Subscriptions>,
     reader: JoinHandle<()>,
+    renewer: JoinHandle<()>,
     request_timeout: Duration,
 }
 
@@ -59,13 +66,27 @@ impl OscMixer {
         let socket = Arc::new(socket);
 
         let (incoming, events) = broadcast::channel(INCOMING_CAPACITY);
-        let reader = tokio::spawn(read_loop(Arc::clone(&socket), incoming.clone()));
+        let (meters_tx, meters) = broadcast::channel(METERS_CAPACITY);
+        let subscriptions = Arc::new(Subscriptions::default());
+        let reader = tokio::spawn(read_loop(
+            Arc::clone(&socket),
+            incoming.clone(),
+            meters_tx,
+            Arc::clone(&subscriptions),
+        ));
+        let renewer = tokio::spawn(meters::renew_loop(
+            Arc::clone(&socket),
+            Arc::clone(&subscriptions),
+        ));
 
         Ok(Self {
             socket,
             incoming,
             events: Mutex::new(events),
+            meters: Mutex::new(meters),
+            subscriptions,
             reader,
+            renewer,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
         })
     }
@@ -112,14 +133,29 @@ impl OscMixer {
 impl Drop for OscMixer {
     fn drop(&mut self) {
         self.reader.abort();
+        self.renewer.abort();
     }
 }
 
-async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<OscMessage>) {
+async fn read_loop(
+    socket: Arc<UdpSocket>,
+    tx: broadcast::Sender<OscMessage>,
+    meters_tx: broadcast::Sender<MeterFrame>,
+    subscriptions: Arc<Subscriptions>,
+) {
     let mut buf = vec![0_u8; RECV_BUFFER_SIZE];
     loop {
         match socket.recv(&mut buf).await {
             Ok(len) => {
+                if let Some((block, bytes)) = meters::split_datagram(&buf[..len]) {
+                    // Lo que ya no se quiere sigue llegando hasta caducar.
+                    if subscriptions.received(block) {
+                        if let Some(frame) = meters::parse(block, bytes) {
+                            let _ = meters_tx.send(frame);
+                        }
+                    }
+                    continue;
+                }
                 if let Ok(messages) = codec::decode(&buf[..len]) {
                     for msg in messages {
                         // Sin receptores no es un error: se descarta.
@@ -306,6 +342,24 @@ impl MixerPort for OscMixer {
                         return Ok(event);
                     }
                 }
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return Err(PortError::NotConnected),
+            }
+        }
+    }
+
+    async fn watch_meters(&self, blocks: Vec<MeterBlock>) -> Result<(), PortError> {
+        for block in self.subscriptions.replace(&blocks) {
+            meters::subscribe(&self.socket, block).await?;
+        }
+        Ok(())
+    }
+
+    async fn next_meters(&self) -> Result<MeterFrame, PortError> {
+        let mut rx = self.meters.lock().await;
+        loop {
+            match rx.recv().await {
+                Ok(frame) => return Ok(frame),
                 Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => return Err(PortError::NotConnected),
             }

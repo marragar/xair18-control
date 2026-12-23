@@ -10,7 +10,9 @@ use tauri::{AppHandle, State};
 use xair_domain::{BusId, Fader};
 use xair_infra_osc::XAIR_PORT;
 
-use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerInfoDto, SendDto};
+use crate::dto::{
+    finite_db, parse_block, parse_strip, strip_id, ChannelStateDto, MixerInfoDto, SendDto,
+};
 use crate::state::{AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
@@ -222,4 +224,16 @@ pub async fn set_send_tap(
         .execute(channel, bus, tap)
         .await
         .map_err(msg)
+}
+
+/// Spec 030. Bloques de medidores que se quieren recibir; sustituye a los
+/// anteriores.
+#[tauri::command]
+pub async fn watch_meters(state: State<'_, AppState>, blocks: Vec<String>) -> CmdResult<()> {
+    let session = state.session().await?;
+    let blocks = blocks
+        .iter()
+        .map(|id| parse_block(id))
+        .collect::<CmdResult<_>>()?;
+    session.watch_meters.execute(blocks).await.map_err(msg)
 }

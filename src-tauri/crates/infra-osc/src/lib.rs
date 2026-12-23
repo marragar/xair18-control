@@ -9,6 +9,7 @@ mod address;
 mod codec;
 mod discovery;
 mod keepalive;
+mod meters;
 mod mixer;
 
 use std::time::Duration;

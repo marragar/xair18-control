@@ -8,14 +8,14 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, NextMixerEvent,
-    PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain,
-    SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, NextMeters,
+    NextMixerEvent, PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
+    SetGain, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
-use crate::dto::MixerEventDto;
-use crate::MIXER_EVENT;
+use crate::dto::{MetersDto, MixerEventDto};
+use crate::{METERS_EVENT, MIXER_EVENT};
 
 pub struct AppState {
     pub discover: DiscoverMixers<OscDiscovery>,
@@ -73,8 +73,10 @@ pub struct Session {
     pub get_sends: GetSends<OscMixer>,
     pub set_send_level: SetSendLevel<OscMixer>,
     pub set_send_tap: SetSendTap<OscMixer>,
+    pub watch_meters: WatchMeters<OscMixer>,
     keepalive: JoinHandle<()>,
     events: JoinHandle<()>,
+    meters: JoinHandle<()>,
 }
 
 impl Session {
@@ -87,7 +89,12 @@ impl Session {
     ) -> Result<Self, AppError> {
         let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
         let keepalive = spawn_keepalive(Arc::clone(&mixer), KEEPALIVE_INTERVAL);
+        let app_meters = app.clone();
         let events = tokio::spawn(forward_events(app, NextMixerEvent::new(Arc::clone(&mixer))));
+        let meters = tokio::spawn(forward_meters(
+            app_meters,
+            NextMeters::new(Arc::clone(&mixer)),
+        ));
         Ok(Self {
             set_fader: SetChannelFader::new(Arc::clone(&mixer)),
             toggle_mute: ToggleMute::new(Arc::clone(&mixer)),
@@ -101,9 +108,11 @@ impl Session {
             get_sends: GetSends::new(Arc::clone(&mixer)),
             set_send_level: SetSendLevel::new(Arc::clone(&mixer)),
             set_send_tap: SetSendTap::new(Arc::clone(&mixer)),
+            watch_meters: WatchMeters::new(Arc::clone(&mixer)),
             get_strips: GetStrips::new(mixer),
             keepalive,
             events,
+            meters,
         })
     }
 }
@@ -112,6 +121,7 @@ impl Drop for Session {
     fn drop(&mut self) {
         self.keepalive.abort();
         self.events.abort();
+        self.meters.abort();
     }
 }
 
@@ -124,6 +134,18 @@ async fn forward_events(app: AppHandle, next: NextMixerEvent<OscMixer>) {
             }
             Err(AppError::Port(PortError::NotConnected)) => break,
             // Errores puntuales: pausa breve para no girar en vacio.
+            Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
+async fn forward_meters(app: AppHandle, next: NextMeters<OscMixer>) {
+    loop {
+        match next.execute().await {
+            Ok(frame) => {
+                let _ = app.emit(METERS_EVENT, MetersDto::from(&frame));
+            }
+            Err(AppError::Port(PortError::NotConnected)) => break,
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
         }
     }

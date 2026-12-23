@@ -12,6 +12,8 @@ use state::AppState;
 
 /// Nombre del evento que recibe el frontend con cada cambio del mezclador.
 pub const MIXER_EVENT: &str = "mixer-event";
+/// Evento con cada lectura de medidores (spec 030).
+pub const METERS_EVENT: &str = "mixer-meters";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::print_stderr)] // Si Tauri no arranca no hay otra forma de informar.
@@ -37,6 +39,7 @@ pub fn run() {
             commands::get_bus_sends,
             commands::set_send_level,
             commands::set_send_tap,
+            commands::watch_meters,
         ])
         .run(tauri::generate_context!());
 

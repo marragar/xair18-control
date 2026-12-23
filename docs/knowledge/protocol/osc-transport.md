@@ -32,7 +32,7 @@ Cada datagrama UDP lleva un paquete OSC: un mensaje o un bundle.
    - `i` int32
    - `f` float32 IEEE 754
    - `s` string (con `\0` y relleno a 4)
-   - `b` blob (usado por medidores; aun no soportado)
+   - `b` blob (los [medidores](/protocol/meters.md))
 
 Ejemplo, fader del canal 1 a 0.75: direccion `/ch/01/mix/fader`, tags `,f`,
 argumento `0x3F400000`.
