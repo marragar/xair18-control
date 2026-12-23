@@ -1,15 +1,28 @@
+/* Colores y controles comunes de la maqueta (spec 067). Tema Noche. */
 :root {
-  --bg: #181a20;
-  --surface: #23262e;
-  --text: #e6e7ea;
-  --muted: #9a9ea8;
-  --accent: #ff8c00;
-  --danger: #e5484d;
+  --bg: #0c0f0d;
+  --p: #141916;
+  --p2: #1d2420;
+  --p3: #2a332d;
+  --ln: #2b352e;
+  --tx: #e6ece7;
+  --mu: #9aa79e;
+  --ac: #5fd38d;
+  --ink: #07110b;
+  --pz: #0a0c0b;
+  --cap: #dfe6e1;
+  --ok: #4fc27d;
+  --am: #f0bf3a;
+  --ro: #c9323a;
+  --ro-hover: #b1262e;
+  --on-ro: #fff;
+
+  --font: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   color-scheme: dark;
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
-  color: var(--text);
+  font: 500 16px/1.35 var(--font);
+  color: var(--tx);
   background: var(--bg);
 }
 
@@ -21,21 +34,124 @@ body {
   margin: 0;
 }
 
-button {
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+button,
+input,
+select {
   font: inherit;
-  color: var(--text);
-  background: #343844;
-  border: none;
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
+  color: inherit;
+}
+
+button {
+  background: var(--p2);
+  border: 0;
+  border-radius: 7px;
+  padding: 0 13px;
+  min-height: 36px;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  background: #414654;
+  background: var(--p3);
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: var(--ac);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--ac);
+  filter: brightness(1.08);
+}
+
+button.danger {
+  background: var(--ro);
+  color: var(--on-ro);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--ro-hover);
+}
+
+.field {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  background: var(--p2);
+  border: 1px solid var(--ln);
+  border-radius: 7px;
+}
+
+.card {
+  background: var(--p);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--p2);
+  border-radius: 8px;
+}
+
+.segmented button {
+  flex: 1 0 auto;
+  min-height: 34px;
+  background: transparent;
+  color: var(--mu);
+  white-space: nowrap;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--ac);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* En el movil, como en la maqueta, los controles miden 44 px. */
+@media (max-width: 699.98px) {
+  button,
+  .field,
+  .segmented button {
+    min-height: 44px;
+  }
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted-text {
+  color: var(--mu);
+  font-size: 14px;
 }

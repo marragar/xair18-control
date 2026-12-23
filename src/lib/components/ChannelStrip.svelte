@@ -1,14 +1,19 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { formatDb } from "../fader";
   import { mixer } from "../stores/mixer.svelte";
   import type { ChannelState } from "../types";
 
   let { channel }: { channel: ChannelState } = $props();
+
+  // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
+  // eventos de la mesa quedarian ignorados para este canal.
+  onDestroy(() => mixer.endDrag(channel.channel));
 </script>
 
 <div class="strip" class:muted={channel.muted}>
-  <span class="label">{String(channel.channel).padStart(2, "0")}</span>
-  <span class="db">{formatDb(channel.db)}</span>
+  <span class="label mono">{String(channel.channel).padStart(2, "0")}</span>
+  <span class="db mono">{formatDb(channel.db)}</span>
 
   <input
     type="range"
@@ -40,7 +45,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0;
-    background: var(--surface);
+    background: var(--p);
     border-radius: 6px;
     min-height: 0;
   }
@@ -48,9 +53,8 @@
     font-weight: 600;
   }
   .db {
-    font-variant-numeric: tabular-nums;
     font-size: 0.8rem;
-    color: var(--muted);
+    color: var(--mu);
     min-height: 1.2em;
   }
   input[type="range"] {
@@ -58,17 +62,20 @@
     min-height: 120px;
     writing-mode: vertical-lr;
     direction: rtl;
-    accent-color: var(--accent);
+    accent-color: var(--ac);
     width: 28px;
   }
   .mute {
     width: 44px;
+    min-height: 40px;
+    padding: 0;
+    font-weight: 600;
   }
   .muted .mute {
-    background: var(--danger);
-    color: #fff;
+    background: var(--ro);
+    color: var(--on-ro);
   }
   .muted .label {
-    color: var(--danger);
+    color: var(--ro);
   }
 </style>
