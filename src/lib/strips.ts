@@ -3,12 +3,13 @@
 
 import type { ChannelState } from "./types";
 
-export type LayerId = "inputs" | "returns" | "buses";
+export type LayerId = "inputs" | "returns" | "buses" | "mine";
 
 export const LAYERS: { id: LayerId; title: string }[] = [
   { id: "inputs", title: "Entradas" },
   { id: "returns", title: "Retornos" },
   { id: "buses", title: "Buses" },
+  { id: "mine", title: "Mi capa" },
 ];
 
 function number(id: string): string {
@@ -16,15 +17,23 @@ function number(id: string): string {
 }
 
 /** El aux in esta en dos capas: al final de Entradas y al principio de Retornos. */
-const IN_LAYER: Record<LayerId, (id: string) => boolean> = {
+const IN_LAYER: Record<Exclude<LayerId, "mine">, (id: string) => boolean> = {
   inputs: (id) => id.startsWith("ch") || id === "aux",
   returns: (id) => id === "aux" || id.startsWith("fx"),
   buses: (id) => id.startsWith("bus"),
 };
 
-/** Las tiras de una capa, en el orden en que las manda la mesa. El master va aparte. */
-export function layerStrips(layer: LayerId, strips: ChannelState[]): ChannelState[] {
-  return strips.filter((s) => IN_LAYER[layer](s.id));
+/**
+ * Las tiras de una capa, en el orden en que las manda la mesa. `mine` son las
+ * elegidas en Ajustes. El master va aparte.
+ */
+export function layerStrips(
+  layer: LayerId,
+  strips: ChannelState[],
+  mine: string[],
+): ChannelState[] {
+  const inLayer = layer === "mine" ? (id: string) => mine.includes(id) : IN_LAYER[layer];
+  return strips.filter((s) => s.id !== "lr" && inLayer(s.id));
 }
 
 /** Texto corto de la cabecera: "01", "Aux", "FX1", "B1" o "LR". */

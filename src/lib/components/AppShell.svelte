@@ -11,6 +11,7 @@
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
   import SectionNav from "./SectionNav.svelte";
+  import SettingsView from "./SettingsView.svelte";
   import TopBar from "./TopBar.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
@@ -36,6 +37,8 @@
       <MixerView />
     {:else if current === "channel"}
       <ChannelView />
+    {:else if current === "settings"}
+      <SettingsView />
     {:else if current === "more"}
       <MoreView />
     {:else}
