@@ -16,7 +16,7 @@ use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
     finite_db, parse_strip, strip_id, ChannelStateDto, DeviceDto, InviteDto, MixerInfoDto,
-    NudgeDto, SendDto, ServerDto,
+    NoticeDto, NudgeDto, SendDto, ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -269,6 +269,7 @@ async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {
             })
             .collect(),
         devices: state.book.devices().into_iter().map(device_dto).collect(),
+        notices: state.book.notices().iter().map(NoticeDto::from).collect(),
     })
 }
 
@@ -324,6 +325,12 @@ pub fn musician_remove(state: State<'_, AppState>, id: u32) -> CmdResult<()> {
     state.book.remove(id).map_err(msg)
 }
 
+/// Spec 101. El tecnico ha visto un aviso.
+#[tauri::command]
+pub fn notice_seen(state: State<'_, AppState>, id: u32) {
+    state.book.seen(id);
+}
+
 /// Spec 077. Los canales que son del musico de un bus.
 #[tauri::command]
 pub fn musician_own(state: State<'_, AppState>, bus: u8, ids: Vec<String>) -> CmdResult<()> {
@@ -365,6 +372,7 @@ pub async fn server_start(app: AppHandle, state: State<'_, AppState>) -> CmdResu
 #[tauri::command]
 pub async fn server_stop(state: State<'_, AppState>) -> CmdResult<()> {
     *state.server.lock().await = None;
+    state.book.clear_notices();
     Ok(())
 }
 

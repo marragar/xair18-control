@@ -2,6 +2,8 @@
 //! conversion vive aqui. Los tipos TS equivalentes estan en `src/lib/types.ts`.
 
 use serde::Serialize;
+
+use crate::server::{Notice, Problem};
 use xair_application::{ChannelSnapshot, MixerEvent, Nudge, SendState, StripLabel};
 use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
@@ -166,6 +168,27 @@ pub struct InviteDto {
     pub token: String,
 }
 
+/// Aviso de un musico sin atender (spec 101).
+#[derive(Debug, Clone, Serialize)]
+pub struct NoticeDto {
+    pub id: u32,
+    pub bus: u8,
+    pub kind: Problem,
+    /// Milisegundos desde 1970.
+    pub at: u64,
+}
+
+impl From<&Notice> for NoticeDto {
+    fn from(notice: &Notice) -> Self {
+        Self {
+            id: notice.id,
+            bus: notice.bus.number(),
+            kind: notice.problem,
+            at: notice.at,
+        }
+    }
+}
+
 /// El servidor de musicos en marcha.
 #[derive(Debug, Clone, Serialize)]
 pub struct ServerDto {
@@ -174,6 +197,7 @@ pub struct ServerDto {
     pub addresses: Vec<String>,
     pub invites: Vec<InviteDto>,
     pub devices: Vec<DeviceDto>,
+    pub notices: Vec<NoticeDto>,
 }
 
 /// Movil de un musico (spec 077).

@@ -2,7 +2,7 @@
 // que las ordenes van por un WebSocket a la app del ordenador. Solo lo usa
 // mixer-client.ts.
 
-import type { MixerEvent } from "./types";
+import type { MixerEvent, Problem } from "./types";
 
 /** Lo que dice la app al aceptar una invitacion. */
 export interface Hello {
@@ -16,6 +16,8 @@ export interface Hello {
   own: string[];
   /** Con lo que puede volver a entrar. */
   token: string;
+  /** El aviso que el tecnico aun no ha visto. */
+  notice: Problem | null;
 }
 
 export interface RemoteHandlers {

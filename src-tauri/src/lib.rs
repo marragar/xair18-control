@@ -11,15 +11,29 @@ mod server;
 mod state;
 
 use state::AppState;
+use tauri::{Emitter, Manager};
 
 /// Nombre del evento que recibe el frontend con cada cambio del mezclador.
 pub const MIXER_EVENT: &str = "mixer-event";
+/// Ha cambiado algo de los musicos: avisos o permisos (spec 101).
+pub const MUSICIANS_EVENT: &str = "musicians-changed";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::print_stderr)] // Si Tauri no arranca no hay otra forma de informar.
 pub fn run() {
     let result = tauri::Builder::default()
         .manage(AppState::new())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let mut changes = app.state::<AppState>().book.subscribe();
+            tauri::async_runtime::spawn(async move {
+                while changes.changed().await.is_ok() {
+                    // Sin ventana escuchando no es un error.
+                    let _ = handle.emit(MUSICIANS_EVENT, ());
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::discover_mixers,
             commands::find_mixer,
@@ -48,6 +62,7 @@ pub fn run() {
             commands::musician_pause,
             commands::musician_remove,
             commands::musician_own,
+            commands::notice_seen,
         ])
         .run(tauri::generate_context!());
 

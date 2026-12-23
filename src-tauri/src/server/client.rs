@@ -7,6 +7,7 @@
 //!   El `hello` se repite cuando cambian los permisos.
 //! - movil: `{"seq": 1, "cmd": "...", "args": {...}}`; la app:
 //!   `{"seq": 1, "ok": ...}` o `{"seq": 1, "error": "..."}`.
+//!   La orden `notify` avisa al tecnico (spec 101).
 //! - la app, sin pedirlo: `{"event": {...}}`, `{"reload": true}` y, si se quita
 //!   el acceso, `{"denied": "..."}`.
 
@@ -21,7 +22,7 @@ use tokio::time::Instant;
 use xair_application::MusicianMix;
 use xair_domain::Fader;
 
-use super::book::{Kind, View};
+use super::book::{Connection, Kind, Problem, View};
 use super::{MixerSource, Shared};
 use crate::dto::{
     finite_db, parse_strip, strip_id, ChannelStateDto, MixerEventDto, NudgeDto, SendDto,
@@ -85,6 +86,7 @@ fn welcome(view: &View) -> Value {
         "paused": view.paused,
         "own": view.own.iter().map(|c| strip_id(*c)).collect::<Vec<_>>(),
         "token": view.token,
+        "notice": view.notice,
     } })
 }
 
@@ -130,7 +132,9 @@ pub(super) async fn serve<S: MixerSource>(
                 Some(Ok(Message::Text(text))) => {
                     let reply = match serde_json::from_str::<Request>(&text) {
                         Ok(request) => match connection.view() {
-                            Some(now) => Some(answer(&shared, &now, origin, request).await),
+                            Some(now) => {
+                                Some(answer(&shared, &connection, &now, origin, request).await)
+                            }
                             None => None,
                         },
                         Err(_) => break,
@@ -181,12 +185,16 @@ pub(super) async fn serve<S: MixerSource>(
 
 async fn answer<S: MixerSource>(
     shared: &Shared<S>,
+    connection: &Connection,
     view: &View,
     origin: u64,
     request: Request,
 ) -> Value {
     let result = if view.paused {
         Err("el técnico ha pausado tu acceso".to_owned())
+    } else if request.cmd == "notify" {
+        // Avisar no depende de que haya mesa.
+        notify(connection, &request)
     } else {
         run(shared, view, origin, &request).await
     };
@@ -194,6 +202,15 @@ async fn answer<S: MixerSource>(
         Ok(ok) => json!({ "seq": request.seq, "ok": ok }),
         Err(error) => json!({ "seq": request.seq, "error": error }),
     }
+}
+
+/// `{"kind": null}` retira el aviso.
+fn notify(connection: &Connection, request: &Request) -> Result<Value, String> {
+    let kind = request.args.get("kind").cloned().unwrap_or_default();
+    let problem: Option<Problem> =
+        serde_json::from_value(kind).map_err(|_| "aviso desconocido".to_owned())?;
+    connection.notify(problem);
+    Ok(Value::Null)
 }
 
 fn to_value(value: impl serde::Serialize) -> Result<Value, String> {

@@ -5,7 +5,9 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use xair_application::Grant;
 use xair_domain::{BusId, ChannelId, Fader, BUSES};
@@ -33,6 +35,27 @@ impl Kind {
             Self::Computer
         }
     }
+}
+
+/// Lo que un musico puede avisar con un toque (spec 101).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Problem {
+    CantHear,
+    Feedback,
+    TooLoud,
+    Help,
+}
+
+/// Un aviso sin atender.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Notice {
+    pub id: u32,
+    pub bus: BusId,
+    pub problem: Problem,
+    /// Milisegundos desde 1970, para ensenar la hora.
+    pub at: u64,
+    device: u32,
 }
 
 #[derive(Debug)]
@@ -64,6 +87,8 @@ pub struct View {
     pub own: Vec<ChannelId>,
     /// Con lo que puede volver a entrar.
     pub token: String,
+    /// El aviso de su escucha que el tecnico aun no ha visto.
+    pub notice: Option<Problem>,
 }
 
 #[derive(Debug, Default)]
@@ -72,6 +97,9 @@ struct Inner {
     devices: Vec<Device>,
     own: HashMap<BusId, Vec<ChannelId>>,
     last_id: u32,
+    /// Como mucho uno por bus.
+    notices: Vec<Notice>,
+    last_notice: u32,
 }
 
 #[derive(Debug)]
@@ -117,8 +145,47 @@ impl Connection {
                 .cloned()
                 .unwrap_or_default(),
             token: device.token.clone(),
+            notice: inner
+                .notices
+                .iter()
+                .find(|n| n.bus == device.grant.bus)
+                .map(|n| n.problem),
         })
     }
+
+    /// Deja un aviso, que sustituye al anterior de su escucha; `None` lo retira.
+    pub fn notify(&self, problem: Option<Problem>) {
+        {
+            let mut inner = self.book.lock();
+            let Some(bus) = inner
+                .devices
+                .iter()
+                .find(|d| d.id == self.id)
+                .map(|d| d.grant.bus)
+            else {
+                return;
+            };
+            inner.notices.retain(|n| n.bus != bus);
+            if let Some(problem) = problem {
+                inner.last_notice += 1;
+                let notice = Notice {
+                    id: inner.last_notice,
+                    bus,
+                    problem,
+                    at: now(),
+                    device: self.id,
+                };
+                inner.notices.push(notice);
+            }
+        }
+        self.book.changed();
+    }
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
 impl Drop for Connection {
@@ -267,9 +334,27 @@ impl Book {
             };
             let bus = inner.devices.remove(at).grant.bus;
             inner.invites.insert(bus, token);
+            inner.notices.retain(|n| n.device != id);
         }
         self.changed();
         Ok(())
+    }
+
+    /// Los avisos sin atender, el mas antiguo primero.
+    pub fn notices(&self) -> Vec<Notice> {
+        self.lock().notices.clone()
+    }
+
+    /// El tecnico lo ha visto.
+    pub fn seen(&self, id: u32) {
+        self.lock().notices.retain(|n| n.id != id);
+        self.changed();
+    }
+
+    /// Al apagar el servidor no queda nadie que espere respuesta.
+    pub fn clear_notices(&self) {
+        self.lock().notices.clear();
+        self.changed();
     }
 
     pub fn set_own(&self, bus: BusId, channels: Vec<ChannelId>) {
@@ -355,6 +440,50 @@ mod tests {
             drop(book.connect(&token, Kind::Phone).unwrap());
         }
         assert_eq!(book.devices().len(), MAX_DEVICES);
+    }
+
+    #[test]
+    fn one_notice_per_bus_until_it_is_seen_or_withdrawn() {
+        let book = Arc::new(Book::default());
+        let one = book
+            .connect(&invite(&book, 4), Kind::Phone)
+            .unwrap()
+            .unwrap();
+        let two = book
+            .connect(&invite(&book, 4), Kind::Tablet)
+            .unwrap()
+            .unwrap();
+
+        one.notify(Some(Problem::CantHear));
+        two.notify(Some(Problem::Feedback));
+        let notices = book.notices();
+        assert_eq!(notices.len(), 1);
+        assert_eq!(notices[0].problem, Problem::Feedback);
+        assert_eq!(notices[0].bus.number(), 4);
+        assert_eq!(one.view().unwrap().notice, Some(Problem::Feedback));
+
+        book.seen(notices[0].id);
+        assert!(book.notices().is_empty());
+        assert_eq!(one.view().unwrap().notice, None);
+
+        one.notify(Some(Problem::Help));
+        one.notify(None);
+        assert!(book.notices().is_empty());
+    }
+
+    #[test]
+    fn a_removed_phone_takes_its_notice_with_it() {
+        let book = Arc::new(Book::default());
+        let phone = book
+            .connect(&invite(&book, 1), Kind::Phone)
+            .unwrap()
+            .unwrap();
+        phone.notify(Some(Problem::TooLoud));
+        book.remove(book.devices()[0].id).unwrap();
+        assert!(book.notices().is_empty());
+        // Y ya sin acceso no puede dejar otro.
+        phone.notify(Some(Problem::TooLoud));
+        assert!(book.notices().is_empty());
     }
 
     #[test]
