@@ -23,6 +23,7 @@ const fn address(block: MeterBlock) -> &'static str {
         MeterBlock::Strips => "/meters/1",
         MeterBlock::Inputs => "/meters/2",
         MeterBlock::Outputs => "/meters/5",
+        MeterBlock::Effects => "/meters/3",
     }
 }
 

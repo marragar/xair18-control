@@ -2,7 +2,7 @@
 
 ## 2026-12-23
 
-* **Update**: la app pide y descifra `/meters/1` ([medidores](/protocol/meters.md), spec 030). Orden de bytes, de aux y de retornos sin verificar. `sniff --meters N` los ensena.
+* **Update**: la app pide y descifra `/meters/1`, `/2`, `/3` y `/5` ([medidores](/protocol/meters.md), specs 030 a 033). Orden de bytes, de aux y de retornos sin verificar. `sniff --meters N` los ensena.
 * **Envios** (spec 027): la app lee y escribe `/{ch,rtn}/.../mix/01..06/level` y `/tap`. En retornos y aux, por analogia: sin verificar ([procesado de canal](/protocol/channel-processing.md)).
 * **Update**: la app lee y cambia `/headamp/NN/{gain,phantom}` (spec 015) suponiendo `insrc` = canal - 1. Sin probar con la mesa.
 * **Update**: la app muestra aux in y retornos FX por `/rtn` (spec 018). Sin verificar.

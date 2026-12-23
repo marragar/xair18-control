@@ -28,7 +28,7 @@
             <div class="bar">
               <Meter
                 levels={meters.levels(item.block, item.id)}
-                label={`${group.title} ${item.label}`}
+                label={`${group.title} ${item.label} ${item.name}`.trim()}
                 channels={item.channels}
               />
             </div>
@@ -55,7 +55,7 @@
   }
   /* Cada grupo ocupa segun los medidores que tiene. */
   .card {
-    flex: var(--count) 1 calc(var(--count) * 44px);
+    flex: var(--count) 1 calc(var(--count) * 42px + 28px);
     min-width: 0;
   }
   ul {

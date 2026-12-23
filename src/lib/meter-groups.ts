@@ -26,7 +26,7 @@ function item(
   return { block, id, label: String(label), name, channels };
 }
 
-function numbered(count: number, make: (n: number) => MeterItem): MeterItem[] {
+function numbered<T>(count: number, make: (n: number) => T): T[] {
   return Array.from({ length: count }, (_, i) => make(i + 1));
 }
 
@@ -53,6 +53,14 @@ export function meterGroups(strip: (id: string) => ChannelState | undefined): Me
     {
       title: "Envíos a efectos",
       items: numbered(4, (n) => item("strips", `fxsend${n}`, `FX${n}`)),
+    },
+    {
+      title: "Efectos",
+      items: numbered(4, (n) => n).flatMap((n) => [
+        item("effects", `fxin${n}`, `FX${n}`, { name: "Entra", channels: 2 }),
+        item("effects", `fxout${n}`, `FX${n}`, { name: "Sale", channels: 2 }),
+        item("strips", `fx${n}`, `FX${n}`, { name: "Vuelve", channels: 2 }),
+      ]),
     },
     {
       title: "Principal",

@@ -231,6 +231,7 @@ fn block_id(block: MeterBlock) -> &'static str {
         MeterBlock::Strips => "strips",
         MeterBlock::Inputs => "inputs",
         MeterBlock::Outputs => "outputs",
+        MeterBlock::Effects => "effects",
     }
 }
 
@@ -255,6 +256,9 @@ fn point_id(point: MeterPoint) -> String {
         MeterPoint::P16Output(n) => format!("p16-{n}"),
         MeterPoint::UsbOutput(n) => format!("usbout{n}"),
         MeterPoint::Phones => "phones".to_owned(),
+        MeterPoint::EffectInput(n) => format!("fxin{n}"),
+        MeterPoint::EffectDetail(n) => format!("fxdetail{n}"),
+        MeterPoint::EffectOutput(n) => format!("fxout{n}"),
     }
 }
 

@@ -3,8 +3,8 @@
 
 use crate::{ChannelId, ChannelKind, INPUT_CHANNELS};
 
-/// Numero de envios a efectos del X Air 18.
-const FX_SENDS: u8 = 4;
+/// Numero de procesadores de efectos del X Air 18, con un envio cada uno.
+const EFFECTS: u8 = 4;
 /// Canales de audio USB en cada sentido.
 const USB_CHANNELS: u8 = 18;
 const AUX_OUTPUTS: u8 = 6;
@@ -46,6 +46,11 @@ pub enum MeterPoint {
     /// Lo que recibe el ordenador, `1..=18`.
     UsbOutput(u8),
     Phones,
+    /// Entrada del procesador de efectos `1..=4`.
+    EffectInput(u8),
+    /// Diez valores que el documento llama "fx return", sin explicar.
+    EffectDetail(u8),
+    EffectOutput(u8),
 }
 
 /// Grupo de medidores que la mesa manda junto.
@@ -57,10 +62,12 @@ pub enum MeterBlock {
     Inputs,
     /// Lo que sale por cada conector.
     Outputs,
+    /// Entrada y salida de los procesadores de efectos.
+    Effects,
 }
 
 impl MeterBlock {
-    pub const ALL: [Self; 3] = [Self::Strips, Self::Inputs, Self::Outputs];
+    pub const ALL: [Self; 4] = [Self::Strips, Self::Inputs, Self::Outputs, Self::Effects];
 
     /// Los puntos del bloque, en el orden de la mesa, y cuantos valores seguidos
     /// tiene cada uno (1 = mono, 2 = izquierda y derecha).
@@ -78,7 +85,7 @@ impl MeterBlock {
                     ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => Some(2),
                     ChannelKind::Main => None,
                 })
-                .chain((1..=FX_SENDS).map(|n| (MeterPoint::FxSend(n), 1)))
+                .chain((1..=EFFECTS).map(|n| (MeterPoint::FxSend(n), 1)))
                 .chain([
                     (MeterPoint::Strip(ChannelId::main()), 2),
                     (MeterPoint::Monitor, 2),
@@ -97,6 +104,15 @@ impl MeterBlock {
                 .chain((1..=USB_CHANNELS).map(|n| (MeterPoint::UsbOutput(n), 1)))
                 .chain([(MeterPoint::Phones, 2)])
                 .collect(),
+            Self::Effects => (1..=EFFECTS)
+                .flat_map(|n| {
+                    [
+                        (MeterPoint::EffectInput(n), 2),
+                        (MeterPoint::EffectDetail(n), 10),
+                        (MeterPoint::EffectOutput(n), 2),
+                    ]
+                })
+                .collect(),
         }
     }
 
@@ -106,7 +122,7 @@ impl MeterBlock {
     }
 }
 
-/// Nivel de un punto; uno o dos valores.
+/// Nivel de un punto: uno o dos valores, salvo `EffectDetail`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeterReading {
     pub point: MeterPoint,
@@ -166,6 +182,7 @@ mod tests {
         assert_eq!(MeterBlock::Strips.value_count(), 40);
         assert_eq!(MeterBlock::Inputs.value_count(), 36);
         assert_eq!(MeterBlock::Outputs.value_count(), 44);
+        assert_eq!(MeterBlock::Effects.value_count(), 56);
     }
 
     #[test]
@@ -199,6 +216,15 @@ mod tests {
         assert_eq!(at(&frame, MeterPoint::P16Output(1)), [-8.0]);
         assert_eq!(at(&frame, MeterPoint::UsbOutput(18)), [-41.0]);
         assert_eq!(at(&frame, MeterPoint::Phones), [-42.0, -43.0]);
+    }
+
+    #[test]
+    fn each_effect_has_input_and_output() {
+        let frame = MeterFrame::new(MeterBlock::Effects, &levels(56)).unwrap();
+        assert_eq!(at(&frame, MeterPoint::EffectInput(1)), [0.0, -1.0]);
+        assert_eq!(at(&frame, MeterPoint::EffectOutput(1)), [-12.0, -13.0]);
+        assert_eq!(at(&frame, MeterPoint::EffectInput(4)), [-42.0, -43.0]);
+        assert_eq!(at(&frame, MeterPoint::EffectOutput(4)), [-54.0, -55.0]);
     }
 
     #[test]

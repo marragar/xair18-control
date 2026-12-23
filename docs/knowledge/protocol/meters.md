@@ -54,6 +54,9 @@ esto son **suposiciones sin probar con la mesa**:
 - En `/meters/1`, tras las 16 entradas van aux in (L, R) y los retornos FX 1..4
   (L, R cada uno). El documento solo dice "5x2 fx/aux".
 - En `/meters/2`, el orden es el del documento: 16 micros, aux (L, R) y 18 USB.
+- `/meters/5` y `/meters/3`, en el orden del documento. En `/meters/3` no se sabe
+  que son los 10 valores "fx return" de cada efecto: la app no los ensena, y como
+  retorno usa el de la tira en `/meters/1`.
 - `lr` se mide despues del fader; el resto de tiras, antes ("all pre").
 
 `rosc` 0.10 rechaza los blobs cuyo tamano es multiplo de 4 (pide un relleno que
