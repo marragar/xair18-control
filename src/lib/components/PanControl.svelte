@@ -3,6 +3,7 @@
   import { onDestroy } from "svelte";
   import { panDescription, panText } from "../pan";
   import { mixer } from "../stores/mixer.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
@@ -13,7 +14,7 @@
   onDestroy(() => mixer.endDrag("pan", channel.id));
 </script>
 
-<div class="pan" style:--value={pan} style:--from={Math.min(pan, 0.5)} style:--size={Math.abs(pan - 0.5)}>
+<div class={["pan", { off: settings.values.concert }]} style:--value={pan} style:--from={Math.min(pan, 0.5)} style:--size={Math.abs(pan - 0.5)}>
   <input
     type="range"
     min="0"
@@ -22,7 +23,8 @@
     value={pan}
     aria-label={`Panorama ${stripTitle(channel.id)}`}
     aria-valuetext={panDescription(pan)}
-    title="Doble clic para centrar"
+    title={settings.values.concert ? "Bloqueado en modo concierto" : "Doble clic para centrar"}
+    disabled={settings.values.concert}
     oninput={(e) => mixer.setPan(channel.id, e.currentTarget.valueAsNumber)}
     ondblclick={() => mixer.setPan(channel.id, 0.5)}
     onpointerdown={() => mixer.beginDrag("pan", channel.id)}
@@ -40,6 +42,9 @@
 </div>
 
 <style>
+  .off {
+    opacity: 0.45;
+  }
   .pan {
     position: relative;
     flex: none;

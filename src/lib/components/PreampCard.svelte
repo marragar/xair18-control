@@ -40,6 +40,7 @@
         <input
           class="field mono"
           type="number"
+          disabled={settings.values.concert}
           min="-12"
           max="60"
           step="0.5"
@@ -54,16 +55,25 @@
     </div>
     <div class="steps" role="group" aria-label="Cambiar la ganancia">
       {#each STEPS as step (step)}
-        <button class="mono" onclick={() => mixer.setGain(channel.id, gain + step)}>
+        <button
+          class="mono"
+          disabled={settings.values.concert}
+          onclick={() => mixer.setGain(channel.id, gain + step)}
+        >
           {step > 0 ? `+${step}` : step} dB
         </button>
       {/each}
     </div>
 
-    <button class="phantom" aria-pressed={channel.phantom} onclick={togglePhantom}>
+    <button
+      class="phantom"
+      aria-pressed={channel.phantom}
+      disabled={settings.values.concert}
+      onclick={togglePhantom}
+    >
       48 V (phantom): {channel.phantom ? "puesto" : "quitado"}
     </button>
-    {#if asking && !channel.phantom}
+    {#if asking && !channel.phantom && !settings.values.concert}
       <div class="ask" role="alertdialog" aria-label="Confirmar 48 V">
         <p>¿Dar 48 V a este canal? Baja antes el volumen: puede sonar un golpe.</p>
         <div class="steps">

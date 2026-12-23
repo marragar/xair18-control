@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { formatDb } from "../fader";
   import { mixer } from "../stores/mixer.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { BUS_NUMBERS, SEND_TAPS, defaultName, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
   import Level from "./Level.svelte";
@@ -38,7 +39,9 @@
   <h2>Envíos</h2>
   <div class="all">
     {#each ALL as option (option.tap)}
-      <button onclick={() => setAll(option.tap)}>{option.label}</button>
+      <button disabled={settings.values.concert} onclick={() => setAll(option.tap)}>
+        {option.label}
+      </button>
     {/each}
   </div>
   {#each rows as row (row.bus)}
@@ -64,6 +67,7 @@
         <select
           class="field"
           aria-label={`Punto de envío al bus ${row.bus}`}
+          disabled={settings.values.concert}
           value={String(row.send.tap)}
           onchange={(e) => mixer.setSendTap(channel.id, row.bus, Number(e.currentTarget.value))}
         >

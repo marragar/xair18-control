@@ -5,6 +5,7 @@
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { BLOCK_TITLES, defaultName, stripBlocks, stripLabel, stripTitle } from "../strips";
   import type { BlockId } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
@@ -43,6 +44,11 @@
 
 {#if channel}
   <section class="channel">
+    {#if settings.values.concert}
+      <p class="concert" role="status">
+        Modo concierto: aquí puedes mirar, pero no cambiar nada salvo faders, mutes, solos y envíos.
+      </p>
+    {/if}
     <div class="bar">
       <div class="who">
         <button class="step" aria-label="Canal anterior" onclick={() => step(-1)}>‹</button>
@@ -65,6 +71,7 @@
           aria-label="Nombre"
           maxlength="12"
           autocomplete="off"
+          disabled={settings.values.concert}
           spellcheck="false"
           placeholder={defaultName(channel.id) || stripTitle(channel.id)}
           value={channel.name}
@@ -75,7 +82,8 @@
 
       <button
         class="paint"
-        aria-expanded={colors}
+        aria-expanded={colors && !settings.values.concert}
+        disabled={settings.values.concert}
         onclick={() => (colors = !colors)}
         style:--hue={(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]).hue}
       >
@@ -92,7 +100,7 @@
       </div>
     </div>
 
-    {#if colors}
+    {#if colors && !settings.values.concert}
       <div class="colors" role="group" aria-label="Color">
         {#each STRIP_COLORS as color (color.index)}
           <button
@@ -131,6 +139,12 @@
 {/if}
 
 <style>
+  .concert {
+    padding: 8px 12px;
+    background: var(--p2);
+    border-radius: 7px;
+    font-size: 14px;
+  }
   .channel {
     flex: 1;
     display: flex;
