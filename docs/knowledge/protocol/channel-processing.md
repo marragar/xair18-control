@@ -88,6 +88,8 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
   los usa por analogia con las entradas (spec 027).
 - Que la ley de `mix/0B/level` sea la misma que la del fader: la app pinta sus
   dB con [esa curva](/protocol/fader-curve.md).
+- Que `mix/07..10` sean FX1-FX4 en ese orden, y que `/rtn/aux` tambien los
+  tenga: la app (spec 028) lo da por hecho.
 - Si al escribir el envio a un bus enlazado la mesa mueve tambien el de su
   pareja.
 

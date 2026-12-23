@@ -219,6 +219,19 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             _ => None,
         };
     }
+    if let Some((channel, fx, param)) = address::parse_fx_send(&msg.addr) {
+        return match param {
+            "level" => parse_fader(msg)
+                .ok()
+                .map(|level| MixerEvent::FxSendLevelChanged { channel, fx, level }),
+            "tap" => {
+                parse_tap(msg)
+                    .ok()
+                    .map(|tap| MixerEvent::FxSendTapChanged { channel, fx, tap })
+            }
+            _ => None,
+        };
+    }
     let (channel, param) = address::parse(&msg.addr)?;
     match param {
         ChannelParam::Fader => parse_fader(msg)

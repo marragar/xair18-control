@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::server::{Notice, Problem};
 use xair_application::{
-    ChannelSnapshot, Link, LinkMode, MixSource, MixerEvent, Nudge, SendState, StripLabel,
+    ChannelSnapshot, FxSendState, Link, LinkMode, MixSource, MixerEvent, Nudge, SendState,
+    StripLabel,
 };
 use xair_domain::{BusId, ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
@@ -308,6 +309,17 @@ pub enum MixerEventDto {
         bus: u8,
         tap: u8,
     },
+    FxSend {
+        id: String,
+        fx: u8,
+        level: f32,
+        db: Option<f32>,
+    },
+    FxTap {
+        id: String,
+        fx: u8,
+        tap: u8,
+    },
 }
 
 impl MixerEventDto {
@@ -365,6 +377,40 @@ impl MixerEventDto {
                 bus: bus.number(),
                 tap: tap.index(),
             },
+            MixerEvent::FxSendLevelChanged { channel, fx, level } => Self::FxSend {
+                id: strip_id(channel),
+                fx: fx.number(),
+                level: level.value(),
+                db: finite_db(level),
+            },
+            MixerEvent::FxSendTapChanged { channel, fx, tap } => Self::FxTap {
+                id: strip_id(channel),
+                fx: fx.number(),
+                tap: tap.index(),
+            },
+        }
+    }
+}
+
+/// Envio de una tira a un efecto (spec 028).
+#[derive(Debug, Clone, Serialize)]
+pub struct FxSendDto {
+    pub id: String,
+    /// `1..=4`.
+    pub fx: u8,
+    pub level: f32,
+    pub db: Option<f32>,
+    pub tap: u8,
+}
+
+impl From<&FxSendState> for FxSendDto {
+    fn from(send: &FxSendState) -> Self {
+        Self {
+            id: strip_id(send.channel),
+            fx: send.fx.number(),
+            level: send.level.value(),
+            db: finite_db(send.level),
+            tap: send.tap.index(),
         }
     }
 }

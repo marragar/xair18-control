@@ -1,11 +1,18 @@
 // Estado de la conexion y de las tiras (specs 002 y 012).
 
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
-import type { ChannelState, MixerEvent, MixerInfo, Nudge, SendState } from "../types";
+import type {
+  ChannelState,
+  FxSendState,
+  MixerEvent,
+  MixerInfo,
+  Nudge,
+  SendState,
+} from "../types";
 import { settings } from "./settings.svelte";
 
 /** Controles que se arrastran. */
-type Control = "fader" | "pan" | "send";
+type Control = "fader" | "pan" | "send" | "fxsend";
 
 const LOCKED = "Modo concierto: eso está bloqueado. Sal del modo para cambiarlo.";
 const NOTICE_MS = 3500;
@@ -21,6 +28,8 @@ class MixerStore {
   channels = $state<ChannelState[]>([]);
   /** Envios ya leidos, por `tira:bus`. Se piden cuando se van a ver. */
   sends = $state<Record<string, SendState>>({});
+  /** Lo mismo para los envios a efectos, por `tira:efecto` (spec 028). */
+  fxSends = $state<Record<string, FxSendState>>({});
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
@@ -52,6 +61,7 @@ class MixerStore {
     this.connected = null;
     this.channels = [];
     this.sends = {};
+    this.fxSends = {};
   }
 
   strip(id: string): ChannelState | undefined {
@@ -60,6 +70,57 @@ class MixerStore {
 
   send(id: string, bus: number): SendState | undefined {
     return this.sends[sendKey(id, bus)];
+  }
+
+  fxSend(id: string, fx: number): FxSendState | undefined {
+    return this.fxSends[sendKey(id, fx)];
+  }
+
+  async loadChannelFxSends(id: string): Promise<void> {
+    await this.#loadFx(() => mixerClient.getChannelFxSends(id));
+  }
+
+  async loadFxSends(fx: number): Promise<void> {
+    await this.#loadFx(() => mixerClient.getFxSends(fx));
+  }
+
+  async #loadFx(read: () => Promise<FxSendState[]>): Promise<void> {
+    const session = this.connected;
+    try {
+      const sends = await read();
+      if (this.connected !== session) return;
+      for (const send of sends) {
+        const key = sendKey(send.id, send.fx);
+        if (!this.#dragging.has(`fxsend:${key}`)) this.fxSends[key] = send;
+      }
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
+  setFxSendLevel(id: string, fx: number, value: number): void {
+    const key = sendKey(id, fx);
+    const send = this.fxSends[key];
+    if (!send) return;
+    send.level = value;
+    void this.#latest(`fxsend:${key}`, async () => {
+      const db = await mixerClient.setFxSendLevel(id, fx, value);
+      if (send.level === value) send.db = db;
+    });
+  }
+
+  async setFxSendTap(id: string, fx: number, tap: number): Promise<void> {
+    if (this.#locked()) return;
+    const send = this.fxSend(id, fx);
+    if (!send) return;
+    const before = send.tap;
+    send.tap = tap;
+    try {
+      await mixerClient.setFxSendTap(id, fx, tap);
+    } catch (e) {
+      send.tap = before;
+      this.error = errorMessage(e);
+    }
   }
 
   async loadChannelSends(id: string): Promise<void> {
@@ -303,6 +364,20 @@ class MixerStore {
     }
     if (event.kind === "tap") {
       const send = this.send(event.id, event.bus);
+      if (send) send.tap = event.tap;
+      return;
+    }
+    if (event.kind === "fxsend") {
+      const key = sendKey(event.id, event.fx);
+      const send = this.fxSends[key];
+      if (send && !this.#dragging.has(`fxsend:${key}`)) {
+        send.level = event.level;
+        send.db = event.db;
+      }
+      return;
+    }
+    if (event.kind === "fxtap") {
+      const send = this.fxSend(event.id, event.fx);
       if (send) send.tap = event.tap;
       return;
     }

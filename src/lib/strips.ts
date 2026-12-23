@@ -98,6 +98,21 @@ export function hasSends(id: string): boolean {
   return id.startsWith("ch") || id === "aux" || id.startsWith("fx");
 }
 
+export const FX_NUMBERS = [1, 2, 3, 4];
+
+/** A los efectos solo mandan entradas y aux in (spec 028). */
+export function hasFxSends(id: string): boolean {
+  return id.startsWith("ch") || id === "aux";
+}
+
+/** A donde van los envios que mueven los faders de "Mezcla". */
+export type SendTarget = { kind: "bus" | "fx"; n: number };
+
+/** "B2" o "FX1". */
+export function targetLabel(target: SendTarget): string {
+  return `${target.kind === "bus" ? "B" : "FX"}${target.n}`;
+}
+
 /** Puntos de envio, en el orden de la mesa. */
 export const SEND_TAPS = ["Entrada", "Pre EQ", "Post EQ", "Pre fader", "Post fader", "Grupo"];
 

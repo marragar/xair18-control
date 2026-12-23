@@ -6,11 +6,20 @@
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import PanControl from "./PanControl.svelte";
-  import { defaultName, hasSends, linkedPair, showsPan, stripLabel, stripTitle } from "../strips";
+  import {
+    defaultName,
+    hasFxSends,
+    hasSends,
+    linkedPair,
+    showsPan,
+    stripLabel,
+    stripTitle,
+  } from "../strips";
+  import type { SendTarget } from "../strips";
   import type { ChannelState } from "../types";
 
-  /** Con `bus`, el fader mueve lo que la tira manda a ese bus (spec 027). */
-  let { channel, bus = null }: { channel: ChannelState; bus?: number | null } = $props();
+  /** Con `to`, el fader mueve lo que la tira manda alli (specs 027 y 028). */
+  let { channel, to = null }: { channel: ChannelState; to?: SendTarget | null } = $props();
 
   // Escala en dB (spec 069). El mando recorre el valor OSC de forma lineal, asi
   // que cada marca es una posicion fija de la curva ya verificada
@@ -30,13 +39,25 @@
   const title = $derived(stripTitle(channel.id));
   const name = $derived(channel.name || defaultName(channel.id));
 
-  const sending = $derived(bus !== null && hasSends(channel.id));
-  const send = $derived(sending ? mixer.send(channel.id, bus!) : undefined);
+  const sending = $derived(
+    to !== null && (to.kind === "bus" ? hasSends(channel.id) : hasFxSends(channel.id)),
+  );
+  const send = $derived(
+    !sending
+      ? undefined
+      : to!.kind === "bus"
+        ? mixer.send(channel.id, to!.n)
+        : mixer.fxSend(channel.id, to!.n),
+  );
   // Mientras se lee un envio el fader esta quieto en cero y no se puede tocar.
   const level = $derived(sending ? (send?.level ?? 0) : channel.fader);
   const db = $derived(sending ? (send?.db ?? null) : channel.db);
   const reading = $derived(sending && !send);
-  const what = $derived(sending ? `Envío de ${title} al bus ${bus}` : `Fader ${title}`);
+  const what = $derived(
+    sending
+      ? `Envío de ${title} al ${to!.kind === "bus" ? "bus" : "efecto"} ${to!.n}`
+      : `Fader ${title}`,
+  );
 
   const ZERO_DB = 0.75;
   /** Pixeles que hay que mover el mando para que empiece el arrastre. */
@@ -49,14 +70,15 @@
 
   function set(value: number): void {
     const next = Math.min(1, Math.max(0, value));
-    if (sending) mixer.setSendLevel(channel.id, bus!, next);
-    else mixer.setFader(channel.id, next);
+    if (!sending) mixer.setFader(channel.id, next);
+    else if (to!.kind === "bus") mixer.setSendLevel(channel.id, to!.n, next);
+    else mixer.setFxSendLevel(channel.id, to!.n, next);
   }
 
   /** Lo que se esta arrastrando, para que la mesa no lo pise. */
   function dragging(on: boolean): void {
-    const control = sending ? "send" : "fader";
-    const id = sending ? `${channel.id}:${bus}` : channel.id;
+    const control = !sending ? "fader" : to!.kind === "bus" ? "send" : "fxsend";
+    const id = sending ? `${channel.id}:${to!.n}` : channel.id;
     if (on) mixer.beginDrag(control, id);
     else mixer.endDrag(control, id);
   }

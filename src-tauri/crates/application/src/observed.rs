@@ -8,7 +8,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, Mute, Pan, SendTap, INPUT_CHANNELS,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, FxId, Gain, Mute, Pan, SendTap,
+    INPUT_CHANNELS,
 };
 
 use crate::{MixerEvent, MixerPort, PortError};
@@ -167,6 +168,37 @@ impl<M: MixerPort> MixerPort for Observed<M> {
 
     async fn get_send_tap(&self, channel: ChannelId, bus: BusId) -> Result<SendTap, PortError> {
         self.inner.get_send_tap(channel, bus).await
+    }
+
+    async fn set_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    ) -> Result<(), PortError> {
+        let result = self.inner.set_fx_send_level(channel, fx, level).await;
+        self.done(
+            result,
+            MixerEvent::FxSendLevelChanged { channel, fx, level },
+        )
+    }
+
+    async fn get_fx_send_level(&self, channel: ChannelId, fx: FxId) -> Result<Fader, PortError> {
+        self.inner.get_fx_send_level(channel, fx).await
+    }
+
+    async fn set_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    ) -> Result<(), PortError> {
+        let result = self.inner.set_fx_send_tap(channel, fx, tap).await;
+        self.done(result, MixerEvent::FxSendTapChanged { channel, fx, tap })
+    }
+
+    async fn get_fx_send_tap(&self, channel: ChannelId, fx: FxId) -> Result<SendTap, PortError> {
+        self.inner.get_fx_send_tap(channel, fx).await
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

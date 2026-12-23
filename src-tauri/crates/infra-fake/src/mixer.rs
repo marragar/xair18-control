@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, Mute, Pan, SendTap};
+use xair_domain::{
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, FxId, Gain, Mute, Pan, SendTap,
+};
 
 #[derive(Debug, Default)]
 struct State {
@@ -18,6 +20,8 @@ struct State {
     phantoms: HashSet<ChannelId>,
     send_levels: HashMap<(ChannelId, BusId), Fader>,
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
+    fx_send_levels: HashMap<(ChannelId, FxId), Fader>,
+    fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -297,6 +301,50 @@ impl MixerPort for FakeMixer {
         Ok(state
             .send_taps
             .get(&(channel, bus))
+            .copied()
+            .unwrap_or_default())
+    }
+
+    async fn set_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.fx_send_levels.insert((channel, fx), level);
+        Ok(())
+    }
+
+    async fn get_fx_send_level(&self, channel: ChannelId, fx: FxId) -> Result<Fader, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .fx_send_levels
+            .get(&(channel, fx))
+            .copied()
+            .unwrap_or(Fader::MIN))
+    }
+
+    async fn set_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.fx_send_taps.insert((channel, fx), tap);
+        Ok(())
+    }
+
+    async fn get_fx_send_tap(&self, channel: ChannelId, fx: FxId) -> Result<SendTap, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .fx_send_taps
+            .get(&(channel, fx))
             .copied()
             .unwrap_or_default())
     }
