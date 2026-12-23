@@ -46,7 +46,7 @@ Igual que `/xremote`, la suscripcion caduca (el documento oficial da 10 s para
 ## Como lo usa la app (spec 030)
 
 Pide solo los bloques que se estan viendo, con `/meters ,s "/meters/N"`, los
-renueva cada 8 s y, si uno deja de llegar durante 1 s, lo vuelve a pedir. Todo
+renueva cada 8 s, con 30 ms entre peticiones, y si uno deja de llegar durante 1 s, lo vuelve a pedir. Todo
 esto son **suposiciones sin probar con la mesa**:
 
 - El bloque empieza por el entero de tamano. El orden de bytes se deduce de el:

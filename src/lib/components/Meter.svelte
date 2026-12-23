@@ -64,7 +64,6 @@
     height: 100%;
     /* Amarillo desde -12 dB: el 20 % de arriba. Lo que falta se recorta. */
     background: linear-gradient(var(--am) 20%, var(--ok) 20%);
-    transition: clip-path 60ms linear;
   }
   s {
     position: absolute;

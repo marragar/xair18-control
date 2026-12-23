@@ -193,3 +193,28 @@ async fn meters_are_asked_again_when_nothing_arrives() {
     assert_eq!(frame.block, MeterBlock::Strips);
     assert_eq!(frame.readings[0].levels[0].db(), -12.0);
 }
+
+/// La mesa descarta mensajes en rafaga: si los bloques se piden todos seguidos,
+/// alguno no llegaria nunca.
+#[tokio::test]
+async fn meter_blocks_are_not_asked_in_a_burst() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mixer = OscMixer::connect(socket.local_addr().unwrap())
+        .await
+        .unwrap();
+    let arrivals = tokio::spawn(async move {
+        let mut buf = [0_u8; 1024];
+        let mut times = Vec::new();
+        for _ in MeterBlock::ALL {
+            socket.recv_from(&mut buf).await.unwrap();
+            times.push(std::time::Instant::now());
+        }
+        times
+    });
+
+    mixer.watch_meters(MeterBlock::ALL.to_vec()).await.unwrap();
+
+    for pair in arrivals.await.unwrap().windows(2) {
+        assert!(pair[1] - pair[0] >= Duration::from_millis(10));
+    }
+}

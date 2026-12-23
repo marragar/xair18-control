@@ -17,6 +17,8 @@ use crate::{codec, io_err, KEEPALIVE_INTERVAL};
 /// haberse perdido el paquete o caducado antes de lo que creemos.
 const SILENCE: Duration = Duration::from_secs(1);
 const CHECK_INTERVAL: Duration = Duration::from_millis(250);
+/// Pausa tras cada peticion: la mesa descarta los mensajes en rafaga.
+const GAP: Duration = Duration::from_millis(30);
 
 const fn address(block: MeterBlock) -> &'static str {
     match block {
@@ -47,6 +49,7 @@ pub(crate) fn split_datagram(bytes: &[u8]) -> Option<(MeterBlock, &[u8])> {
 pub(crate) async fn subscribe(socket: &UdpSocket, block: MeterBlock) -> Result<(), PortError> {
     let bytes = codec::encode("/meters", vec![OscType::String(address(block).to_owned())])?;
     socket.send(&bytes).await.map_err(io_err)?;
+    tokio::time::sleep(GAP).await;
     Ok(())
 }
 
