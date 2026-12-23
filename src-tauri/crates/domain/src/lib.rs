@@ -13,6 +13,7 @@ mod mixer;
 mod mute;
 mod name;
 mod pan;
+mod param;
 mod send;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
@@ -25,4 +26,5 @@ pub use mixer::MixerInfo;
 pub use mute::Mute;
 pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
 pub use pan::Pan;
+pub use param::{Param, ParamBlock, Scale, Setting};
 pub use send::{BusId, SendTap};

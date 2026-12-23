@@ -5,7 +5,8 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap, CHANNEL_NAME_MAX_CHARS,
+    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, Param, SendTap, Setting,
+    CHANNEL_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -179,6 +180,34 @@ pub(crate) fn parse_tap(msg: &OscMessage) -> Result<SendTap, PortError> {
     })
 }
 
+/// Lo continuo viaja como posicion `0.0..=1.0`; lo demas, como entero.
+pub(crate) fn setting_arg(setting: Setting) -> OscType {
+    if setting.param().scale().is_discrete() {
+        // Los valores son indices pequenos: la conversion es exacta.
+        #[allow(clippy::cast_possible_truncation)]
+        OscType::Int(setting.value() as i32)
+    } else {
+        OscType::Float(setting.position())
+    }
+}
+
+pub(crate) fn parse_setting(param: Param, msg: &OscMessage) -> Result<Setting, PortError> {
+    let setting = match (msg.args.first(), param.scale().is_discrete()) {
+        (Some(OscType::Int(v)), true) => {
+            u8::try_from(*v).ok().map(|v| Setting::new(param, v.into()))
+        }
+        (Some(OscType::Float(v)), false) => Some(Setting::at(param, *v)),
+        _ => None,
+    };
+    match setting {
+        Some(Ok(setting)) => Ok(setting),
+        _ => Err(PortError::Protocol(format!(
+            "unexpected payload on {}: {:?}",
+            msg.addr, msg.args
+        ))),
+    }
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
@@ -218,6 +247,11 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             }
             _ => None,
         };
+    }
+    if let Some((channel, param)) = address::parse_param(&msg.addr) {
+        return parse_setting(param, msg)
+            .ok()
+            .map(|setting| MixerEvent::ParamChanged { channel, setting });
     }
     let (channel, param) = address::parse(&msg.addr)?;
     match param {
@@ -325,5 +359,25 @@ mod tests {
             None
         );
         assert_eq!(to_event(&msg("/xinfo", vec![])), None);
+    }
+
+    #[test]
+    fn params_travel_as_position_or_index() {
+        let channel = ChannelId::input(5).unwrap();
+        let trim = Setting::new(Param::UsbTrim, 9.0).unwrap();
+        let on = Setting::new(Param::LowCutOn, 1.0).unwrap();
+        assert_eq!(setting_arg(trim), OscType::Float(0.75));
+        assert_eq!(setting_arg(on), OscType::Int(1));
+        for (addr, setting) in [("rtntrim", trim), ("hpon", on)] {
+            let incoming = msg(&format!("/ch/05/preamp/{addr}"), vec![setting_arg(setting)]);
+            assert_eq!(
+                to_event(&incoming),
+                Some(MixerEvent::ParamChanged { channel, setting })
+            );
+        }
+        // Tipo equivocado o fuera de la lista.
+        for arg in [OscType::Float(1.0), OscType::Int(2), OscType::Int(-1)] {
+            assert!(parse_setting(Param::LowCutOn, &msg("/x", vec![arg])).is_err());
+        }
     }
 }

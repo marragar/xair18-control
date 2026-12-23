@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, SendTap,
+    Mute, Pan, Param, SendTap, Setting,
 };
 
 use crate::address::{self, ChannelParam};
@@ -325,6 +325,19 @@ impl MixerPort for OscMixer {
     async fn get_send_tap(&self, channel: ChannelId, bus: BusId) -> Result<SendTap, PortError> {
         let reply = self.query(&address::send(channel, bus, "tap")).await?;
         codec::parse_tap(&reply)
+    }
+
+    async fn set_param(&self, channel: ChannelId, setting: Setting) -> Result<(), PortError> {
+        self.send(
+            &address::param(channel, setting.param()),
+            vec![codec::setting_arg(setting)],
+        )
+        .await
+    }
+
+    async fn get_param(&self, channel: ChannelId, param: Param) -> Result<Setting, PortError> {
+        let reply = self.query(&address::param(channel, param)).await?;
+        codec::parse_setting(param, &reply)
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

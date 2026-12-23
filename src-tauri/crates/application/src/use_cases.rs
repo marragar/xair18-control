@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MeterBlock, MeterFrame,
-    MixerInfo, Mute, Pan, SendTap, BUSES,
+    MixerInfo, Mute, Pan, Param, ParamBlock, SendTap, Setting, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -530,5 +530,68 @@ impl<M: MixerPort> NextMeters<M> {
 
     pub async fn execute(&self) -> Result<MeterFrame, AppError> {
         Ok(self.mixer.next_meters().await?)
+    }
+}
+
+/// Spec: `specs/022-low-cut`.
+#[derive(Debug)]
+pub struct SetParam<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetParam<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, setting: Setting) -> Result<(), AppError> {
+        if !Param::all(channel).contains(&setting.param()) {
+            return Err(AppError::InvalidInput("this strip has no such parameter"));
+        }
+        self.mixer.set_param(channel, setting).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/022-low-cut`. Los parametros se leen cuando se van a ver.
+#[derive(Debug)]
+pub struct GetParams<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetParams<M> {
+    /// Parametros sin respuesta tras los que se deja de preguntar: cada uno
+    /// cuesta mas de un segundo.
+    const MAX_MISSING: usize = 2;
+
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Los de un bloque de la tira. Las direcciones no estan todas comprobadas:
+    /// lo que la mesa no conteste se omite. Si no contesta a nada, es un error.
+    pub async fn execute(
+        &self,
+        channel: ChannelId,
+        block: ParamBlock,
+    ) -> Result<Vec<Setting>, AppError> {
+        let mut out = Vec::new();
+        let mut missing = 0;
+        for param in Param::in_block(channel, block) {
+            match self.mixer.get_param(channel, param).await {
+                Ok(setting) => out.push(setting),
+                Err(PortError::Timeout) => {
+                    missing += 1;
+                    if missing >= Self::MAX_MISSING {
+                        break;
+                    }
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        if out.is_empty() && missing > 0 {
+            return Err(PortError::Timeout.into());
+        }
+        Ok(out)
     }
 }

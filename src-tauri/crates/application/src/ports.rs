@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, SendTap,
+    Mute, Pan, Param, SendTap, Setting,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -93,6 +93,10 @@ pub enum MixerEvent {
         channel: ChannelId,
         bus: BusId,
         tap: SendTap,
+    },
+    ParamChanged {
+        channel: ChannelId,
+        setting: Setting,
     },
 }
 
@@ -219,6 +223,20 @@ pub trait MixerPort: Send + Sync {
         channel: ChannelId,
         bus: BusId,
     ) -> impl Future<Output = Result<SendTap, PortError>> + Send;
+
+    /// Parametro de procesado de una tira. Los que tiene cada tira los dice
+    /// [`Param::in_block`].
+    fn set_param(
+        &self,
+        channel: ChannelId,
+        setting: Setting,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_param(
+        &self,
+        channel: ChannelId,
+        param: Param,
+    ) -> impl Future<Output = Result<Setting, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

@@ -51,6 +51,21 @@ export interface Meters {
   levels: Record<string, number[]>;
 }
 
+/** Bloque de parametros de procesado de una tira (spec 022). */
+export type ParamBlock = "preamp";
+
+/** Valor de un parametro de procesado. */
+export interface Setting {
+  /** Por ejemplo `lowcut.freq`. */
+  param: string;
+  /** En su unidad: dB, Hz, ms, indice de una lista o 0/1. */
+  value: number;
+  /** Posicion 0..1 en el recorrido del control. */
+  position: number;
+  min: number;
+  max: number;
+}
+
 export type MixerEvent =
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }
@@ -62,4 +77,5 @@ export type MixerEvent =
   | { kind: "gain"; id: string; gain: number }
   | { kind: "phantom"; id: string; on: boolean }
   | { kind: "send"; id: string; bus: number; level: number; db: number | null }
-  | { kind: "tap"; id: string; bus: number; tap: number };
+  | { kind: "tap"; id: string; bus: number; tap: number }
+  | ({ kind: "param"; id: string } & Setting);

@@ -7,11 +7,12 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use tauri::{AppHandle, State};
-use xair_domain::{BusId, Fader};
+use xair_domain::{BusId, Fader, Setting};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
-    finite_db, parse_block, parse_strip, strip_id, ChannelStateDto, MixerInfoDto, SendDto,
+    finite_db, parse_block, parse_param, parse_param_block, parse_strip, strip_id, ChannelStateDto,
+    MixerInfoDto, SendDto, SettingDto,
 };
 use crate::state::{AppState, Session};
 
@@ -236,4 +237,61 @@ pub async fn watch_meters(state: State<'_, AppState>, blocks: Vec<String>) -> Cm
         .map(|id| parse_block(id))
         .collect::<CmdResult<_>>()?;
     session.watch_meters.execute(blocks).await.map_err(msg)
+}
+
+/// Spec 022. Los parametros de un bloque de la tira.
+#[tauri::command]
+pub async fn get_params(
+    state: State<'_, AppState>,
+    id: String,
+    block: String,
+) -> CmdResult<Vec<SettingDto>> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let block = parse_param_block(&block)?;
+    let settings = session
+        .get_params
+        .execute(channel, block)
+        .await
+        .map_err(msg)?;
+    Ok(settings.into_iter().map(SettingDto::from).collect())
+}
+
+/// Spec 022. `value` en la unidad del parametro. Devuelve lo que se ha enviado,
+/// redondeado al paso de la mesa.
+#[tauri::command]
+pub async fn set_param(
+    state: State<'_, AppState>,
+    id: String,
+    param: String,
+    value: f32,
+) -> CmdResult<SettingDto> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let setting = Setting::new(parse_param(channel, &param)?, value).map_err(msg)?;
+    session
+        .set_param
+        .execute(channel, setting)
+        .await
+        .map_err(msg)?;
+    Ok(setting.into())
+}
+
+/// Spec 022. Como `set_param`, con la posicion `0.0..=1.0` del control.
+#[tauri::command]
+pub async fn set_param_position(
+    state: State<'_, AppState>,
+    id: String,
+    param: String,
+    position: f32,
+) -> CmdResult<SettingDto> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let setting = Setting::at(parse_param(channel, &param)?, position).map_err(msg)?;
+    session
+        .set_param
+        .execute(channel, setting)
+        .await
+        .map_err(msg)?;
+    Ok(setting.into())
 }

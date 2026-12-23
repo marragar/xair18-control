@@ -9,6 +9,7 @@
     label,
     valueText,
     hue = "var(--ac)",
+    home = 0.75,
     onchange,
     ondrag,
   }: {
@@ -17,12 +18,13 @@
     label: string;
     valueText: string;
     hue?: string;
+    /** A donde va el doble toque (0 dB en la curva del fader); null = a ninguna parte. */
+    home?: number | null;
     onchange: (value: number) => void;
     /** true al agarrar, false al soltar. */
     ondrag: (dragging: boolean) => void;
   } = $props();
 
-  const ZERO_DB = 0.75;
   const THRESHOLD = 4;
   const DOUBLE_TAP_MS = 350;
 
@@ -61,13 +63,17 @@
     const tapped = !drag.moved && event.type === "pointerup";
     drag = null;
     ondrag(false);
-    if (!tapped || !settings.values.doubleTapZero) return;
+    if (!tapped) return;
     if (event.timeStamp - lastTap < DOUBLE_TAP_MS) {
       lastTap = -DOUBLE_TAP_MS;
-      set(ZERO_DB);
+      goHome();
     } else {
       lastTap = event.timeStamp;
     }
+  }
+
+  function goHome(): void {
+    if (settings.values.doubleTapZero && home !== null) set(home);
   }
 
   function arrows(event: KeyboardEvent): void {
@@ -93,7 +99,7 @@
     aria-valuetext={valueText}
     oninput={(e) => set(e.currentTarget.valueAsNumber)}
     onkeydown={arrows}
-    ondblclick={() => settings.values.doubleTapZero && set(ZERO_DB)}
+    ondblclick={goHome}
     onpointerdown={() => ondrag(true)}
     onpointerup={() => ondrag(false)}
     onpointercancel={() => ondrag(false)}

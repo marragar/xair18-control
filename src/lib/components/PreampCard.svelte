@@ -1,10 +1,18 @@
 <script lang="ts">
-  // Spec 015: ganancia de preamp y 48 V de una entrada.
+  // Specs 015 y 022: ganancia de preamp y 48 V de una entrada, y lo que hace la
+  // tira con la senal al entrar: low-cut, trim y polaridad.
+  import { untrack } from "svelte";
   import { mixer } from "../stores/mixer.svelte";
+  import { params } from "../stores/params.svelte";
   import { settings } from "../stores/settings.svelte";
   import type { ChannelState } from "../types";
+  import ParamSlider from "./ParamSlider.svelte";
+  import ParamSwitch from "./ParamSwitch.svelte";
 
   let { channel }: { channel: ChannelState } = $props();
+
+  // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
+  untrack(() => void params.load(channel.id, "preamp"));
 
   let asking = $state(false);
   const gain = $derived(channel.gain ?? 0);
@@ -73,6 +81,26 @@
       </div>
     {/if}
   {/if}
+
+  <div class="strip-params">
+    <ParamSwitch id={channel.id} param="lowcut.on" label="Low-cut" />
+    <ParamSlider
+      id={channel.id}
+      param="lowcut.freq"
+      label="Frecuencia del low-cut"
+      unit="Hz"
+      disabled={!params.get(channel.id, "lowcut.on")?.value}
+    />
+    <ParamSwitch
+      id={channel.id}
+      param="polarity"
+      label="Polaridad"
+      on="invertida"
+      off="normal"
+    />
+    <ParamSlider id={channel.id} param="usb.trim" label="Trim de USB" unit="dB" home={0.5} />
+    <p class="muted-text">El trim solo afecta a la señal que llega por USB.</p>
+  </div>
 </div>
 
 <style>
@@ -112,6 +140,17 @@
     background: var(--am);
     color: var(--am-ink);
     font-weight: 600;
+  }
+  .strip-params {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    width: 100%;
+    padding-top: 14px;
+    border-top: 1px solid var(--ln);
+  }
+  .strip-params > :global(.param) {
+    width: 100%;
   }
   .ask {
     display: grid;

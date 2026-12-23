@@ -40,6 +40,9 @@ pub fn run() {
             commands::set_send_level,
             commands::set_send_tap,
             commands::watch_meters,
+            commands::get_params,
+            commands::set_param,
+            commands::set_param_position,
         ])
         .run(tauri::generate_context!());
 

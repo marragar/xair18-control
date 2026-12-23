@@ -1,0 +1,217 @@
+//! Parametros de procesado de una tira (specs 022 a 025): cuales hay, en que
+//! rango y con que escala. Ver `docs/knowledge/protocol/channel-processing.md`
+//! y `docs/adr/0007-parametros-genericos.md`.
+
+use crate::{ChannelId, ChannelKind, DomainError};
+
+/// Como se reparte el recorrido `0.0..=1.0` de la mesa entre los valores.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Scale {
+    /// `step` es el paso de la mesa: los valores se redondean a el.
+    Linear { min: f32, max: f32, step: f32 },
+    /// Logaritmica de `from` (posicion 0) a `to` (posicion 1). Puede ir al reves.
+    Log { from: f32, to: f32 },
+    /// Una opcion de una lista: `0..count`.
+    Choice { count: u8 },
+    /// 0 o 1.
+    Switch,
+}
+
+impl Scale {
+    pub fn min(self) -> f32 {
+        match self {
+            Self::Linear { min, .. } => min,
+            Self::Log { from, to } => from.min(to),
+            Self::Choice { .. } | Self::Switch => 0.0,
+        }
+    }
+
+    pub fn max(self) -> f32 {
+        match self {
+            Self::Linear { max, .. } => max,
+            Self::Log { from, to } => from.max(to),
+            Self::Choice { count } => f32::from(count.saturating_sub(1)),
+            Self::Switch => 1.0,
+        }
+    }
+
+    /// Si el valor viaja como entero (opciones e interruptores).
+    pub const fn is_discrete(self) -> bool {
+        matches!(self, Self::Choice { .. } | Self::Switch)
+    }
+
+    fn value_at(self, position: f32) -> f32 {
+        match self {
+            Self::Log { from, to } => from * (to / from).powf(position),
+            _ => self.min() + (self.max() - self.min()) * position,
+        }
+    }
+
+    fn position_of(self, value: f32) -> f32 {
+        let position = match self {
+            Self::Log { from, to } => (value / from).ln() / (to / from).ln(),
+            _ => (value - self.min()) / (self.max() - self.min()),
+        };
+        position.clamp(0.0, 1.0)
+    }
+
+    fn rounded(self, value: f32) -> f32 {
+        match self {
+            Self::Linear { min, step, .. } => min + ((value - min) / step).round() * step,
+            Self::Log { .. } => value,
+            Self::Choice { .. } | Self::Switch => value.round(),
+        }
+    }
+}
+
+/// Grupo de parametros que se ve y se lee junto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ParamBlock {
+    /// Low-cut, trim de USB y polaridad. La ganancia va aparte ([`crate::Gain`]):
+    /// es del previo fisico, no de la tira.
+    Preamp,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Param {
+    LowCutOn,
+    /// Hz.
+    LowCutFrequency,
+    /// dB. Solo actua si la tira escucha el USB.
+    UsbTrim,
+    PolarityInverted,
+}
+
+impl Param {
+    pub const fn scale(self) -> Scale {
+        match self {
+            Self::LowCutOn | Self::PolarityInverted => Scale::Switch,
+            Self::LowCutFrequency => Scale::Log {
+                from: 20.0,
+                to: 400.0,
+            },
+            Self::UsbTrim => Scale::Linear {
+                min: -18.0,
+                max: 18.0,
+                step: 0.25,
+            },
+        }
+    }
+
+    /// Los parametros de `block` que tiene la tira. Vacio si no tiene el bloque.
+    pub fn in_block(channel: ChannelId, block: ParamBlock) -> Vec<Self> {
+        match (block, channel.kind()) {
+            (ParamBlock::Preamp, ChannelKind::Input(_)) => vec![
+                Self::LowCutOn,
+                Self::LowCutFrequency,
+                Self::UsbTrim,
+                Self::PolarityInverted,
+            ],
+            (ParamBlock::Preamp, _) => Vec::new(),
+        }
+    }
+
+    /// Todos los de la tira.
+    pub fn all(channel: ChannelId) -> Vec<Self> {
+        ParamBlock::ALL
+            .into_iter()
+            .flat_map(|block| Self::in_block(channel, block))
+            .collect()
+    }
+}
+
+impl ParamBlock {
+    pub const ALL: [Self; 1] = [Self::Preamp];
+}
+
+/// Un parametro con un valor valido, en su unidad (dB, Hz, ms, indice...).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Setting {
+    param: Param,
+    value: f32,
+}
+
+impl Setting {
+    /// Redondea al paso de la mesa. Fuera de rango o NaN es error.
+    pub fn new(param: Param, value: f32) -> Result<Self, DomainError> {
+        let scale = param.scale();
+        if (scale.min()..=scale.max()).contains(&value) {
+            Ok(Self {
+                param,
+                value: scale.rounded(value),
+            })
+        } else {
+            Err(DomainError::InvalidParam(value))
+        }
+    }
+
+    /// Desde la posicion `0.0..=1.0` del recorrido.
+    pub fn at(param: Param, position: f32) -> Result<Self, DomainError> {
+        if !(0.0..=1.0).contains(&position) {
+            return Err(DomainError::InvalidParam(position));
+        }
+        let scale = param.scale();
+        // Los extremos de una escala logaritmica pueden salirse por redondeo.
+        let value = scale.value_at(position).clamp(scale.min(), scale.max());
+        Self::new(param, value)
+    }
+
+    pub const fn param(self) -> Param {
+        self.param
+    }
+
+    pub const fn value(self) -> f32 {
+        self.value
+    }
+
+    pub fn position(self) -> f32 {
+        self.param.scale().position_of(self.value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(param: Param, position: f32) -> f32 {
+        Setting::at(param, position).unwrap().value()
+    }
+
+    #[test]
+    fn low_cut_matches_what_was_read_from_the_mixer() {
+        // 0.53 se veia como 98-100 Hz en Mixing Station.
+        let hz = value(Param::LowCutFrequency, 0.53);
+        assert!((97.0..101.0).contains(&hz), "{hz}");
+        assert_eq!(value(Param::LowCutFrequency, 0.0), 20.0);
+        assert_eq!(value(Param::LowCutFrequency, 1.0), 400.0);
+    }
+
+    #[test]
+    fn half_way_of_the_trim_is_zero() {
+        assert_eq!(value(Param::UsbTrim, 0.5), 0.0);
+        assert_eq!(Setting::new(Param::UsbTrim, 1.13).unwrap().value(), 1.25);
+    }
+
+    #[test]
+    fn every_param_round_trips_and_rejects_bad_values() {
+        for param in Param::all(ChannelId::input(1).unwrap()) {
+            for position in [0.0, 0.25, 0.5, 1.0] {
+                let setting = Setting::at(param, position).unwrap();
+                let again = Setting::at(param, setting.position()).unwrap();
+                let error = (again.value() - setting.value()).abs();
+                assert!(error <= setting.value().abs() * 1e-4, "{param:?}");
+            }
+            assert!(Setting::at(param, 1.1).is_err());
+            assert!(Setting::at(param, f32::NAN).is_err());
+            assert!(Setting::new(param, f32::NAN).is_err());
+            assert!(Setting::new(param, param.scale().max() + 1.0).is_err());
+        }
+    }
+
+    #[test]
+    fn only_inputs_have_preamp_params() {
+        let of = |channel| Param::in_block(channel, ParamBlock::Preamp).len();
+        assert_eq!(of(ChannelId::input(1).unwrap()), 4);
+        assert_eq!(of(ChannelId::main()), 0);
+    }
+}

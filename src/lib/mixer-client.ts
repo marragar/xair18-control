@@ -3,7 +3,16 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ChannelState, MeterBlock, Meters, MixerEvent, MixerInfo, SendState } from "./types";
+import type {
+  ChannelState,
+  MeterBlock,
+  Meters,
+  MixerEvent,
+  MixerInfo,
+  ParamBlock,
+  SendState,
+  Setting,
+} from "./types";
 
 export type { UnlistenFn };
 
@@ -94,6 +103,20 @@ export const mixerClient = {
 
   onMeters(handler: (meters: Meters) => void): Promise<UnlistenFn> {
     return listen<Meters>(METERS_EVENT, (e) => handler(e.payload));
+  },
+
+  getParams(id: string, block: ParamBlock): Promise<Setting[]> {
+    return invoke("get_params", { id, block });
+  },
+
+  /** Valor en la unidad del parametro. Devuelve lo enviado, ya redondeado. */
+  setParam(id: string, param: string, value: number): Promise<Setting> {
+    return invoke("set_param", { id, param, value });
+  },
+
+  /** Como `setParam`, con la posicion 0..1 del control. */
+  setParamPosition(id: string, param: string, position: number): Promise<Setting> {
+    return invoke("set_param_position", { id, param, position });
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

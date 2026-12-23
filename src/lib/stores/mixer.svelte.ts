@@ -1,5 +1,6 @@
 // Estado de la conexion y de las tiras (specs 002 y 012).
 
+import { LatestSender } from "../latest";
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
 import type { ChannelState, MixerEvent, MixerInfo, SendState } from "../types";
 
@@ -20,9 +21,7 @@ class MixerStore {
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
-  /** Envios continuos en curso por clave y ultimo envio pendiente. */
-  #inFlight = new Set<string>();
-  #pending = new Map<string, () => Promise<void>>();
+  #sender = new LatestSender((e) => (this.error = errorMessage(e)));
   #unlisten: UnlistenFn | null = null;
 
   async connect(info: MixerInfo): Promise<void> {
@@ -208,28 +207,9 @@ class MixerStore {
     }
   }
 
-  /**
-   * Para controles que se arrastran: si ya hay un envio en curso con la misma
-   * clave, solo se guarda el ultimo (sin cola).
-   */
-  async #latest(key: string, send: () => Promise<void>): Promise<void> {
-    if (this.#inFlight.has(key)) {
-      this.#pending.set(key, send);
-      return;
-    }
-    this.#inFlight.add(key);
-    try {
-      await send();
-    } catch (e) {
-      this.error = errorMessage(e);
-    } finally {
-      this.#inFlight.delete(key);
-    }
-    const next = this.#pending.get(key);
-    if (next) {
-      this.#pending.delete(key);
-      await this.#latest(key, next);
-    }
+  /** Para controles que se arrastran: sin cola, solo se manda lo ultimo. */
+  #latest(key: string, send: () => Promise<void>): Promise<void> {
+    return this.#sender.send(key, send);
   }
 
   #apply(event: MixerEvent): void {

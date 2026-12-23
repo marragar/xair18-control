@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use xair_application::{ChannelSnapshot, MixerEvent, SendState};
 use xair_domain::{
-    ChannelId, ChannelKind, Fader, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan,
+    ChannelId, ChannelKind, Fader, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan, Param,
+    ParamBlock, Setting,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -111,6 +112,55 @@ impl From<&SendState> for SendDto {
     }
 }
 
+pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
+    match id {
+        "preamp" => Ok(ParamBlock::Preamp),
+        _ => Err(format!("bloque de parametros desconocido: {id}")),
+    }
+}
+
+/// Nombre de un parametro en el frontend.
+fn param_id(param: Param) -> &'static str {
+    match param {
+        Param::LowCutOn => "lowcut.on",
+        Param::LowCutFrequency => "lowcut.freq",
+        Param::UsbTrim => "usb.trim",
+        Param::PolarityInverted => "polarity",
+    }
+}
+
+pub fn parse_param(channel: ChannelId, id: &str) -> Result<Param, String> {
+    Param::all(channel)
+        .into_iter()
+        .find(|p| param_id(*p) == id)
+        .ok_or_else(|| format!("{channel} no tiene el parametro {id}"))
+}
+
+/// Valor de un parametro de procesado (spec 022).
+#[derive(Debug, Clone, Serialize)]
+pub struct SettingDto {
+    pub param: &'static str,
+    /// En su unidad: dB, Hz, ms, indice de una lista o 0/1.
+    pub value: f32,
+    /// Posicion `0.0..=1.0` en el recorrido del control.
+    pub position: f32,
+    pub min: f32,
+    pub max: f32,
+}
+
+impl From<Setting> for SettingDto {
+    fn from(setting: Setting) -> Self {
+        let scale = setting.param().scale();
+        Self {
+            param: param_id(setting.param()),
+            value: setting.value(),
+            position: setting.position(),
+            min: scale.min(),
+            max: scale.max(),
+        }
+    }
+}
+
 /// Evento para el frontend. JSON: `{ "kind": "fader", "id": "ch1", ... }`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -163,6 +213,11 @@ pub enum MixerEventDto {
         id: String,
         bus: u8,
         tap: u8,
+    },
+    Param {
+        id: String,
+        #[serde(flatten)]
+        setting: SettingDto,
     },
 }
 
@@ -220,6 +275,10 @@ impl MixerEventDto {
                 id: strip_id(channel),
                 bus: bus.number(),
                 tap: tap.index(),
+            },
+            MixerEvent::ParamChanged { channel, setting } => Self::Param {
+                id: strip_id(channel),
+                setting: SettingDto::from(setting),
             },
         }
     }
@@ -286,4 +345,35 @@ impl From<&MeterFrame> for MetersDto {
 pub fn finite_db(fader: Fader) -> Option<f32> {
     let db = fader.to_db();
     db.is_finite().then_some(db)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn param_event_is_flat_as_the_frontend_expects() {
+        let event = MixerEvent::ParamChanged {
+            channel: ChannelId::main(),
+            setting: Setting::new(Param::LowCutOn, 1.0).unwrap(),
+        };
+        let json = serde_json::to_value(MixerEventDto::from_event(&event)).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "kind": "param", "id": "lr", "param": "lowcut.on",
+                "value": 1.0, "position": 1.0, "min": 0.0, "max": 1.0,
+            })
+        );
+    }
+
+    #[test]
+    fn param_names_are_unique_and_found() {
+        for channel in ChannelId::strips() {
+            for param in Param::all(channel) {
+                assert_eq!(parse_param(channel, param_id(param)), Ok(param));
+            }
+        }
+    }
 }

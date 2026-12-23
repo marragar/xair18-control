@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+* **Update**: listas y pasos de [procesado de canal](/protocol/channel-processing.md) y tablas de fuentes de [routing](/protocol/routing.md), de un programa de la comunidad. El orden de los modos del gate no coincide entre fuentes.
+* **Update**: la app lee y cambia low-cut, trim de USB y polaridad (spec 022). Sin probar con la mesa.
 * **Update**: la app pide y descifra `/meters/1`, `/2`, `/3` y `/5` ([medidores](/protocol/meters.md), specs 030 a 033). Orden de bytes, de aux y de retornos sin verificar. `sniff --meters N` los ensena.
 * **Envios** (spec 027): la app lee y escribe `/{ch,rtn}/.../mix/01..06/level` y `/tap`. En retornos y aux, por analogia: sin verificar ([procesado de canal](/protocol/channel-processing.md)).
 * **Update**: la app lee y cambia `/headamp/NN/{gain,phantom}` (spec 015) suponiendo `insrc` = canal - 1. Sin probar con la mesa.

@@ -7,14 +7,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetSends,
-    GetStrips, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
-    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom,
+    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetParams,
+    GetSends, GetStrips, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
+    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom,
     SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MeterLevel,
-    MixerInfo, Mute, Pan, SendTap,
+    MixerInfo, Mute, Pan, Param, ParamBlock, SendTap, Setting,
 };
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
@@ -418,4 +418,48 @@ async fn meters_arrive_only_while_watched() {
 
     watch.execute(vec![]).await.unwrap();
     assert!(mixer.watched_meters().is_empty());
+}
+
+#[tokio::test]
+async fn params_are_written_and_read_by_block() {
+    let mixer = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(3).unwrap();
+    let freq = Setting::new(Param::LowCutFrequency, 80.0).unwrap();
+
+    SetParam::new(Arc::clone(&mixer))
+        .execute(ch, freq)
+        .await
+        .unwrap();
+    let read = GetParams::new(mixer)
+        .execute(ch, ParamBlock::Preamp)
+        .await
+        .unwrap();
+
+    assert_eq!(read.len(), 4);
+    assert!(read.contains(&freq));
+}
+
+#[tokio::test]
+async fn a_strip_without_the_param_rejects_it() {
+    let mixer = Arc::new(FakeMixer::new());
+    let on = Setting::new(Param::LowCutOn, 1.0).unwrap();
+    let result = SetParam::new(mixer).execute(ChannelId::main(), on).await;
+    assert!(matches!(result, Err(AppError::InvalidInput(_))));
+}
+
+#[tokio::test]
+async fn params_without_answer_are_skipped() {
+    let mixer = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(1).unwrap();
+    let get = GetParams::new(Arc::clone(&mixer));
+
+    mixer.simulate_missing_param(Param::UsbTrim);
+    let read = get.execute(ch, ParamBlock::Preamp).await.unwrap();
+    assert_eq!(read.len(), 3);
+
+    for param in Param::in_block(ch, ParamBlock::Preamp) {
+        mixer.simulate_missing_param(param);
+    }
+    let result = get.execute(ch, ParamBlock::Preamp).await;
+    assert_eq!(result, Err(AppError::Port(PortError::Timeout)));
 }

@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind};
+use xair_domain::{BusId, ChannelId, ChannelKind, Param};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +73,31 @@ pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     }
     let channel = parse_prefix(strip).filter(|c| c.has_sends())?;
     Some((channel, BusId::new(number.parse().ok()?).ok()?, param))
+}
+
+/// Lo que va detras de la tira en la direccion de un parametro de procesado.
+const fn param_suffix(param: Param) -> &'static str {
+    match param {
+        Param::LowCutOn => "/preamp/hpon",
+        Param::LowCutFrequency => "/preamp/hpf",
+        Param::UsbTrim => "/preamp/rtntrim",
+        Param::PolarityInverted => "/preamp/invert",
+    }
+}
+
+pub(crate) fn param(channel: ChannelId, param: Param) -> String {
+    format!("{}{}", prefix(channel), param_suffix(param))
+}
+
+pub(crate) fn parse_param(addr: &str) -> Option<(ChannelId, Param)> {
+    // "/ch/01/preamp/hpf": la tira son los dos primeros tramos.
+    let end = addr.match_indices('/').nth(2)?.0;
+    let (strip, suffix) = addr.split_at(end);
+    let channel = parse_prefix(strip)?;
+    Param::all(channel)
+        .into_iter()
+        .find(|p| param_suffix(*p) == suffix)
+        .map(|p| (channel, p))
 }
 
 const SOLO_PREFIX: &str = "/-stat/solosw/";
@@ -230,6 +255,20 @@ mod tests {
         assert_eq!(parse("/rtn/5/mix/on"), None);
         assert_eq!(parse("/ch/01/config/insrc"), None);
         assert_eq!(parse("/xinfo"), None);
+    }
+
+    #[test]
+    fn param_addresses_round_trip() {
+        let ch = ChannelId::input(3).unwrap();
+        assert_eq!(param(ch, Param::LowCutFrequency), "/ch/03/preamp/hpf");
+        for channel in ChannelId::strips() {
+            for p in Param::all(channel) {
+                assert_eq!(parse_param(&param(channel, p)), Some((channel, p)));
+            }
+        }
+        assert_eq!(parse_param("/lr/preamp/hpf"), None);
+        assert_eq!(parse_param("/ch/03/preamp"), None);
+        assert_eq!(parse_param("/xinfo"), None);
     }
 
     #[test]

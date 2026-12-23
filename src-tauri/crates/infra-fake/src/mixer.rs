@@ -4,7 +4,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, Mute, Pan,
-    SendTap,
+    Param, SendTap, Setting,
 };
 
 #[derive(Debug, Default)]
@@ -21,6 +21,8 @@ struct State {
     phantoms: HashSet<ChannelId>,
     send_levels: HashMap<(ChannelId, BusId), Fader>,
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
+    params: HashMap<(ChannelId, Param), Setting>,
+    silent: HashSet<Param>,
     events: VecDeque<MixerEvent>,
     watched: Vec<MeterBlock>,
     meters: VecDeque<MeterFrame>,
@@ -117,6 +119,11 @@ impl FakeMixer {
         state
             .events
             .push_back(MixerEvent::FaderChanged { channel, fader });
+    }
+
+    /// Simula que la mesa no conoce la direccion de un parametro.
+    pub fn simulate_missing_param(&self, param: Param) {
+        self.lock().silent.insert(param);
     }
 
     /// Bloques de medidores pedidos.
@@ -317,6 +324,31 @@ impl MixerPort for FakeMixer {
             .get(&(channel, bus))
             .copied()
             .unwrap_or_default())
+    }
+
+    async fn set_param(&self, channel: ChannelId, setting: Setting) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.params.insert((channel, setting.param()), setting);
+        Ok(())
+    }
+
+    /// Por defecto, a mitad de recorrido lo continuo y a cero lo demas.
+    async fn get_param(&self, channel: ChannelId, param: Param) -> Result<Setting, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        if state.silent.contains(&param) {
+            return Err(PortError::Timeout);
+        }
+        let position = if param.scale().is_discrete() {
+            0.0
+        } else {
+            0.5
+        };
+        match state.params.get(&(channel, param)) {
+            Some(setting) => Ok(*setting),
+            None => Setting::at(param, position).map_err(|e| PortError::Protocol(e.to_string())),
+        }
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {
