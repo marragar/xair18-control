@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Spec 043: las escenas que guarda la mesa.
+  // Specs 043 y 044: las escenas que guarda la mesa.
   import { onMount } from "svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { settings } from "../stores/settings.svelte";
@@ -7,7 +7,7 @@
   /** Los que admite la mesa. */
   const MAX_NAME = 31;
 
-  let asking = $state<"load" | "save" | null>(null);
+  let asking = $state<"load" | "save" | "delete" | null>(null);
   /** Lo escrito para guardar; null = el nombre que ya tiene. */
   let typed = $state<string | null>(null);
 
@@ -16,6 +16,7 @@
   });
 
   const scene = $derived(scenes.list?.find((s) => s.number === scenes.selected));
+  const used = $derived(!!scene?.name.trim());
   const name = $derived((typed ?? scene?.name ?? "").trim());
 
   function select(number: number): void {
@@ -27,6 +28,17 @@
   function load(): void {
     asking = null;
     void scenes.load(scenes.selected);
+  }
+
+  async function rename(): Promise<void> {
+    await scenes.rename(scenes.selected, name);
+    typed = null;
+  }
+
+  function remove(): void {
+    asking = null;
+    typed = null;
+    void scenes.remove(scenes.selected);
   }
 
   async function save(): Promise<void> {
@@ -57,7 +69,7 @@
       {:else}
         <button
           class="primary"
-          disabled={!scene.name.trim() || scenes.busy !== null}
+          disabled={!used || scenes.busy !== null}
           onclick={() => (settings.values.confirmScene ? (asking = "load") : load())}
         >
           {scenes.busy === "load" ? "Cargando…" : "Cargar escena"}
@@ -75,10 +87,13 @@
           oninput={(e) => (typed = e.currentTarget.value)}
         />
       </label>
+      {#if used && name && name !== scene.name}
+        <button disabled={scenes.busy !== null} onclick={rename}>Renombrar</button>
+      {/if}
       {#if asking === "save"}
         <div class="ask" role="alertdialog" aria-label="Confirmar el guardado">
           <p>
-            {scene.name.trim()
+            {used
               ? `Se perderá lo que hay en «${scene.name}».`
               : `Se guardará en el hueco ${scene.number}, que está vacío.`}
           </p>
@@ -90,6 +105,19 @@
       {:else}
         <button disabled={!name || scenes.busy !== null} onclick={() => (asking = "save")}>
           {scenes.busy === "save" ? "Guardando…" : "Guardar aquí lo que suena"}
+        </button>
+      {/if}
+      {#if asking === "delete"}
+        <div class="ask" role="alertdialog" aria-label="Confirmar el borrado">
+          <p>Se borrará «{scene.name}» de la mesa. No se puede deshacer.</p>
+          <div class="buttons">
+            <button class="danger" onclick={remove}>Borrar</button>
+            <button onclick={() => (asking = null)}>No</button>
+          </div>
+        </div>
+      {:else if used}
+        <button disabled={scenes.busy !== null} onclick={() => (asking = "delete")}>
+          Borrar escena
         </button>
       {/if}
     </div>
@@ -207,6 +235,9 @@
     border-left: 4px solid var(--am);
     border-radius: 8px;
     background: var(--p2);
+  }
+  .ask button:not(.danger) {
+    background: var(--p3);
   }
   @media (max-width: 699.98px) {
     .scenes {

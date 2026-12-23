@@ -373,6 +373,16 @@ impl MixerPort for OscMixer {
         self.send(address::SNAPSHOT_SAVE, vec![arg]).await
     }
 
+    async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let name = OscType::String(name.as_str().to_owned());
+        self.send(&address::snapshot_name(id), vec![name]).await
+    }
+
+    async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let arg = OscType::Int(id.number().into());
+        self.send(address::SNAPSHOT_DELETE, vec![arg]).await
+    }
+
     async fn keepalive(&self) -> Result<(), PortError> {
         self.send("/xremote", vec![]).await
     }

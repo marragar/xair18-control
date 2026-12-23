@@ -333,3 +333,30 @@ pub async fn save_snapshot(
     let saved = session.save_snapshot.execute(id, name).await.map_err(msg)?;
     Ok(saved.as_str().to_owned())
 }
+
+/// Spec 044. Devuelve el nombre que ha quedado.
+#[tauri::command]
+pub async fn rename_snapshot(
+    state: State<'_, AppState>,
+    number: u8,
+    name: String,
+) -> CmdResult<String> {
+    let session = state.session().await?;
+    let id = SnapshotId::new(number).map_err(msg)?;
+    let name = SnapshotName::new(name).map_err(msg)?;
+    let left = session
+        .rename_snapshot
+        .execute(id, name)
+        .await
+        .map_err(msg)?;
+    Ok(left.as_str().to_owned())
+}
+
+/// Spec 044. Devuelve el nombre que ha quedado: vacio si se ha borrado.
+#[tauri::command]
+pub async fn delete_snapshot(state: State<'_, AppState>, number: u8) -> CmdResult<String> {
+    let session = state.session().await?;
+    let id = SnapshotId::new(number).map_err(msg)?;
+    let left = session.delete_snapshot.execute(id).await.map_err(msg)?;
+    Ok(left.as_str().to_owned())
+}

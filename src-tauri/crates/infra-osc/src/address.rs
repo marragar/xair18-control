@@ -201,6 +201,7 @@ const SNAPSHOT_PREFIX: &str = "/-snap/";
 pub(crate) const SNAPSHOT_INDEX: &str = "/-snap/index";
 pub(crate) const SNAPSHOT_LOAD: &str = "/-snap/load";
 pub(crate) const SNAPSHOT_SAVE: &str = "/-snap/save";
+pub(crate) const SNAPSHOT_DELETE: &str = "/-snap/delete";
 /// Nombre que tendra lo proximo que se guarde.
 pub(crate) const SNAPSHOT_NEXT_NAME: &str = "/-snap/name";
 

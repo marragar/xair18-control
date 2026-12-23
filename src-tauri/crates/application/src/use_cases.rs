@@ -691,3 +691,50 @@ impl<M: MixerPort> SaveSnapshot<M> {
         Ok(self.mixer.get_snapshot_name(id).await?)
     }
 }
+
+/// Spec: `specs/044-gestionar-snapshots`.
+#[derive(Debug)]
+pub struct RenameSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> RenameSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve el nombre que queda. Un hueco vacio con nombre pareceria una
+    /// escena.
+    pub async fn execute(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> Result<SnapshotName, AppError> {
+        if name.is_empty() {
+            return Err(AppError::InvalidInput("a snapshot needs a name"));
+        }
+        if self.mixer.get_snapshot_name(id).await?.is_empty() {
+            return Err(AppError::InvalidInput("this snapshot is empty"));
+        }
+        self.mixer.rename_snapshot(id, name).await?;
+        Ok(self.mixer.get_snapshot_name(id).await?)
+    }
+}
+
+/// Spec: `specs/044-gestionar-snapshots`.
+#[derive(Debug)]
+pub struct DeleteSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> DeleteSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve el nombre que queda: vacio si se ha borrado.
+    pub async fn execute(&self, id: SnapshotId) -> Result<SnapshotName, AppError> {
+        self.mixer.delete_snapshot(id).await?;
+        Ok(self.mixer.get_snapshot_name(id).await?)
+    }
+}

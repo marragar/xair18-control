@@ -47,6 +47,8 @@ pub fn run() {
             commands::get_current_snapshot,
             commands::load_snapshot,
             commands::save_snapshot,
+            commands::rename_snapshot,
+            commands::delete_snapshot,
         ])
         .run(tauri::generate_context!());
 

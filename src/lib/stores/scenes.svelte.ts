@@ -11,6 +11,8 @@ const SETTLE_MS = 300;
 /** Las respuestas a nuestras consultas llegan tambien como avisos. */
 const ECHO_MS = 1000;
 
+type Work = "list" | "load" | "save" | "rename" | "delete";
+
 class ScenesStore {
   /** La ultima cargada o guardada. */
   current = $state<Scene | null>(null);
@@ -18,7 +20,7 @@ class ScenesStore {
   list = $state<Scene[] | null>(null);
   /** Hueco que se ve en "Escenas". */
   selected = $state(1);
-  busy = $state<"list" | "load" | "save" | null>(null);
+  busy = $state<Work | null>(null);
   #asked = -ECHO_MS;
   #listening: Promise<UnlistenFn> | null = null;
 
@@ -64,7 +66,24 @@ class ScenesStore {
     });
   }
 
-  async #work(kind: "list" | "load" | "save", run: () => Promise<void>): Promise<void> {
+  async rename(number: number, name: string): Promise<void> {
+    await this.#work("rename", async () => {
+      const left = await mixerClient.renameSnapshot(number, name);
+      this.#rename(number, left);
+      if (left !== name) mixer.error = `La mesa no confirma el nombre de la escena ${number}.`;
+    });
+  }
+
+  async remove(number: number): Promise<void> {
+    await this.#work("delete", async () => {
+      const left = await mixerClient.deleteSnapshot(number);
+      this.#rename(number, left);
+      if (left) mixer.error = `La mesa no confirma que haya borrado la escena ${number}.`;
+      else if (this.current?.number === number) this.current = null;
+    });
+  }
+
+  async #work(kind: Work, run: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.busy = kind;
     try {

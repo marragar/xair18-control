@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState,
-    GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips, LoadSnapshot, MixerEvent,
-    MixerPort, NextMeters, NextMixerEvent, PortError, Preamp, SaveSnapshot, SetChannelColor,
-    SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetSendLevel,
-    SetSendTap, SetSolo, ToggleMute, WatchMeters,
+    AppError, ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer,
+    GetChannelState, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips,
+    LoadSnapshot, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
+    RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
+    SetGain, SetParam, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MeterLevel,
@@ -502,4 +502,19 @@ async fn empty_snapshots_are_not_loaded_nor_saved_without_name() {
     let blank = SnapshotName::new(" ").unwrap();
     let save = SaveSnapshot::new(mixer).execute(id, blank).await;
     assert!(matches!(save, Err(AppError::InvalidInput(_))));
+}
+
+#[tokio::test]
+async fn snapshots_are_renamed_and_deleted() {
+    let mixer = Arc::new(FakeMixer::new());
+    let id = SnapshotId::new(5).unwrap();
+    let name = |text| SnapshotName::new(text).unwrap();
+    let rename = RenameSnapshot::new(Arc::clone(&mixer));
+    let empty = rename.execute(id, name("Bis")).await;
+    assert!(matches!(empty, Err(AppError::InvalidInput(_))));
+
+    mixer.save_snapshot(id, name("Grupo")).await.unwrap();
+    assert_eq!(rename.execute(id, name("Bis")).await, Ok(name("Bis")));
+    let deleted = DeleteSnapshot::new(mixer).execute(id).await;
+    assert_eq!(deleted, Ok(name("")));
 }

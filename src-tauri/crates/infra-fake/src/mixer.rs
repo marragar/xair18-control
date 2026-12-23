@@ -401,6 +401,22 @@ impl MixerPort for FakeMixer {
         Ok(())
     }
 
+    async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        if let Some(saved) = state.snapshots.get_mut(&id) {
+            saved.name = name;
+        }
+        Ok(())
+    }
+
+    async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.snapshots.remove(&id);
+        Ok(())
+    }
+
     async fn keepalive(&self) -> Result<(), PortError> {
         let mut state = self.lock();
         state.ensure_online()?;

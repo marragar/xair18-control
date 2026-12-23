@@ -139,6 +139,16 @@ export const mixerClient = {
     return invoke("save_snapshot", { number, name });
   },
 
+  /** Devuelve el nombre que ha quedado. */
+  renameSnapshot(number: number, name: string): Promise<string> {
+    return invoke("rename_snapshot", { number, name });
+  },
+
+  /** Devuelve el nombre que ha quedado: vacio si se ha borrado. */
+  deleteSnapshot(number: number): Promise<string> {
+    return invoke("delete_snapshot", { number });
+  },
+
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {
     return listen<MixerEvent>(MIXER_EVENT, (e) => handler(e.payload));
   },

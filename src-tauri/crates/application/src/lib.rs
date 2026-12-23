@@ -11,9 +11,9 @@ pub mod use_cases;
 pub use error::AppError;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
-    ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetCurrentSnapshot,
-    GetParams, GetSends, GetSnapshots, GetStrips, LoadSnapshot, NextMeters, NextMixerEvent, Preamp,
-    SaveSnapshot, SendState, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
-    SetGain, SetParam, SetPhantom, SetSendLevel, SetSendTap, SetSolo, Snapshot, ToggleMute,
-    WatchMeters,
+    ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer, GetChannelState,
+    GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips, LoadSnapshot, NextMeters,
+    NextMixerEvent, Preamp, RenameSnapshot, SaveSnapshot, SendState, SetChannelColor,
+    SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetSendLevel,
+    SetSendTap, SetSolo, Snapshot, ToggleMute, WatchMeters,
 };

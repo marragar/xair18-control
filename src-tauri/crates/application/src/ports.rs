@@ -267,6 +267,16 @@ pub trait MixerPort: Send + Sync {
         name: SnapshotName,
     ) -> impl Future<Output = Result<(), PortError>> + Send;
 
+    /// Cambia el nombre sin tocar lo guardado.
+    fn rename_snapshot(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn delete_snapshot(&self, id: SnapshotId)
+        -> impl Future<Output = Result<(), PortError>> + Send;
+
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad
     /// de infraestructura.
