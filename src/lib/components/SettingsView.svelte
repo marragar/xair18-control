@@ -14,6 +14,19 @@
 
   const GROUPS: { title: string; rows: Row[] }[] = [
     {
+      title: "Este dispositivo",
+      rows: [
+        {
+          kind: "choice",
+          key: "role",
+          label: "Quién lo usa",
+          note: "Músico entra directo a su escucha al conectar, sin tocar el resto",
+        },
+        { kind: "choice", key: "myBus", label: "Su escucha" },
+        { kind: "switch", key: "remember", label: "Recordar la mesa y el bus" },
+      ],
+    },
+    {
       title: "Aspecto",
       rows: [
         { kind: "choice", key: "theme", label: "Tema", note: "Día se lee mejor a pleno sol" },
@@ -61,7 +74,7 @@
   {#each GROUPS as group (group.title)}
     <div class="card">
       <h2>{group.title}</h2>
-      {#each group.rows as row (row.key)}
+      {#each group.rows.filter((r) => r.key !== "myBus" || settings.values.role === "musico") as row (row.key)}
         <div class="row">
           <span>
             {row.label}

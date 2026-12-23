@@ -6,7 +6,7 @@
   import { discovery } from "../stores/discovery.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
-  import type { MixerInfo } from "../types";
+  import { connectTo, lastMixer } from "../stores/session.svelte";
 
   /** Spec 052, RF-6: IPv4 sin ceros a la izquierda, como la acepta el backend. */
   const OCTET = "(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
@@ -21,11 +21,6 @@
     void discovery.search();
   });
 
-  async function connect(info: MixerInfo): Promise<void> {
-    await mixer.connect(info);
-    nav.reset();
-  }
-
   // Spec 052, RF-4 a RF-6.
   async function connectByIp(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -39,7 +34,7 @@
     ip = address;
     try {
       const found = await discovery.find(address);
-      if (found) await connect(found);
+      if (found) await connectTo(found);
       else ipError = `No hay ninguna mesa en ${address}.`;
     } catch (e) {
       ipError = `No se pudo preguntar a ${address}: ${errorMessage(e)}`;
@@ -68,6 +63,10 @@
       <p>Este equipo tiene que estar en la misma red que la mesa.</p>
     </header>
 
+    {#if lastMixer.trying}
+      <p class="card" role="status">Entrando en la mesa de la última vez…</p>
+    {/if}
+
     {#if mixer.error && !mixer.connected}
       <p class="error" role="alert">No se pudo conectar: {mixer.error}</p>
     {/if}
@@ -95,7 +94,7 @@
             {#if mixer.connected?.ip === m.ip}
               <span class="muted-text">Conectada</span>
             {:else}
-              <button class="primary" onclick={() => connect(m)} disabled={busy}>
+              <button class="primary" onclick={() => connectTo(m)} disabled={busy}>
                 {mixer.connecting ? "Conectando…" : "Conectar"}
               </button>
             {/if}

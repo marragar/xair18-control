@@ -7,6 +7,12 @@
   import { BUS_NUMBERS, defaultName, linkedPair } from "../strips";
   import MonitorMix from "./MonitorMix.svelte";
 
+  function choose(bus: number): void {
+    nav.monitorBus = bus;
+    // Lo que mire el tecnico en el dispositivo de un musico no cambia su escucha.
+    if (settings.values.remember && settings.values.role === "tecnico") settings.set("myBus", bus);
+  }
+
   const buses = $derived(
     BUS_NUMBERS.map((number) => {
       const strip = mixer.strip(`bus${number}`);
@@ -25,7 +31,7 @@
     <h2>¿De quién?</h2>
     <div class="buses" role="group" aria-label="Escucha">
       {#each buses as bus (bus.number)}
-        <button aria-pressed={nav.monitorBus === bus.number} onclick={() => (nav.monitorBus = bus.number)}>
+        <button aria-pressed={nav.monitorBus === bus.number} onclick={() => choose(bus.number)}>
           <span class="dot" style:background={bus.hue} aria-hidden="true"></span>
           <span class="name">
             {bus.name}

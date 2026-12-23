@@ -1,10 +1,14 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import AppShell from "./lib/components/AppShell.svelte";
   import DiscoveryView from "./lib/components/DiscoveryView.svelte";
   import LockedView from "./lib/components/LockedView.svelte";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
+  import { reconnectLast } from "./lib/stores/session.svelte";
   import { settings } from "./lib/stores/settings.svelte";
+
+  onMount(() => void reconnectLast());
 
   function unlock(): void {
     nav.monitorBus = settings.values.lockedBus;
