@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app muestra aux in y retornos FX por `/rtn` (spec 018). Sin verificar.
 * **Update**: la app controla los 6 buses y lee su enlace (spec 016). Direcciones `/bus/N` sin verificar.
 * **Update**: la app controla el master por `/lr` (spec 017). Direcciones sin verificar.
 * **Update**: solo de las entradas y «quitar solos» en la app (spec 014). Sin probar con la mesa.

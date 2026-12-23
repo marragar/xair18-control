@@ -3,10 +3,11 @@
 
 import type { ChannelState } from "./types";
 
-export type LayerId = "inputs" | "buses";
+export type LayerId = "inputs" | "returns" | "buses";
 
 export const LAYERS: { id: LayerId; title: string }[] = [
   { id: "inputs", title: "Entradas" },
+  { id: "returns", title: "Retornos" },
   { id: "buses", title: "Buses" },
 ];
 
@@ -14,28 +15,40 @@ function number(id: string): string {
   return id.replace(/^\D+/, "");
 }
 
-/** Las tiras de una capa. El master va aparte. */
+/** El aux in esta en dos capas: al final de Entradas y al principio de Retornos. */
+const IN_LAYER: Record<LayerId, (id: string) => boolean> = {
+  inputs: (id) => id.startsWith("ch") || id === "aux",
+  returns: (id) => id === "aux" || id.startsWith("fx"),
+  buses: (id) => id.startsWith("bus"),
+};
+
+/** Las tiras de una capa, en el orden en que las manda la mesa. El master va aparte. */
 export function layerStrips(layer: LayerId, strips: ChannelState[]): ChannelState[] {
-  const prefix = layer === "inputs" ? "ch" : "bus";
-  return strips.filter((s) => s.id.startsWith(prefix));
+  return strips.filter((s) => IN_LAYER[layer](s.id));
 }
 
-/** Texto corto de la cabecera: "01", "B1" o "LR". */
+/** Texto corto de la cabecera: "01", "Aux", "FX1", "B1" o "LR". */
 export function stripLabel(id: string): string {
   if (id === "lr") return "LR";
+  if (id === "aux") return "Aux";
+  if (id.startsWith("fx")) return `FX${number(id)}`;
   if (id.startsWith("bus")) return `B${number(id)}`;
   return number(id).padStart(2, "0");
 }
 
-/** Para etiquetas accesibles: "canal 1", "bus 1" o "principal". */
+/** Para etiquetas accesibles: "canal 1", "aux in", "retorno FX 1"... */
 export function stripTitle(id: string): string {
   if (id === "lr") return "principal";
+  if (id === "aux") return "aux in";
+  if (id.startsWith("fx")) return `retorno FX ${number(id)}`;
   return `${id.startsWith("bus") ? "bus" : "canal"} ${number(id)}`;
 }
 
 /** Nombre que se ve si la mesa no le ha puesto ninguno. */
 export function defaultName(id: string): string {
   if (id === "lr") return "Principal";
+  if (id === "aux") return "Aux in";
+  if (id.startsWith("fx")) return `FX ${number(id)}`;
   return id.startsWith("bus") ? `Bus ${number(id)}` : "";
 }
 
