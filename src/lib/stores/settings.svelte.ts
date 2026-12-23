@@ -17,6 +17,8 @@ export interface Settings {
   fineKeys: boolean;
   doubleTapZero: boolean;
   confirmPhantom: boolean;
+  /** Preguntar antes de cargar una escena (spec 043). */
+  confirmScene: boolean;
   /** Atajos de teclado (spec 072). */
   useShortcuts: boolean;
   shortcuts: Shortcuts;
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fineKeys: false,
   doubleTapZero: true,
   confirmPhantom: true,
+  confirmScene: true,
   useShortcuts: true,
   shortcuts: DEFAULT_SHORTCUTS,
   symbols: {},

@@ -7,12 +7,12 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use tauri::{AppHandle, State};
-use xair_domain::{BusId, Fader, Setting};
+use xair_domain::{BusId, Fader, Setting, SnapshotId, SnapshotName};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
     finite_db, parse_block, parse_param, parse_param_block, parse_strip, strip_id, ChannelStateDto,
-    MixerInfoDto, SendDto, SettingDto,
+    MixerInfoDto, SceneDto, SendDto, SettingDto,
 };
 use crate::state::{AppState, Session};
 
@@ -294,4 +294,42 @@ pub async fn set_param_position(
         .await
         .map_err(msg)?;
     Ok(setting.into())
+}
+
+/// Spec 043. Los 64 huecos de escena.
+#[tauri::command]
+pub async fn get_snapshots(state: State<'_, AppState>) -> CmdResult<Vec<SceneDto>> {
+    let session = state.session().await?;
+    let snapshots = session.get_snapshots.execute().await.map_err(msg)?;
+    Ok(snapshots.into_iter().map(SceneDto::from).collect())
+}
+
+/// Spec 043. La ultima escena cargada o guardada.
+#[tauri::command]
+pub async fn get_current_snapshot(state: State<'_, AppState>) -> CmdResult<Option<SceneDto>> {
+    let session = state.session().await?;
+    let current = session.get_current_snapshot.execute().await.map_err(msg)?;
+    Ok(current.map(SceneDto::from))
+}
+
+/// Spec 043. Cambia el estado entero de la mesa: despues hay que releerla.
+#[tauri::command]
+pub async fn load_snapshot(state: State<'_, AppState>, number: u8) -> CmdResult<()> {
+    let session = state.session().await?;
+    let id = SnapshotId::new(number).map_err(msg)?;
+    session.load_snapshot.execute(id).await.map_err(msg)
+}
+
+/// Spec 043. Devuelve el nombre que ha quedado en el hueco.
+#[tauri::command]
+pub async fn save_snapshot(
+    state: State<'_, AppState>,
+    number: u8,
+    name: String,
+) -> CmdResult<String> {
+    let session = state.session().await?;
+    let id = SnapshotId::new(number).map_err(msg)?;
+    let name = SnapshotName::new(name).map_err(msg)?;
+    let saved = session.save_snapshot.execute(id, name).await.map_err(msg)?;
+    Ok(saved.as_str().to_owned())
 }

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MeterBlock, MeterFrame,
-    MixerInfo, Mute, Pan, Param, ParamBlock, SendTap, Setting, BUSES,
+    MixerInfo, Mute, Pan, Param, ParamBlock, SendTap, Setting, SnapshotId, SnapshotName, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -593,5 +593,101 @@ impl<M: MixerPort> GetParams<M> {
             return Err(PortError::Timeout.into());
         }
         Ok(out)
+    }
+}
+
+/// Un hueco de escena.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub id: SnapshotId,
+    pub name: SnapshotName,
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct GetSnapshots<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetSnapshots<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Todos los huecos, tambien los vacios.
+    pub async fn execute(&self) -> Result<Vec<Snapshot>, AppError> {
+        let mut out = Vec::new();
+        for id in SnapshotId::all() {
+            let name = self.mixer.get_snapshot_name(id).await?;
+            out.push(Snapshot { id, name });
+        }
+        Ok(out)
+    }
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct GetCurrentSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetCurrentSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self) -> Result<Option<Snapshot>, AppError> {
+        let Some(id) = self.mixer.get_current_snapshot().await? else {
+            return Ok(None);
+        };
+        let name = self.mixer.get_snapshot_name(id).await?;
+        Ok(Some(Snapshot { id, name }))
+    }
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct LoadSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> LoadSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Un hueco sin nombre se da por vacio y no se carga: dejaria la mesa en un
+    /// estado que nadie ha guardado.
+    pub async fn execute(&self, id: SnapshotId) -> Result<(), AppError> {
+        if self.mixer.get_snapshot_name(id).await?.is_empty() {
+            return Err(AppError::InvalidInput("this snapshot is empty"));
+        }
+        self.mixer.load_snapshot(id).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct SaveSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SaveSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve el nombre que queda en el hueco: la mesa no confirma al guardar.
+    pub async fn execute(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> Result<SnapshotName, AppError> {
+        if name.is_empty() {
+            return Err(AppError::InvalidInput("a snapshot needs a name"));
+        }
+        self.mixer.save_snapshot(id, name).await?;
+        Ok(self.mixer.get_snapshot_name(id).await?)
     }
 }

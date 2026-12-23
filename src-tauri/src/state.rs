@@ -8,9 +8,10 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetParams, GetSends, GetStrips, NextMeters,
-    NextMixerEvent, PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
-    SetGain, SetParam, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetCurrentSnapshot, GetParams, GetSends,
+    GetSnapshots, GetStrips, LoadSnapshot, NextMeters, NextMixerEvent, PortError, SaveSnapshot,
+    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom,
+    SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -76,6 +77,10 @@ pub struct Session {
     pub watch_meters: WatchMeters<OscMixer>,
     pub get_params: GetParams<OscMixer>,
     pub set_param: SetParam<OscMixer>,
+    pub get_snapshots: GetSnapshots<OscMixer>,
+    pub get_current_snapshot: GetCurrentSnapshot<OscMixer>,
+    pub load_snapshot: LoadSnapshot<OscMixer>,
+    pub save_snapshot: SaveSnapshot<OscMixer>,
     keepalive: JoinHandle<()>,
     events: JoinHandle<()>,
     meters: JoinHandle<()>,
@@ -113,6 +118,10 @@ impl Session {
             watch_meters: WatchMeters::new(Arc::clone(&mixer)),
             get_params: GetParams::new(Arc::clone(&mixer)),
             set_param: SetParam::new(Arc::clone(&mixer)),
+            get_snapshots: GetSnapshots::new(Arc::clone(&mixer)),
+            get_current_snapshot: GetCurrentSnapshot::new(Arc::clone(&mixer)),
+            load_snapshot: LoadSnapshot::new(Arc::clone(&mixer)),
+            save_snapshot: SaveSnapshot::new(Arc::clone(&mixer)),
             get_strips: GetStrips::new(mixer),
             keepalive,
             events,

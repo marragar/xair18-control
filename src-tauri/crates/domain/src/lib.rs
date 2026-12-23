@@ -15,6 +15,7 @@ mod name;
 mod pan;
 mod param;
 mod send;
+mod snapshot;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
@@ -28,3 +29,4 @@ pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
 pub use pan::Pan;
 pub use param::{EqBand, Param, ParamBlock, Scale, Setting};
 pub use send::{BusId, SendTap};
+pub use snapshot::{SnapshotId, SnapshotName, SNAPSHOTS, SNAPSHOT_NAME_MAX_CHARS};

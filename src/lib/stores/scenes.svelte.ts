@@ -1,0 +1,110 @@
+// Escenas de la mesa (spec 043).
+
+import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
+import type { MixerEvent, Scene } from "../types";
+import { history } from "./history.svelte";
+import { mixer } from "./mixer.svelte";
+import { params } from "./params.svelte";
+
+/** Lo que se da a la mesa para aplicar una escena antes de leerla. Sin medir. */
+const SETTLE_MS = 300;
+/** Las respuestas a nuestras consultas llegan tambien como avisos. */
+const ECHO_MS = 1000;
+
+class ScenesStore {
+  /** La ultima cargada o guardada. */
+  current = $state<Scene | null>(null);
+  /** Los 64 huecos; null si aun no se han leido. */
+  list = $state<Scene[] | null>(null);
+  /** Hueco que se ve en "Escenas". */
+  selected = $state(1);
+  busy = $state<"list" | "load" | "save" | null>(null);
+  #asked = -ECHO_MS;
+  #listening: Promise<UnlistenFn> | null = null;
+
+  /** Al entrar en una mesa. */
+  start(): void {
+    this.#listening ??= mixerClient.onMixerEvent((e) => void this.#apply(e));
+    this.current = null;
+    this.list = null;
+    void this.#readCurrent();
+  }
+
+  async #readCurrent(): Promise<void> {
+    const session = mixer.connected;
+    this.#asked = performance.now();
+    // Sin escenas se puede mezclar: si no contesta, no se ensena ninguna.
+    const current = await mixerClient.getCurrentSnapshot().catch(() => null);
+    if (mixer.connected === session) this.current = current;
+  }
+
+  async loadList(): Promise<void> {
+    await this.#work("list", async () => {
+      const list = await mixerClient.getSnapshots();
+      this.list = list;
+    });
+  }
+
+  /** Carga una escena y vuelve a leer la mesa. */
+  async load(number: number): Promise<void> {
+    await this.#work("load", async () => {
+      await mixerClient.loadSnapshot(number);
+      await this.#changed(number);
+    });
+  }
+
+  async save(number: number, name: string): Promise<void> {
+    await this.#work("save", async () => {
+      const saved = await mixerClient.saveSnapshot(number, name);
+      this.#rename(number, saved);
+      this.current = { number, name: saved };
+      if (saved !== name) {
+        mixer.error = `La mesa no confirma que haya guardado la escena ${number}. Compruébalo.`;
+      }
+    });
+  }
+
+  async #work(kind: "list" | "load" | "save", run: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = kind;
+    try {
+      await run();
+    } catch (e) {
+      mixer.error = errorMessage(e);
+    } finally {
+      this.busy = null;
+    }
+  }
+
+  /** La mesa entera ha cambiado: lo leido y lo que se podia deshacer ya no vale. */
+  async #changed(number: number): Promise<void> {
+    const name = this.list?.find((scene) => scene.number === number)?.name ?? "";
+    this.current = { number, name };
+    history.clear();
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    params.reset();
+    await mixer.refresh();
+    history.clear();
+    if (!name) await this.#readCurrent();
+  }
+
+  #rename(number: number, name: string): void {
+    const scene = this.list?.find((s) => s.number === number);
+    if (scene) scene.name = name;
+    if (this.current?.number === number) this.current.name = name;
+  }
+
+  async #apply(event: MixerEvent): Promise<void> {
+    if (event.kind === "scenename") this.#rename(event.number, event.name);
+    if (event.kind !== "scene" || this.busy === "load" || this.busy === "save") return;
+    const echo = performance.now() - this.#asked < ECHO_MS;
+    if (echo && (!this.current || this.current.number === event.number)) return;
+    try {
+      await this.#changed(event.number);
+    } catch (e) {
+      mixer.error = errorMessage(e);
+    }
+  }
+}
+
+export const scenes = new ScenesStore();

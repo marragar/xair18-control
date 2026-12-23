@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use xair_application::{ChannelSnapshot, MixerEvent, SendState};
+use xair_application::{ChannelSnapshot, MixerEvent, SendState, Snapshot};
 use xair_domain::{
     ChannelId, ChannelKind, Fader, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan, Param,
     ParamBlock, Setting,
@@ -192,6 +192,22 @@ pub fn parse_param(channel: ChannelId, id: &str) -> Result<Param, String> {
         .ok_or_else(|| format!("{channel} no tiene el parametro {id}"))
 }
 
+/// Un hueco de escena (spec 043). Sin nombre = vacio.
+#[derive(Debug, Clone, Serialize)]
+pub struct SceneDto {
+    pub number: u8,
+    pub name: String,
+}
+
+impl From<Snapshot> for SceneDto {
+    fn from(snapshot: Snapshot) -> Self {
+        Self {
+            number: snapshot.id.number(),
+            name: snapshot.name.as_str().to_owned(),
+        }
+    }
+}
+
 /// Valor de un parametro de procesado (spec 022).
 #[derive(Debug, Clone, Serialize)]
 pub struct SettingDto {
@@ -270,6 +286,14 @@ pub enum MixerEventDto {
         bus: u8,
         tap: u8,
     },
+    /// Se ha cargado o guardado la escena `number`.
+    Scene {
+        number: u8,
+    },
+    SceneName {
+        number: u8,
+        name: String,
+    },
     Param {
         id: String,
         #[serde(flatten)]
@@ -331,6 +355,13 @@ impl MixerEventDto {
                 id: strip_id(channel),
                 bus: bus.number(),
                 tap: tap.index(),
+            },
+            MixerEvent::SnapshotChanged { id } => Self::Scene {
+                number: id.number(),
+            },
+            MixerEvent::SnapshotRenamed { id, ref name } => Self::SceneName {
+                number: id.number(),
+                name: name.as_str().to_owned(),
             },
             MixerEvent::ParamChanged { channel, setting } => Self::Param {
                 id: strip_id(channel),

@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind, Param};
+use xair_domain::{BusId, ChannelId, ChannelKind, Param, SnapshotId};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +196,23 @@ pub(crate) fn parse_bus_link(addr: &str) -> Option<ChannelId> {
     ChannelId::bus(odd.parse().ok()?).ok()
 }
 
+const SNAPSHOT_PREFIX: &str = "/-snap/";
+/// Ultima escena cargada o guardada.
+pub(crate) const SNAPSHOT_INDEX: &str = "/-snap/index";
+pub(crate) const SNAPSHOT_LOAD: &str = "/-snap/load";
+pub(crate) const SNAPSHOT_SAVE: &str = "/-snap/save";
+/// Nombre que tendra lo proximo que se guarde.
+pub(crate) const SNAPSHOT_NEXT_NAME: &str = "/-snap/name";
+
+pub(crate) fn snapshot_name(id: SnapshotId) -> String {
+    format!("{SNAPSHOT_PREFIX}{:02}/name", id.number())
+}
+
+pub(crate) fn parse_snapshot_name(addr: &str) -> Option<SnapshotId> {
+    let n = addr.strip_prefix(SNAPSHOT_PREFIX)?.strip_suffix("/name")?;
+    SnapshotId::new(n.parse().ok()?).ok()
+}
+
 const HEADAMP_PREFIX: &str = "/headamp/";
 
 /// Fuente analogica de una entrada.
@@ -325,6 +342,21 @@ mod tests {
         assert_eq!(parse_param("/lr/preamp/hpf"), None);
         assert_eq!(parse_param("/ch/03/preamp"), None);
         assert_eq!(parse_param("/xinfo"), None);
+    }
+
+    #[test]
+    fn snapshot_names_have_two_digits() {
+        let id = SnapshotId::new(3).unwrap();
+        assert_eq!(snapshot_name(id), "/-snap/03/name");
+        assert_eq!(parse_snapshot_name("/-snap/03/name"), Some(id));
+        for other in [
+            SNAPSHOT_INDEX,
+            SNAPSHOT_NEXT_NAME,
+            "/-snap/65/name",
+            "/-snap/03/scope",
+        ] {
+            assert_eq!(parse_snapshot_name(other), None);
+        }
     }
 
     #[test]

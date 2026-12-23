@@ -18,7 +18,7 @@ use tokio::time::Instant;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, Param, SendTap, Setting,
+    Mute, Pan, Param, SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 use crate::address::{self, ChannelParam};
@@ -351,6 +351,26 @@ impl MixerPort for OscMixer {
     async fn get_param(&self, channel: ChannelId, param: Param) -> Result<Setting, PortError> {
         let reply = self.query(&address::param(channel, param)).await?;
         codec::parse_setting(param, &reply)
+    }
+
+    async fn get_snapshot_name(&self, id: SnapshotId) -> Result<SnapshotName, PortError> {
+        codec::parse_snapshot_name(&self.query(&address::snapshot_name(id)).await?)
+    }
+
+    async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
+        codec::parse_snapshot_index(&self.query(address::SNAPSHOT_INDEX).await?)
+    }
+
+    async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let arg = OscType::Int(id.number().into());
+        self.send(address::SNAPSHOT_LOAD, vec![arg]).await
+    }
+
+    async fn save_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let name = OscType::String(name.as_str().to_owned());
+        self.send(address::SNAPSHOT_NEXT_NAME, vec![name]).await?;
+        let arg = OscType::Int(id.number().into());
+        self.send(address::SNAPSHOT_SAVE, vec![arg]).await
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

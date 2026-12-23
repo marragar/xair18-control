@@ -66,7 +66,15 @@ export interface Setting {
   max: number;
 }
 
+/** Un hueco de escena de la mesa (spec 043). Sin nombre = vacio. */
+export interface Scene {
+  number: number;
+  name: string;
+}
+
 export type MixerEvent =
+  | { kind: "scene"; number: number }
+  | { kind: "scenename"; number: number; name: string }
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }
   | { kind: "name"; id: string; name: string }

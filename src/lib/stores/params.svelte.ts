@@ -41,8 +41,20 @@ class ParamsStore {
   /** Lecturas en fila: la mesa descarta las consultas en rafaga. */
   #reading: Promise<void> = Promise.resolve();
   #session: MixerInfo | null = null;
+  /** Sube cada vez que se olvida lo leido. */
+  #epoch = 0;
   #listening: Promise<UnlistenFn> | null = null;
   #sender = new LatestSender((e) => (mixer.error = errorMessage(e)));
+
+  /** Olvida lo leido: la mesa ha cambiado entera. */
+  reset(): void {
+    this.#epoch++;
+    this.#values = {};
+    this.#confirmed.clear();
+    this.#changed.clear();
+    this.#dragging.clear();
+    this.onReset();
+  }
 
   get(id: string, param: string): Setting | undefined {
     return this.#values[keyOf(id, param)];
@@ -127,17 +139,14 @@ class ParamsStore {
     this.#listening ??= mixerClient.onMixerEvent((e) => this.#apply(e));
     if (this.#session !== mixer.connected) {
       this.#session = mixer.connected;
-      this.#values = {};
-      this.#confirmed.clear();
-      this.#changed.clear();
-      this.onReset();
+      this.reset();
     }
-    const session = this.#session;
+    const epoch = this.#epoch;
     const started = this.#turn;
     try {
       const settings = await mixerClient.getParams(id, block);
-      // Si entretanto se ha cambiado de mesa, lo leido ya no vale.
-      if (mixer.connected !== session) return;
+      // Si entretanto se ha cambiado de mesa o de escena, lo leido ya no vale.
+      if (mixer.connected !== this.#session || epoch !== this.#epoch) return;
       for (const setting of settings) {
         // Si ha cambiado mientras se leia, lo leido puede ser lo de antes.
         const changed = this.#changed.get(keyOf(id, setting.param)) ?? 0;

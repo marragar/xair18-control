@@ -13,6 +13,7 @@
   import MonitorView from "./MonitorView.svelte";
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
+  import ScenesView from "./ScenesView.svelte";
   import SectionNav from "./SectionNav.svelte";
   import SettingsView from "./SettingsView.svelte";
   import TopBar from "./TopBar.svelte";
@@ -46,6 +47,8 @@
       <MonitorView />
     {:else if current === "meters"}
       <MetersView />
+    {:else if current === "scenes"}
+      <ScenesView />
     {:else if current === "settings"}
       <SettingsView />
     {:else if current === "more"}

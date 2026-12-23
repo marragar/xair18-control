@@ -27,6 +27,10 @@ pub enum DomainError {
     SendTapOutOfRange(u8),
     /// Valor de un parametro fuera de su rango o NaN.
     InvalidParam(f32),
+    /// Hueco de escena que la mesa no tiene.
+    SnapshotOutOfRange(u8),
+    /// Nombre de escena demasiado largo o con caracteres de control.
+    InvalidSnapshotName,
 }
 
 impl fmt::Display for DomainError {
@@ -45,6 +49,8 @@ impl fmt::Display for DomainError {
             Self::InvalidPan(v) => write!(f, "pan value {v} out of range 0.0..=1.0"),
             Self::SendTapOutOfRange(t) => write!(f, "send tap {t} out of range 0..=5"),
             Self::InvalidParam(v) => write!(f, "parameter value {v} out of range"),
+            Self::SnapshotOutOfRange(n) => write!(f, "snapshot {n} out of range 1..=64"),
+            Self::InvalidSnapshotName => write!(f, "invalid snapshot name"),
             Self::InvalidGain(v) => write!(f, "preamp gain {v} dB out of range -12..=60"),
         }
     }

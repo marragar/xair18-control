@@ -1,6 +1,7 @@
 <script lang="ts">
   // Spec 002: las tiras de la mesa. Spec 013: franja de panorama. Spec 017: en
   // estrecho el master va a la derecha de las tiras; en ancho, en AppShell.
+  import { onMount } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
@@ -8,6 +9,11 @@
   import { BUS_NUMBERS, LAYERS, layerStrips } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
   import Panorama from "./Panorama.svelte";
+
+  // La pantalla se monta de nuevo al cambiar de escena (spec 043).
+  onMount(() => {
+    if (nav.sendBus !== null) void mixer.loadBusSends(nav.sendBus);
+  });
 
   const narrow = new MediaQuery("max-width: 699.98px");
   let panorama = $state(false);

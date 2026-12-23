@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, Param, SendTap, Setting,
+    Mute, Pan, Param, SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -97,6 +97,14 @@ pub enum MixerEvent {
     ParamChanged {
         channel: ChannelId,
         setting: Setting,
+    },
+    /// Se ha cargado o guardado una escena.
+    SnapshotChanged {
+        id: SnapshotId,
+    },
+    SnapshotRenamed {
+        id: SnapshotId,
+        name: SnapshotName,
     },
 }
 
@@ -237,6 +245,27 @@ pub trait MixerPort: Send + Sync {
         channel: ChannelId,
         param: Param,
     ) -> impl Future<Output = Result<Setting, PortError>> + Send;
+
+    /// Nombre de un hueco de escena; vacio si no se ha usado.
+    fn get_snapshot_name(
+        &self,
+        id: SnapshotId,
+    ) -> impl Future<Output = Result<SnapshotName, PortError>> + Send;
+
+    /// La ultima escena cargada o guardada. `None` si no hay ninguna.
+    fn get_current_snapshot(
+        &self,
+    ) -> impl Future<Output = Result<Option<SnapshotId>, PortError>> + Send;
+
+    /// Cambia el estado entero de la mesa.
+    fn load_snapshot(&self, id: SnapshotId) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Guarda el estado actual, sustituyendo lo que hubiera.
+    fn save_snapshot(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

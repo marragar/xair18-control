@@ -31,6 +31,8 @@ class MixerStore {
   channels = $state<ChannelState[]>([]);
   /** Envios ya leidos, por `tira:bus`. Se piden cuando se van a ver. */
   sends = $state<Record<string, SendState>>({});
+  /** Sube cada vez que cambia la mesa entera: la pantalla se monta de nuevo. */
+  generation = $state(0);
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
@@ -61,6 +63,17 @@ class MixerStore {
     this.channels = [];
     this.sends = {};
     history.clear();
+  }
+
+  /** Vuelve a leerlo todo, por ejemplo al cargar una escena (spec 043). */
+  async refresh(): Promise<void> {
+    const session = this.connected;
+    const channels = await mixerClient.getStrips();
+    if (this.connected !== session) return;
+    this.channels = channels;
+    this.sends = {};
+    this.#dragging.clear();
+    this.generation++;
   }
 
   strip(id: string): ChannelState | undefined {
@@ -309,6 +322,7 @@ class MixerStore {
       if (send) send.tap = event.tap;
       return;
     }
+    if (event.kind === "scene" || event.kind === "scenename") return;
     const ch = this.strip(event.id);
     if (!ch) return;
     switch (event.kind) {

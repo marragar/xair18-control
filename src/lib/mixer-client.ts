@@ -10,6 +10,7 @@ import type {
   MixerEvent,
   MixerInfo,
   ParamBlock,
+  Scene,
   SendState,
   Setting,
 } from "./types";
@@ -117,6 +118,25 @@ export const mixerClient = {
   /** Como `setParam`, con la posicion 0..1 del control. */
   setParamPosition(id: string, param: string, position: number): Promise<Setting> {
     return invoke("set_param_position", { id, param, position });
+  },
+
+  /** Los 64 huecos de escena. */
+  getSnapshots(): Promise<Scene[]> {
+    return invoke("get_snapshots");
+  },
+
+  /** La ultima escena cargada o guardada. */
+  getCurrentSnapshot(): Promise<Scene | null> {
+    return invoke("get_current_snapshot");
+  },
+
+  loadSnapshot(number: number): Promise<void> {
+    return invoke("load_snapshot", { number });
+  },
+
+  /** Devuelve el nombre que ha quedado en el hueco. */
+  saveSnapshot(number: number, name: string): Promise<string> {
+    return invoke("save_snapshot", { number, name });
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

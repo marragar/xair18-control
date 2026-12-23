@@ -6,7 +6,7 @@ use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
     ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, Param, SendTap, Setting,
-    CHANNEL_NAME_MAX_CHARS,
+    SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS, SNAPSHOT_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -99,6 +99,33 @@ pub(crate) fn parse_name(msg: &OscMessage) -> Result<ChannelName, PortError> {
         .map_err(|e| PortError::Protocol(e.to_string())),
         other => Err(PortError::Protocol(format!(
             "unexpected name payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+pub(crate) fn parse_snapshot_name(msg: &OscMessage) -> Result<SnapshotName, PortError> {
+    match msg.args.first() {
+        Some(OscType::String(s)) => SnapshotName::new(
+            s.chars()
+                .filter(|c| !c.is_control())
+                .take(SNAPSHOT_NAME_MAX_CHARS)
+                .collect::<String>(),
+        )
+        .map_err(|e| PortError::Protocol(e.to_string())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected name payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+/// `None` si la mesa da un numero que no es un hueco: no hay escena cargada.
+pub(crate) fn parse_snapshot_index(msg: &OscMessage) -> Result<Option<SnapshotId>, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(v)) => Ok(u8::try_from(*v).ok().and_then(|n| SnapshotId::new(n).ok())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected snapshot payload on {}: {other:?}",
             msg.addr
         ))),
     }
@@ -220,6 +247,17 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
                 .map(|on| MixerEvent::PhantomChanged { channel, on }),
             _ => None,
         };
+    }
+    if msg.addr == address::SNAPSHOT_INDEX {
+        return parse_snapshot_index(msg)
+            .ok()
+            .flatten()
+            .map(|id| MixerEvent::SnapshotChanged { id });
+    }
+    if let Some(id) = address::parse_snapshot_name(&msg.addr) {
+        return parse_snapshot_name(msg)
+            .ok()
+            .map(|name| MixerEvent::SnapshotRenamed { id, name });
     }
     if let Some(channel) = address::parse_bus_link(&msg.addr) {
         return parse_switch(msg)
@@ -359,6 +397,23 @@ mod tests {
             None
         );
         assert_eq!(to_event(&msg("/xinfo", vec![])), None);
+    }
+
+    #[test]
+    fn snapshot_messages_become_events() {
+        let id = SnapshotId::new(7).unwrap();
+        let index = |n| to_event(&msg("/-snap/index", vec![OscType::Int(n)]));
+        assert_eq!(index(7), Some(MixerEvent::SnapshotChanged { id }));
+        assert_eq!(index(0), None);
+        assert_eq!(index(-1), None);
+        let name = SnapshotName::new("Prueba").unwrap();
+        assert_eq!(
+            to_event(&msg(
+                "/-snap/07/name",
+                vec![OscType::String("Prueba".into())]
+            )),
+            Some(MixerEvent::SnapshotRenamed { id, name })
+        );
     }
 
     #[test]

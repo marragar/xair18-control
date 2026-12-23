@@ -43,6 +43,10 @@ pub fn run() {
             commands::get_params,
             commands::set_param,
             commands::set_param_position,
+            commands::get_snapshots,
+            commands::get_current_snapshot,
+            commands::load_snapshot,
+            commands::save_snapshot,
         ])
         .run(tauri::generate_context!());
 

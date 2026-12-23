@@ -4,8 +4,17 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, Mute, Pan,
-    Param, SendTap, Setting,
+    Param, SendTap, Setting, SnapshotId, SnapshotName,
 };
+
+/// Lo que guarda una escena del fake: basta para comprobar que se recupera.
+#[derive(Debug, Clone)]
+struct Saved {
+    name: SnapshotName,
+    faders: HashMap<ChannelId, Fader>,
+    mutes: HashMap<ChannelId, Mute>,
+    params: HashMap<(ChannelId, Param), Setting>,
+}
 
 #[derive(Debug, Default)]
 struct State {
@@ -23,6 +32,8 @@ struct State {
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
     params: HashMap<(ChannelId, Param), Setting>,
     silent: HashSet<Param>,
+    snapshots: HashMap<SnapshotId, Saved>,
+    current_snapshot: Option<SnapshotId>,
     events: VecDeque<MixerEvent>,
     watched: Vec<MeterBlock>,
     meters: VecDeque<MeterFrame>,
@@ -349,6 +360,45 @@ impl MixerPort for FakeMixer {
             Some(setting) => Ok(*setting),
             None => Setting::at(param, position).map_err(|e| PortError::Protocol(e.to_string())),
         }
+    }
+
+    async fn get_snapshot_name(&self, id: SnapshotId) -> Result<SnapshotName, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let saved = state.snapshots.get(&id);
+        Ok(saved.map(|s| s.name.clone()).unwrap_or_default())
+    }
+
+    async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.current_snapshot)
+    }
+
+    async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        if let Some(saved) = state.snapshots.get(&id).cloned() {
+            state.faders = saved.faders;
+            state.mutes = saved.mutes;
+            state.params = saved.params;
+            state.current_snapshot = Some(id);
+        }
+        Ok(())
+    }
+
+    async fn save_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        let saved = Saved {
+            name,
+            faders: state.faders.clone(),
+            mutes: state.mutes.clone(),
+            params: state.params.clone(),
+        };
+        state.snapshots.insert(id, saved);
+        state.current_snapshot = Some(id);
+        Ok(())
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

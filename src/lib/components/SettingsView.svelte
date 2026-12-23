@@ -74,7 +74,10 @@
     },
     {
       title: "Seguridad",
-      rows: [{ kind: "switch", key: "confirmPhantom", label: "Preguntar antes de dar phantom" }],
+      rows: [
+        { kind: "switch", key: "confirmPhantom", label: "Preguntar antes de dar phantom" },
+        { kind: "switch", key: "confirmScene", label: "Preguntar antes de cargar una escena" },
+      ],
     },
   ];
 

@@ -2,6 +2,7 @@
   import { history } from "../stores/history.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
+  import { scenes } from "../stores/scenes.svelte";
 
   let { title }: { title: string } = $props();
 </script>
@@ -12,6 +13,13 @@
     <span class="dot" aria-hidden="true"></span>
     <span class="name">{mixer.connected?.name}, conectada</span>
   </button>
+  {#if scenes.current}
+    <button class="scene" title="Abrir las escenas" onclick={() => nav.go("scenes")}>
+      <span class="muted-text">Escena</span>
+      {String(scenes.current.number).padStart(2, "0")}
+      {scenes.current.name}
+    </button>
+  {/if}
   <button
     class="undo"
     disabled={!history.next}
@@ -49,6 +57,14 @@
     min-height: 44px;
     padding: 0 6px;
     background: transparent;
+  }
+  .scene {
+    overflow: hidden;
+    max-width: 300px;
+    min-height: 44px;
+    background: transparent;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .dot {
     flex: none;
@@ -105,7 +121,8 @@
     header {
       gap: 8px;
     }
-    .word {
+    .word,
+    .scene {
       display: none;
     }
   }
