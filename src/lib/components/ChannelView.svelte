@@ -4,25 +4,35 @@
   import { MediaQuery } from "svelte/reactivity";
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
+  import { symbolOf } from "../stores/symbols";
+  import { SYMBOLS } from "../symbols";
   import { nav } from "../stores/nav.svelte";
   import { BLOCK_TITLES, defaultName, hasSends, stripBlocks, stripLabel, stripTitle } from "../strips";
   import type { BlockId } from "../strips";
+  import Icon from "./Icon.svelte";
   import ChannelStrip from "./ChannelStrip.svelte";
   import CompCard from "./CompCard.svelte";
   import EqCard from "./EqCard.svelte";
   import GateCard from "./GateCard.svelte";
   import PreampCard from "./PreampCard.svelte";
   import SendsCard from "./SendsCard.svelte";
+  import SymbolPicker from "./SymbolPicker.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
-  let colors = $state(false);
+  /** Panel abierto bajo la cabecera. */
+  let panel = $state<"color" | "symbol" | null>(null);
 
   const channel = $derived(mixer.strip(nav.selected) ?? mixer.channels[0]);
+  const symbol = $derived(channel ? symbolOf(channel) : null);
   // En estrecho no hay vista general: se ve un bloque cada vez.
   const tabs = $derived<BlockId[]>(
     channel ? [...(narrow.current ? [] : (["general"] as const)), ...stripBlocks(channel.id)] : [],
   );
   const block = $derived(tabs.includes(nav.block) ? nav.block : tabs[0]);
+
+  function toggle(which: "color" | "symbol"): void {
+    panel = panel === which ? null : which;
+  }
 
   function step(by: number): void {
     const ids = mixer.channels.map((c) => c.id);
@@ -85,12 +95,21 @@
 
       <button
         class="paint"
-        aria-expanded={colors}
-        onclick={() => (colors = !colors)}
+        aria-expanded={panel === "color"}
+        onclick={() => toggle("color")}
         style:--hue={(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]).hue}
       >
         <span class="swatch" aria-hidden="true"></span>
         Color
+      </button>
+      <button
+        class="paint"
+        aria-expanded={panel === "symbol"}
+        aria-label="Símbolo"
+        onclick={() => toggle("symbol")}
+      >
+        {#if symbol}<Icon path={SYMBOLS[symbol].icon} />{/if}
+        {#if !narrow.current || !symbol}Símbolo{/if}
       </button>
 
       <div class="segmented tabs" role="group" aria-label="Bloques del canal">
@@ -102,7 +121,9 @@
       </div>
     </div>
 
-    {#if colors}
+    {#if panel === "symbol"}
+      <SymbolPicker {channel} />
+    {:else if panel === "color"}
       <div class="colors" role="group" aria-label="Color">
         {#each STRIP_COLORS as color (color.index)}
           <button

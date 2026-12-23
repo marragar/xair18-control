@@ -20,6 +20,8 @@ export interface Settings {
   /** Atajos de teclado (spec 072). */
   useShortcuts: boolean;
   shortcuts: Shortcuts;
+  /** Simbolos elegidos a mano, por `mesa/tira` (spec 103). */
+  symbols: Record<string, string>;
   /** Identificadores de las tiras de "Mi capa" (spec 019). */
   myLayer: string[];
   /** Bus en cuya escucha esta bloqueado el dispositivo; 0 = sin bloqueo (spec 048). */
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmPhantom: true,
   useShortcuts: true,
   shortcuts: DEFAULT_SHORTCUTS,
+  symbols: {},
   myLayer: [],
   lockedBus: 0,
   role: "tecnico",
@@ -98,6 +101,14 @@ function fits(key: keyof Settings, value: unknown): boolean {
   if (key === "lastMixer") return typeof value === "string";
   if (key === "myLayer") {
     return Array.isArray(value) && value.every((id) => typeof id === "string");
+  }
+  if (key === "symbols") {
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value) &&
+      Object.values(value).every((symbol) => typeof symbol === "string")
+    );
   }
   if (key === "lockedBus") {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;

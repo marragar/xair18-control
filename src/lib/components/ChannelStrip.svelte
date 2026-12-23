@@ -6,6 +6,9 @@
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
+  import { symbolOf } from "../stores/symbols";
+  import { SYMBOLS } from "../symbols";
+  import Icon from "./Icon.svelte";
   import Meter from "./Meter.svelte";
   import ReductionBar from "./ReductionBar.svelte";
   import PanControl from "./PanControl.svelte";
@@ -31,6 +34,7 @@
 
   const color = $derived(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]);
   const title = $derived(stripTitle(channel.id));
+  const symbol = $derived(symbolOf(channel));
   const name = $derived(channel.name || defaultName(channel.id));
 
   const sending = $derived(bus !== null && hasSends(channel.id));
@@ -135,7 +139,9 @@
     onclick={() => nav.openChannel(channel.id)}
   >
     <span class="number mono">
-      {stripLabel(channel.id)}{#if channel.phantom}<span class="phantom">48V</span>{/if}
+      {stripLabel(channel.id)}
+      {#if channel.phantom}<span class="phantom">48V</span>{/if}
+      {#if symbol}<Icon path={SYMBOLS[symbol].icon} />{/if}
     </span>
     {#if name}
       <span class="name">{name}</span>
@@ -278,15 +284,26 @@
     box-shadow: inset 0 -3px var(--hue);
   }
   .number {
+    display: flex;
+    align-items: center;
+    gap: 3px;
     font-size: 13px;
   }
+  .number > :global(svg) {
+    width: 19px;
+    height: 19px;
+  }
+  /* Con los 48 V al lado hay que apretarse. */
+  .phantom + :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
   .phantom {
-    margin-left: 5px;
-    padding: 0 3px;
+    padding: 0 1px;
     border-radius: 3px;
     background: var(--am);
     color: var(--am-ink);
-    font-size: 11px;
+    font-size: 10px;
   }
   .name {
     max-width: 100%;
