@@ -24,12 +24,13 @@ impl From<&MixerInfo> for MixerInfoDto {
     }
 }
 
-/// Identificador de tira en el frontend: `ch1`..`ch16` y `lr`. `None` si la
+/// Identificador de tira en el frontend: `ch1`..`ch16`, `bus1`..`bus6` y `lr`. `None` si la
 /// tira todavia no se muestra.
 pub fn strip_id(channel: ChannelId) -> Option<String> {
     match channel.kind() {
         ChannelKind::Input(n) => Some(format!("ch{n}")),
         ChannelKind::Main => Some("lr".to_owned()),
+        ChannelKind::Bus(n) => Some(format!("bus{n}")),
         ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
     }
 }
@@ -55,6 +56,8 @@ pub struct ChannelStateDto {
     pub pan: Option<f32>,
     /// `None` (null en JSON) si la tira no tiene solo.
     pub solo: Option<bool>,
+    /// Bus enlazado con su pareja.
+    pub linked: bool,
 }
 
 impl ChannelStateDto {
@@ -68,6 +71,7 @@ impl ChannelStateDto {
             color: snapshot.color.index(),
             pan: snapshot.pan.map(Pan::value),
             solo: snapshot.solo,
+            linked: snapshot.linked,
         }
     }
 }
@@ -101,6 +105,11 @@ pub enum MixerEventDto {
         id: String,
         on: bool,
     },
+    /// `id` es el bus impar del par.
+    Link {
+        id: String,
+        linked: bool,
+    },
 }
 
 impl MixerEventDto {
@@ -131,6 +140,10 @@ impl MixerEventDto {
             MixerEvent::SoloChanged { channel, on } => Some(Self::Solo {
                 id: strip_id(channel)?,
                 on,
+            }),
+            MixerEvent::BusLinkChanged { channel, linked } => Some(Self::Link {
+                id: strip_id(channel)?,
+                linked,
             }),
         }
     }

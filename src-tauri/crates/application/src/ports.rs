@@ -68,6 +68,11 @@ pub enum MixerEvent {
         channel: ChannelId,
         on: bool,
     },
+    /// Se enlaza o desenlaza un par de buses. `channel` es el impar.
+    BusLinkChanged {
+        channel: ChannelId,
+        linked: bool,
+    },
 }
 
 /// Control de un mezclador concreto ya localizado.
@@ -132,6 +137,12 @@ pub trait MixerPort: Send + Sync {
     /// Quita todos los solos de la mesa, tambien los de tiras que la app no
     /// muestra.
     fn clear_solos(&self) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Si el bus `channel` esta enlazado con su pareja (1-2, 3-4, 5-6).
+    fn get_bus_link(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<bool, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

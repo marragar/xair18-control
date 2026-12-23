@@ -4,13 +4,13 @@
   import { STRIP_COLORS } from "../colors";
   import { panDescription } from "../pan";
   import { mixer } from "../stores/mixer.svelte";
-  import { stripLabel, stripTitle } from "../strips";
+  import { showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
   let { channels: all }: { channels: ChannelState[] } = $props();
 
   type Panned = ChannelState & { pan: number };
-  const channels = $derived(all.filter((c): c is Panned => c.pan !== null));
+  const channels = $derived(all.filter((c): c is Panned => showsPan(c)));
 
   const CHIP = 92;
   const ROW = 30;

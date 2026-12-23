@@ -139,6 +139,11 @@ pub(crate) fn parse_switch(msg: &OscMessage) -> Result<bool, PortError> {
 
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
+    if let Some(channel) = address::parse_bus_link(&msg.addr) {
+        return parse_switch(msg)
+            .ok()
+            .map(|linked| MixerEvent::BusLinkChanged { channel, linked });
+    }
     if let Some(channel) = address::parse_solo(&msg.addr) {
         return parse_switch(msg)
             .ok()

@@ -24,6 +24,7 @@ x-xair-code: src-tauri/crates/infra-osc/src/address.rs
 | Entrada auxiliar 17/18 | `/rtn/aux`      | Estereo                             |
 | Retorno FX 1..4        | `/rtn/N`        | `N` sin cero a la izquierda         |
 | Master L/R             | `/lr`           | Sin verificar (spec 017)            |
+| Bus 1..6               | `/bus/N`        | Sin cero a la izquierda. Sin verificar (spec 016). Enlace por pares en `/config/buslink/1-2`, `3-4`, `5-6` |
 
 ## Parametros soportados
 
