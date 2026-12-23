@@ -52,7 +52,7 @@ export interface Meters {
 }
 
 /** Bloque de parametros de procesado de una tira (spec 022). */
-export type ParamBlock = "preamp" | "gate";
+export type ParamBlock = "preamp" | "gate" | "comp";
 
 /** Valor de un parametro de procesado. */
 export interface Setting {

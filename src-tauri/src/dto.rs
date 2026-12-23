@@ -116,6 +116,7 @@ pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
     match id {
         "preamp" => Ok(ParamBlock::Preamp),
         "gate" => Ok(ParamBlock::Gate),
+        "comp" => Ok(ParamBlock::Comp),
         _ => Err(format!("bloque de parametros desconocido: {id}")),
     }
 }
@@ -138,6 +139,23 @@ fn param_id(param: Param) -> &'static str {
         Param::GateFilterOn => "gate.filter.on",
         Param::GateFilterType => "gate.filter.type",
         Param::GateFilterFrequency => "gate.filter.freq",
+        Param::CompOn => "comp.on",
+        Param::CompMode => "comp.mode",
+        Param::CompDetector => "comp.detector",
+        Param::CompEnvelope => "comp.envelope",
+        Param::CompThreshold => "comp.threshold",
+        Param::CompRatio => "comp.ratio",
+        Param::CompKnee => "comp.knee",
+        Param::CompMakeup => "comp.makeup",
+        Param::CompAttack => "comp.attack",
+        Param::CompHold => "comp.hold",
+        Param::CompRelease => "comp.release",
+        Param::CompAuto => "comp.auto",
+        Param::CompMix => "comp.mix",
+        Param::CompKeySource => "comp.key",
+        Param::CompFilterOn => "comp.filter.on",
+        Param::CompFilterType => "comp.filter.type",
+        Param::CompFilterFrequency => "comp.filter.freq",
     }
 }
 

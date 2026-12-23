@@ -93,6 +93,23 @@ const fn param_suffix(param: Param) -> &'static str {
         Param::GateFilterOn => "/gate/filter/on",
         Param::GateFilterType => "/gate/filter/type",
         Param::GateFilterFrequency => "/gate/filter/f",
+        Param::CompOn => "/dyn/on",
+        Param::CompMode => "/dyn/mode",
+        Param::CompDetector => "/dyn/det",
+        Param::CompEnvelope => "/dyn/env",
+        Param::CompThreshold => "/dyn/thr",
+        Param::CompRatio => "/dyn/ratio",
+        Param::CompKnee => "/dyn/knee",
+        Param::CompMakeup => "/dyn/mgain",
+        Param::CompAttack => "/dyn/attack",
+        Param::CompHold => "/dyn/hold",
+        Param::CompRelease => "/dyn/release",
+        Param::CompAuto => "/dyn/auto",
+        Param::CompMix => "/dyn/mix",
+        Param::CompKeySource => "/dyn/keysrc",
+        Param::CompFilterOn => "/dyn/filter/on",
+        Param::CompFilterType => "/dyn/filter/type",
+        Param::CompFilterFrequency => "/dyn/filter/f",
     }
 }
 

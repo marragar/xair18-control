@@ -71,6 +71,7 @@ pub enum ParamBlock {
     /// es del previo fisico, no de la tira.
     Preamp,
     Gate,
+    Comp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -101,6 +102,35 @@ pub enum Param {
     GateFilterType,
     /// Hz.
     GateFilterFrequency,
+    CompOn,
+    /// 0 compresor, 1 expansor.
+    CompMode,
+    /// 0 pico, 1 RMS.
+    CompDetector,
+    /// 0 lineal, 1 logaritmica.
+    CompEnvelope,
+    /// dB.
+    CompThreshold,
+    /// Indice de la lista de ratios.
+    CompRatio,
+    CompKnee,
+    /// dB.
+    CompMakeup,
+    /// ms.
+    CompAttack,
+    /// ms.
+    CompHold,
+    /// ms.
+    CompRelease,
+    CompAuto,
+    /// %.
+    CompMix,
+    /// Como `GateKeySource`.
+    CompKeySource,
+    CompFilterOn,
+    CompFilterType,
+    /// Hz.
+    CompFilterFrequency,
 }
 
 /// Fuentes de key: la propia tira, los canales y los buses.
@@ -118,9 +148,13 @@ const fn linear(min: f32, max: f32, step: f32) -> Scale {
 impl Param {
     pub const fn scale(self) -> Scale {
         match self {
-            Self::LowCutOn | Self::PolarityInverted | Self::GateOn | Self::GateFilterOn => {
-                Scale::Switch
-            }
+            Self::LowCutOn
+            | Self::PolarityInverted
+            | Self::GateOn
+            | Self::GateFilterOn
+            | Self::CompOn
+            | Self::CompAuto
+            | Self::CompFilterOn => Scale::Switch,
             Self::LowCutFrequency => Scale::Log {
                 from: 20.0,
                 to: 400.0,
@@ -129,20 +163,26 @@ impl Param {
             Self::GateMode => Scale::Choice { count: 5 },
             Self::GateThreshold => linear(-80.0, 0.0, 0.5),
             Self::GateRange => linear(3.0, 60.0, 1.0),
-            Self::GateAttack => linear(0.0, 120.0, 1.0),
-            Self::GateHold => Scale::Log {
+            Self::GateAttack | Self::CompAttack => linear(0.0, 120.0, 1.0),
+            Self::GateHold | Self::CompHold => Scale::Log {
                 from: 0.02,
                 to: 2000.0,
             },
-            Self::GateRelease => Scale::Log {
+            Self::GateRelease | Self::CompRelease => Scale::Log {
                 from: 5.0,
                 to: 4000.0,
             },
-            Self::GateKeySource => Scale::Choice { count: KEY_SOURCES },
-            Self::GateFilterType => Scale::Choice {
+            Self::GateKeySource | Self::CompKeySource => Scale::Choice { count: KEY_SOURCES },
+            Self::GateFilterType | Self::CompFilterType => Scale::Choice {
                 count: KEY_FILTER_TYPES,
             },
-            Self::GateFilterFrequency => AUDIBLE,
+            Self::GateFilterFrequency | Self::CompFilterFrequency => AUDIBLE,
+            Self::CompMode | Self::CompDetector | Self::CompEnvelope => Scale::Choice { count: 2 },
+            Self::CompThreshold => linear(-60.0, 0.0, 0.5),
+            Self::CompRatio => Scale::Choice { count: 12 },
+            Self::CompKnee => linear(0.0, 5.0, 1.0),
+            Self::CompMakeup => linear(0.0, 24.0, 0.5),
+            Self::CompMix => linear(0.0, 100.0, 5.0),
         }
     }
 
@@ -168,7 +208,27 @@ impl Param {
                 Self::GateFilterType,
                 Self::GateFilterFrequency,
             ],
-            (ParamBlock::Preamp | ParamBlock::Gate, _) => Vec::new(),
+            (ParamBlock::Comp, ChannelKind::Input(_)) => vec![
+                Self::CompOn,
+                Self::CompMode,
+                Self::CompDetector,
+                Self::CompEnvelope,
+                Self::CompThreshold,
+                Self::CompRatio,
+                Self::CompKnee,
+                Self::CompMakeup,
+                Self::CompAttack,
+                Self::CompHold,
+                Self::CompRelease,
+                Self::CompAuto,
+                Self::CompMix,
+                Self::CompKeySource,
+                Self::CompFilterOn,
+                Self::CompFilterType,
+                Self::CompFilterFrequency,
+            ],
+            // Los compresores de buses y LR son de la spec 026.
+            (ParamBlock::Preamp | ParamBlock::Gate | ParamBlock::Comp, _) => Vec::new(),
         }
     }
 
@@ -182,7 +242,7 @@ impl Param {
 }
 
 impl ParamBlock {
-    pub const ALL: [Self; 2] = [Self::Preamp, Self::Gate];
+    pub const ALL: [Self; 3] = [Self::Preamp, Self::Gate, Self::Comp];
 }
 
 /// Un parametro con un valor valido, en su unidad (dB, Hz, ms, indice...).

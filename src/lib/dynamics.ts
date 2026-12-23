@@ -6,6 +6,46 @@ import { displayName, stripLabel } from "./strips";
 
 export const GATE_MODES = ["Gate", "Exp 2:1", "Exp 3:1", "Exp 4:1", "Ducker"];
 
+export const COMP_MODES = ["Compresor", "Expansor"];
+export const COMP_DETECTORS = ["Pico", "RMS"];
+export const COMP_ENVELOPES = ["Lineal", "Logarítmica"];
+export const COMP_RATIOS = [1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100];
+
+export interface Compressor {
+  expander: boolean;
+  /** dB. */
+  threshold: number;
+  ratio: number;
+  /** 0..5, como en la mesa. */
+  knee: number;
+  /** dB. */
+  makeup: number;
+  /** 0..1: cuanto de la senal comprimida se mezcla con la original. */
+  mix: number;
+}
+
+/** Anchura del codo por cada punto de `knee`. Orientativa: no esta publicada. */
+const KNEE_DB = 4;
+
+/** dB que salen cuando entran `input` dB. Solo para dibujar la curva. */
+export function compressorOutput(input: number, c: Compressor): number {
+  const over = input - c.threshold;
+  // La recta de cada lado del umbral; el expansor actua por debajo.
+  const slope = c.expander ? c.ratio - 1 : 1 / c.ratio - 1;
+  const width = c.knee * KNEE_DB;
+  const inside = Math.abs(over) < width / 2;
+  let change = 0;
+  if (inside) {
+    const into = c.expander ? width / 2 - over : over + width / 2;
+    change = ((c.expander ? -slope : slope) * into ** 2) / (2 * width);
+  } else if (c.expander ? over < 0 : over > 0) {
+    change = slope * over;
+  }
+  const wet = 10 ** ((input + change + c.makeup) / 20);
+  const dry = 10 ** (input / 20);
+  return 20 * Math.log10(wet * c.mix + dry * (1 - c.mix));
+}
+
 export const KEY_FILTERS = [
   "Corta graves, 6 dB",
   "Corta graves, 12 dB",
