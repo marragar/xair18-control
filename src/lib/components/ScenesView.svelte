@@ -2,14 +2,13 @@
   // Specs 043 y 044: las escenas que guarda la mesa.
   import { onMount } from "svelte";
   import CopiesCard from "./CopiesCard.svelte";
+  import { nav } from "../stores/nav.svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { settings } from "../stores/settings.svelte";
 
   /** Los que admite la mesa. */
   const MAX_NAME = 31;
 
-  /** Que se ve en pantallas estrechas; en las demas caben las dos cosas. */
-  let place = $state<"mixer" | "device">("mixer");
   let asking = $state<"load" | "save" | "delete" | null>(null);
   /** Lo escrito para guardar; null = el nombre que ya tiene. */
   let typed = $state<string | null>(null);
@@ -34,8 +33,8 @@
   }
 
   async function rename(): Promise<void> {
-    await scenes.rename(scenes.selected, name);
-    typed = null;
+    // Si no ha salido bien, lo escrito se queda para repetirlo.
+    if (await scenes.rename(scenes.selected, name)) typed = null;
   }
 
   function remove(): void {
@@ -46,15 +45,16 @@
 
   async function save(): Promise<void> {
     asking = null;
-    await scenes.save(scenes.selected, name);
-    typed = null;
+    if (await scenes.save(scenes.selected, name)) typed = null;
   }
 </script>
 
-<section class={["scenes", place]}>
+<section class={["scenes", nav.scenesPlace]}>
   <div class="tabs" role="group" aria-label="Dónde están las escenas">
-    <button aria-pressed={place === "mixer"} onclick={() => (place = "mixer")}>En la mesa</button>
-    <button aria-pressed={place === "device"} onclick={() => (place = "device")}>
+    <button aria-pressed={nav.scenesPlace === "mixer"} onclick={() => (nav.scenesPlace = "mixer")}>
+      En la mesa
+    </button>
+    <button aria-pressed={nav.scenesPlace === "device"} onclick={() => (nav.scenesPlace = "device")}>
       En este dispositivo
     </button>
   </div>

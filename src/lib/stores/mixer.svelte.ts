@@ -36,6 +36,8 @@ class MixerStore {
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
+  /** Mutes a medio cambiar, por tira. */
+  #muting = new Map<string, Promise<void>>();
   #sender = new LatestSender((e) => (this.error = errorMessage(e)));
   #unlisten: UnlistenFn | null = null;
 
@@ -46,7 +48,9 @@ class MixerStore {
       await mixerClient.connect(info.ip);
       this.#unlisten ??= await mixerClient.onMixerEvent((e) => this.#apply(e));
       this.channels = await mixerClient.getStrips();
-      this.connected = info;
+      // Un objeto nuevo por sesion: los demas stores lo comparan para saber si
+      // lo que tienen leido es de antes, tambien al volver a la misma mesa.
+      this.connected = { ...info };
     } catch (e) {
       this.error = errorMessage(e);
       await this.disconnect();
@@ -180,18 +184,35 @@ class MixerStore {
     void this.#latest(`pan:${id}`, () => mixerClient.setPan(id, value));
   }
 
+  /**
+   * Cambia la pantalla al instante. La mesa lee el mute y lo invierte: dos
+   * seguidos van en fila, para que el segundo vea lo que ha hecho el primero.
+   */
   async toggleMute(id: string): Promise<void> {
     const strip = this.strip(id);
-    if (strip) this.#record(strip, "muted", !strip.muted, () => void this.toggleMute(id));
-    try {
-      const muted = await mixerClient.toggleMute(id);
-      const ch = this.strip(id);
-      if (ch) ch.muted = muted;
-      history.settle(`muted:${id}`, muted);
-    } catch (e) {
-      history.drop(`muted:${id}`);
-      this.error = errorMessage(e);
+    if (strip) {
+      this.#record(strip, "muted", !strip.muted, () => void this.toggleMute(id));
+      strip.muted = !strip.muted;
     }
+    const turn = (this.#muting.get(id) ?? Promise.resolve()).then(async () => {
+      const last = () => this.#muting.get(id) === turn;
+      try {
+        const muted = await mixerClient.toggleMute(id);
+        if (!last()) return;
+        const ch = this.strip(id);
+        if (ch) ch.muted = muted;
+        history.settle(`muted:${id}`, muted);
+      } catch (e) {
+        const ch = this.strip(id);
+        if (ch) ch.muted = !ch.muted;
+        history.drop(`muted:${id}`);
+        this.error = errorMessage(e);
+      } finally {
+        if (last()) this.#muting.delete(id);
+      }
+    });
+    this.#muting.set(id, turn);
+    await turn;
   }
 
   /** Ganancia en dB, dentro de lo que admite la mesa. */
@@ -332,6 +353,8 @@ class MixerStore {
         ch.db = event.db;
         break;
       case "mute":
+        // Al invertirlo se lee antes: ese aviso trae el valor viejo.
+        if (this.#muting.has(event.id)) return;
         ch.muted = event.muted;
         break;
       case "link": {

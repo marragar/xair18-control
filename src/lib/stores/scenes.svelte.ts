@@ -8,7 +8,7 @@ import { params } from "./params.svelte";
 
 /** Lo que se da a la mesa para aplicar una escena antes de leerla. Sin medir. */
 const SETTLE_MS = 300;
-/** Las respuestas a nuestras consultas llegan tambien como avisos. */
+/** Las respuestas a nuestras consultas y lo que hacemos llegan tambien como avisos. */
 const ECHO_MS = 1000;
 
 type Work = "list" | "load" | "save" | "rename" | "delete" | "backup" | "restore";
@@ -32,6 +32,8 @@ class ScenesStore {
     this.#listening ??= mixerClient.onMixerEvent((e) => void this.#apply(e));
     this.current = null;
     this.list = null;
+    // Tambien al volver a la misma mesa: puede haber cambiado entretanto.
+    params.reset();
     this.onEnter();
     void this.#readCurrent();
   }
@@ -56,12 +58,18 @@ class ScenesStore {
     await this.work("load", async () => {
       await mixerClient.loadSnapshot(number);
       await this.#changed(number);
+      this.#asked = performance.now();
     });
   }
 
-  async save(number: number, name: string): Promise<void> {
+  /** Devuelve si la mesa lo ha confirmado. */
+  async save(number: number, name: string): Promise<boolean> {
+    let done = false;
     await this.work("save", async () => {
       const saved = await mixerClient.saveSnapshot(number, name);
+      done = saved === name;
+      // El aviso de este guardado puede llegar despues de acabar.
+      this.#asked = performance.now();
       this.#rename(number, saved);
       this.current = { number, name: saved };
       if (saved === name) this.onSettled(this.current);
@@ -69,14 +77,19 @@ class ScenesStore {
         mixer.error = `La mesa no confirma que haya guardado la escena ${number}. Compruébalo.`;
       }
     });
+    return done;
   }
 
-  async rename(number: number, name: string): Promise<void> {
+  /** Devuelve si la mesa lo ha confirmado. */
+  async rename(number: number, name: string): Promise<boolean> {
+    let done = false;
     await this.work("rename", async () => {
       const left = await mixerClient.renameSnapshot(number, name);
+      done = left === name;
       this.#rename(number, left);
       if (left !== name) mixer.error = `La mesa no confirma el nombre de la escena ${number}.`;
     });
+    return done;
   }
 
   async remove(number: number): Promise<void> {

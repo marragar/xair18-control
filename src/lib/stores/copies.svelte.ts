@@ -37,8 +37,8 @@ class CopiesStore {
   /** Devuelve si se ha guardado. */
   async save(name: string, overwrite: boolean): Promise<boolean> {
     let saved = false;
-    this.#clear();
     await scenes.work("backup", async () => {
+      this.#clear();
       try {
         const missing = await mixerClient.saveCopy(name, overwrite);
         saved = true;
@@ -78,8 +78,8 @@ class CopiesStore {
   async apply(): Promise<void> {
     const copy = this.opened;
     if (!copy) return;
-    this.#clear();
     await scenes.work("restore", async () => {
+      this.#clear();
       try {
         const { changed, failed } = await mixerClient.applyCopy(copy.content);
         this.result = changed

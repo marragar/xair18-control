@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app tambien separa 10 ms cada consulta de la ultima escritura ([transporte](/protocol/osc-transport.md)) y deja 200 ms tras guardar, renombrar o borrar una escena ([escenas](/protocol/snapshots.md)). Sin medir con la mesa.
 * **Update**: no hay forma publicada de leer una escena sin cargarla ([escenas](/protocol/snapshots.md), spec 085): se compara con el estado al cargarla.
 * **Update**: la app guarda la mesa en un archivo y la recupera ([escenas](/protocol/snapshots.md), spec 046). Sin probar con la mesa.
 * **Update**: la app lista, carga, guarda, renombra y borra escenas con `/-snap/...` ([escenas](/protocol/snapshots.md), specs 043 y 044). Sin probar con la mesa.

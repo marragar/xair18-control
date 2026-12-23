@@ -33,7 +33,8 @@ Fuente: documento oficial[^official]. La mesa guarda **64 snapshots** internos.
 Ojo: el documento escribe la raiz como `/snap/`, pero en la familia X32/X Air
 estos comandos cuelgan de `/-snap/`. Hay que confirmar cual acepta el XR18.
 La app (spec 043) usa `/-snap/`, da por vacio un hueco sin nombre y, al cargar,
-espera 300 ms y vuelve a leer la mesa entera. Todo eso esta sin verificar.
+espera 300 ms y vuelve a leer la mesa entera. Tras guardar, renombrar o borrar deja
+200 ms antes de preguntar el nombre. Todo eso esta sin verificar.
 
 ## Alcance (scope)
 

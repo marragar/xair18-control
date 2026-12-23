@@ -19,6 +19,8 @@ class NavStore {
   sendBus = $state<number | null>(null);
   /** Bus que se ve en "Escuchas" (spec 047). */
   monitorBus = $state(1);
+  /** Que se ve en "Escenas" en pantallas estrechas; en las demas caben las dos cosas. */
+  scenesPlace = $state<"mixer" | "device">("mixer");
   /** Por donde iba el desplazamiento de cada capa (spec 019). */
   readonly scroll: Partial<Record<LayerId, number>> = {};
 

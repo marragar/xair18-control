@@ -36,6 +36,9 @@ const QUERY_ATTEMPTS: u8 = 3;
 /// Separacion minima entre escrituras: la mesa descarta los mensajes en rafaga.
 /// Con 30 ms no se pierde ninguno; con menos esta sin medir.
 const WRITE_GAP: Duration = Duration::from_millis(10);
+/// Lo que se da a la mesa para guardar, renombrar o borrar una escena antes de
+/// preguntarle nada. Sin medir.
+const SNAPSHOT_GAP: Duration = Duration::from_millis(200);
 
 #[derive(Debug)]
 pub struct OscMixer {
@@ -47,7 +50,8 @@ pub struct OscMixer {
     reader: JoinHandle<()>,
     renewer: JoinHandle<()>,
     request_timeout: Duration,
-    last_write: Mutex<Instant>,
+    /// Cuando puede salir el siguiente mensaje.
+    next_message: Mutex<Instant>,
 }
 
 impl OscMixer {
@@ -94,7 +98,7 @@ impl OscMixer {
             reader,
             renewer,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
-            last_write: Mutex::new(Instant::now()),
+            next_message: Mutex::new(Instant::now()),
         })
     }
 
@@ -112,15 +116,21 @@ impl OscMixer {
     async fn send(&self, addr: &str, args: Vec<OscType>) -> Result<(), PortError> {
         let is_write = !args.is_empty();
         let bytes = codec::encode(addr, args)?;
-        // Las consultas, sin argumentos, ya esperan su respuesta.
+        // Quien llega mientras se espera, se pone a la cola. Las consultas ya
+        // esperan su respuesta: solo guardan distancia con la ultima escritura.
+        let mut next = self.next_message.lock().await;
+        tokio::time::sleep_until(*next).await;
         if is_write {
-            // Quien llega mientras se espera, se pone a la cola.
-            let mut last = self.last_write.lock().await;
-            tokio::time::sleep_until(*last + WRITE_GAP).await;
-            *last = Instant::now();
+            *next = Instant::now() + WRITE_GAP;
         }
+        drop(next);
         self.socket.send(&bytes).await.map_err(io_err)?;
         Ok(())
+    }
+
+    /// Lo siguiente que se envie espera al menos `time`.
+    async fn pause(&self, time: Duration) {
+        *self.next_message.lock().await = Instant::now() + time;
     }
 
     /// Envia `addr` sin argumentos y espera la respuesta con la misma direccion.
@@ -370,17 +380,23 @@ impl MixerPort for OscMixer {
         let name = OscType::String(name.as_str().to_owned());
         self.send(address::SNAPSHOT_NEXT_NAME, vec![name]).await?;
         let arg = OscType::Int(id.number().into());
-        self.send(address::SNAPSHOT_SAVE, vec![arg]).await
+        self.send(address::SNAPSHOT_SAVE, vec![arg]).await?;
+        self.pause(SNAPSHOT_GAP).await;
+        Ok(())
     }
 
     async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
         let name = OscType::String(name.as_str().to_owned());
-        self.send(&address::snapshot_name(id), vec![name]).await
+        self.send(&address::snapshot_name(id), vec![name]).await?;
+        self.pause(SNAPSHOT_GAP).await;
+        Ok(())
     }
 
     async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
         let arg = OscType::Int(id.number().into());
-        self.send(address::SNAPSHOT_DELETE, vec![arg]).await
+        self.send(address::SNAPSHOT_DELETE, vec![arg]).await?;
+        self.pause(SNAPSHOT_GAP).await;
+        Ok(())
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

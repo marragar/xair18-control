@@ -63,6 +63,8 @@ impl ControlValue {
     /// Diferencia de recorrido que se toma por el mismo valor. Menos de un paso
     /// de fader (1/1023).
     const SAME: f32 = 0.0005;
+    /// Medio paso del control con menos posiciones: el Q del EQ tiene 71.
+    const ROUNDED: f32 = 0.0075;
 
     pub const fn control(&self) -> Control {
         match self {
@@ -96,7 +98,7 @@ impl ControlValue {
 
     /// Si `other` es este valor redondeado a un paso de la mesa.
     pub fn close_to(&self, other: &Self) -> bool {
-        self.within(other, 0.005)
+        self.within(other, Self::ROUNDED)
     }
 
     fn within(&self, other: &Self, tolerance: f32) -> bool {
@@ -217,6 +219,12 @@ mod tests {
         assert!(!fader(0.5).same_as(&fader(0.5 + 1.0 / 1023.0)));
         assert!(fader(0.5).same_as(&fader(0.500_01)));
         assert!(fader(0.5).close_to(&fader(0.502)));
+        let q = |position| {
+            let param = Param::EqQ(crate::EqBand::ALL[0]);
+            ControlValue::Param(Setting::at(param, position).unwrap())
+        };
+        assert!(q(0.507).close_to(&q(0.5)));
+        assert!(!q(0.5).close_to(&q(0.515)));
         assert!(!fader(0.5).same_as(&ControlValue::Pan(Pan::new(0.5).unwrap())));
     }
 
