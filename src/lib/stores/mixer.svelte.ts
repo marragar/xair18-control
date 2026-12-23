@@ -82,6 +82,25 @@ class MixerStore {
     }
   }
 
+  async toggleSolo(id: string): Promise<void> {
+    const on = !this.strip(id)?.solo;
+    await this.#optimistic(id, "solo", on, () => mixerClient.setSolo(id, on));
+  }
+
+  /** Tiras con el solo puesto. */
+  get solos(): number {
+    return this.channels.filter((c) => c.solo).length;
+  }
+
+  async clearSolos(): Promise<void> {
+    try {
+      await mixerClient.clearSolos();
+      for (const ch of this.channels) if (ch.solo) ch.solo = false;
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
   async setName(id: string, name: string): Promise<void> {
     await this.#optimistic(id, "name", name, () => mixerClient.setName(id, name));
   }
@@ -144,6 +163,9 @@ class MixerStore {
         break;
       case "mute":
         ch.muted = event.muted;
+        break;
+      case "solo":
+        ch.solo = event.on;
         break;
       case "name":
         ch.name = event.name;

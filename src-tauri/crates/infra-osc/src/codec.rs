@@ -126,8 +126,24 @@ pub(crate) fn parse_pan(msg: &OscMessage) -> Result<Pan, PortError> {
     }
 }
 
+/// Interruptor de la mesa: int 0|1.
+pub(crate) fn parse_switch(msg: &OscMessage) -> Result<bool, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(v)) => Ok(*v != 0),
+        other => Err(PortError::Protocol(format!(
+            "unexpected switch payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
+    if let Some(channel) = address::parse_solo(&msg.addr) {
+        return parse_switch(msg)
+            .ok()
+            .map(|on| MixerEvent::SoloChanged { channel, on });
+    }
     let (channel, param) = address::parse(&msg.addr)?;
     match param {
         ChannelParam::Fader => parse_fader(msg)

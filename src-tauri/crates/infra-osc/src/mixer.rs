@@ -198,6 +198,28 @@ impl MixerPort for OscMixer {
         codec::parse_pan(&reply)
     }
 
+    async fn set_solo(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let addr = address::solo(channel)
+            .ok_or_else(|| PortError::Protocol(format!("{channel} has no solo")))?;
+        self.send(&addr, vec![OscType::Int(on.into())]).await
+    }
+
+    async fn get_solo(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let addr = address::solo(channel)
+            .ok_or_else(|| PortError::Protocol(format!("{channel} has no solo")))?;
+        codec::parse_switch(&self.query(&addr).await?)
+    }
+
+    async fn clear_solos(&self) -> Result<(), PortError> {
+        for n in 1..=address::SOLO_SWITCHES {
+            self.send(&address::solo_switch(n), vec![OscType::Int(0)])
+                .await?;
+            // La mesa descarta mensajes en rafaga.
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        Ok(())
+    }
+
     async fn keepalive(&self) -> Result<(), PortError> {
         self.send("/xremote", vec![]).await
     }

@@ -44,6 +44,14 @@ export const mixerClient = {
     return invoke("set_name", { id, name });
   },
 
+  setSolo(id: string, on: boolean): Promise<void> {
+    return invoke("set_solo", { id, on });
+  },
+
+  clearSolos(): Promise<void> {
+    return invoke("clear_solos");
+  },
+
   setPan(id: string, value: number): Promise<void> {
     return invoke("set_pan", { id, value });
   },

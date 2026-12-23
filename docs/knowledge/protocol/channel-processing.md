@@ -78,7 +78,8 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 ## Sin confirmar
 
 - Tabla de nombres de colores.
-- Numeracion de `/-stat/solosw/NN` para buses, retornos y LR.
+- Numeracion de `/-stat/solosw/NN` para buses, retornos y LR. La app solo pone
+  solo en entradas y para quitarlos todos envia 0 a `01..50` (spec 014).
 - Gate, compresor y EQ: rangos y tablas de la libreria sin comprobar.
 
 Relacionado: [Direcciones de canal](/protocol/channel-addresses.md), [Medidores](/protocol/meters.md).

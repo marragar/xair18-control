@@ -29,6 +29,8 @@ pub fn run() {
             commands::set_name,
             commands::set_color,
             commands::set_pan,
+            commands::set_solo,
+            commands::clear_solos,
         ])
         .run(tauri::generate_context!());
 

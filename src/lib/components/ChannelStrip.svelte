@@ -74,6 +74,17 @@
 
   <span class="db mono">{formatDb(channel.db)}</span>
 
+  {#if channel.solo !== null}
+    <button
+      class="solo"
+      aria-label={`Solo ${title}`}
+      aria-pressed={channel.solo}
+      onclick={() => mixer.toggleSolo(channel.id)}
+    >
+      Solo
+    </button>
+  {/if}
+
   <button
     class="mute"
     aria-label={`Mute ${title}`}
@@ -213,11 +224,17 @@
     font-size: 14px;
     min-height: 1.35em;
   }
+  .solo,
   .mute {
+    flex: none;
     width: 100%;
     min-height: 40px;
     padding: 0;
     font-weight: 600;
+  }
+  .solo[aria-pressed="true"] {
+    background: var(--am);
+    color: var(--am-ink);
   }
   .muted .mute {
     background: var(--ro);
@@ -228,6 +245,7 @@
     .strip {
       flex: 0 0 78px;
     }
+    .solo,
     .mute {
       min-height: 44px;
     }

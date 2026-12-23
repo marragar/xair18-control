@@ -11,6 +11,9 @@
     <span class="dot" aria-hidden="true"></span>
     <span class="name">{mixer.connected?.name}, conectada</span>
   </button>
+  {#if mixer.solos > 0}
+    <button class="solos" onclick={() => mixer.clearSolos()}>Quitar solos ({mixer.solos})</button>
+  {/if}
   {#if mixer.error}
     <p class="error" role="alert">{mixer.error}</p>
   {/if}
@@ -45,6 +48,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .solos,
+  .solos:hover:not(:disabled) {
+    flex: none;
+    margin-left: auto;
+    background: var(--am);
+    color: var(--am-ink);
+    font-weight: 600;
   }
   .error {
     min-width: 0;
