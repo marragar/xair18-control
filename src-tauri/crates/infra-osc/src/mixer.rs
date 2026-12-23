@@ -15,11 +15,16 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelId, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
 
-use crate::{address, codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
+use crate::address::{self, ChannelParam};
+use crate::{codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
 
 const INCOMING_CAPACITY: usize = 256;
+
+/// Veces que se envia una consulta antes de rendirse. Es UDP: al leer toda la
+/// mesa son cientos de consultas y basta perder una.
+const QUERY_ATTEMPTS: u8 = 3;
 
 #[derive(Debug)]
 pub struct OscMixer {
@@ -83,19 +88,22 @@ impl OscMixer {
     /// Envia `addr` sin argumentos y espera la respuesta con la misma direccion.
     async fn query(&self, addr: &str) -> Result<OscMessage, PortError> {
         let mut rx = self.incoming.subscribe();
-        self.send(addr, vec![]).await?;
-        let wait = async {
-            loop {
-                match rx.recv().await {
-                    Ok(msg) if msg.addr == addr => return Ok(msg),
-                    Ok(_) | Err(RecvError::Lagged(_)) => continue,
-                    Err(RecvError::Closed) => return Err(PortError::NotConnected),
+        for _ in 0..QUERY_ATTEMPTS {
+            self.send(addr, vec![]).await?;
+            let wait = async {
+                loop {
+                    match rx.recv().await {
+                        Ok(msg) if msg.addr == addr => return Ok(msg),
+                        Ok(_) | Err(RecvError::Lagged(_)) => continue,
+                        Err(RecvError::Closed) => return Err(PortError::NotConnected),
+                    }
                 }
+            };
+            if let Ok(reply) = tokio::time::timeout(self.request_timeout, wait).await {
+                return reply;
             }
-        };
-        tokio::time::timeout(self.request_timeout, wait)
-            .await
-            .map_err(|_| PortError::Timeout)?
+        }
+        Err(PortError::Timeout)
     }
 }
 
@@ -126,23 +134,57 @@ async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<OscMessage>) {
 
 impl MixerPort for OscMixer {
     async fn set_fader(&self, channel: ChannelId, fader: Fader) -> Result<(), PortError> {
-        self.send(&address::fader(channel), vec![codec::fader_arg(fader)])
-            .await
+        self.send(
+            &address::of(channel, ChannelParam::Fader),
+            vec![codec::fader_arg(fader)],
+        )
+        .await
     }
 
     async fn get_fader(&self, channel: ChannelId) -> Result<Fader, PortError> {
-        let reply = self.query(&address::fader(channel)).await?;
+        let reply = self
+            .query(&address::of(channel, ChannelParam::Fader))
+            .await?;
         codec::parse_fader(&reply)
     }
 
     async fn set_mute(&self, channel: ChannelId, mute: Mute) -> Result<(), PortError> {
-        self.send(&address::on(channel), vec![codec::on_arg(mute)])
-            .await
+        self.send(
+            &address::of(channel, ChannelParam::On),
+            vec![codec::on_arg(mute)],
+        )
+        .await
     }
 
     async fn get_mute(&self, channel: ChannelId) -> Result<Mute, PortError> {
-        let reply = self.query(&address::on(channel)).await?;
+        let reply = self.query(&address::of(channel, ChannelParam::On)).await?;
         codec::parse_on(&reply)
+    }
+
+    async fn set_name(&self, channel: ChannelId, name: ChannelName) -> Result<(), PortError> {
+        let arg = OscType::String(name.as_str().to_owned());
+        self.send(&address::of(channel, ChannelParam::Name), vec![arg])
+            .await
+    }
+
+    async fn get_name(&self, channel: ChannelId) -> Result<ChannelName, PortError> {
+        let reply = self
+            .query(&address::of(channel, ChannelParam::Name))
+            .await?;
+        codec::parse_name(&reply)
+    }
+
+    async fn set_color(&self, channel: ChannelId, color: ChannelColor) -> Result<(), PortError> {
+        let arg = OscType::Int(color.index().into());
+        self.send(&address::of(channel, ChannelParam::Color), vec![arg])
+            .await
+    }
+
+    async fn get_color(&self, channel: ChannelId) -> Result<ChannelColor, PortError> {
+        let reply = self
+            .query(&address::of(channel, ChannelParam::Color))
+            .await?;
+        codec::parse_color(&reply)
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

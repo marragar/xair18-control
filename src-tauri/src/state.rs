@@ -9,7 +9,7 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
     AppError, DiscoverMixers, FindMixer, GetChannelState, NextMixerEvent, PortError,
-    SetChannelFader, ToggleMute,
+    SetChannelColor, SetChannelFader, SetChannelName, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -62,6 +62,8 @@ pub struct Session {
     pub set_fader: SetChannelFader<OscMixer>,
     pub toggle_mute: ToggleMute<OscMixer>,
     pub get_state: GetChannelState<OscMixer>,
+    pub set_name: SetChannelName<OscMixer>,
+    pub set_color: SetChannelColor<OscMixer>,
     keepalive: JoinHandle<()>,
     events: JoinHandle<()>,
 }
@@ -80,6 +82,8 @@ impl Session {
         Ok(Self {
             set_fader: SetChannelFader::new(Arc::clone(&mixer)),
             toggle_mute: ToggleMute::new(Arc::clone(&mixer)),
+            set_name: SetChannelName::new(Arc::clone(&mixer)),
+            set_color: SetChannelColor::new(Arc::clone(&mixer)),
             get_state: GetChannelState::new(mixer),
             keepalive,
             events,

@@ -128,3 +128,29 @@ async fn probe_is_none_when_nobody_answers() {
 
     assert_eq!(found, None);
 }
+
+#[tokio::test]
+async fn query_is_repeated_when_the_first_one_is_lost() {
+    let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let addr = socket.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut buf = [0_u8; 1024];
+        // La primera consulta se "pierde"; se responde a la segunda.
+        socket.recv_from(&mut buf).await.unwrap();
+        let (_, from) = socket.recv_from(&mut buf).await.unwrap();
+        let reply = OscPacket::Message(OscMessage {
+            addr: "/ch/01/config/name".into(),
+            args: vec![OscType::String("Bombo".into())],
+        });
+        let bytes = rosc::encoder::encode(&reply).unwrap();
+        socket.send_to(&bytes, from).await.unwrap();
+    });
+    let mixer = OscMixer::connect(addr)
+        .await
+        .unwrap()
+        .with_request_timeout(Duration::from_millis(100));
+
+    let name = mixer.get_name(ChannelId::input(1).unwrap()).await.unwrap();
+
+    assert_eq!(name.as_str(), "Bombo");
+}

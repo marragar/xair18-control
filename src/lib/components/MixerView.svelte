@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Spec 002: tiras de las 16 entradas.
+  // Spec 002: las tiras de la mesa.
   import { mixer } from "../stores/mixer.svelte";
   import ChannelStrip from "./ChannelStrip.svelte";
 </script>
 
 <section class="strips">
-  {#each mixer.channels as channel (channel.channel)}
+  {#each mixer.channels as channel (channel.id)}
     <ChannelStrip {channel} />
   {/each}
 </section>

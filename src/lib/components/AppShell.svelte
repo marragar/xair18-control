@@ -4,6 +4,7 @@
   import { SECTIONS } from "../sections";
   import type { SectionId } from "../sections";
   import { nav } from "../stores/nav.svelte";
+  import ChannelView from "./ChannelView.svelte";
   import MixerView from "./MixerView.svelte";
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
@@ -28,6 +29,8 @@
   <main>
     {#if current === "mix"}
       <MixerView />
+    {:else if current === "channel"}
+      <ChannelView />
     {:else if current === "more"}
       <MoreView />
     {:else}

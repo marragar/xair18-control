@@ -4,6 +4,7 @@
 //! Todo lo que aqui se modela debe estar documentado en `docs/knowledge`.
 
 mod channel;
+mod color;
 mod error;
 mod fader;
 mod mixer;
@@ -11,6 +12,7 @@ mod mute;
 mod name;
 
 pub use channel::{ChannelId, ChannelKind, FX_RETURNS, INPUT_CHANNELS};
+pub use color::{ChannelColor, CHANNEL_COLORS};
 pub use error::DomainError;
 pub use fader::Fader;
 pub use mixer::MixerInfo;

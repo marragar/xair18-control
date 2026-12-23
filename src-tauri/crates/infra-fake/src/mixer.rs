@@ -2,12 +2,14 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelId, Fader, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Mute};
 
 #[derive(Debug, Default)]
 struct State {
     faders: HashMap<ChannelId, Fader>,
     mutes: HashMap<ChannelId, Mute>,
+    names: HashMap<ChannelId, ChannelName>,
+    colors: HashMap<ChannelId, ChannelColor>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -23,7 +25,8 @@ impl State {
     }
 }
 
-/// Mezclador en memoria. Estado inicial: faders a `-inf`, canales sin mute.
+/// Mezclador en memoria. Estado inicial: faders a `-inf`, canales sin mute, sin
+/// nombre y con el color 0.
 ///
 /// Como el X Air real, NO notifica como evento los cambios hechos por el
 /// propio cliente; usa `simulate_remote_*` para simular otro cliente.
@@ -60,6 +63,15 @@ impl FakeMixer {
             .get(&channel)
             .copied()
             .unwrap_or(Mute::UNMUTED)
+    }
+
+    /// Simula que otro cliente cambia el nombre.
+    pub fn simulate_remote_name(&self, channel: ChannelId, name: ChannelName) {
+        let mut state = self.lock();
+        state.names.insert(channel, name.clone());
+        state
+            .events
+            .push_back(MixerEvent::NameChanged { channel, name });
     }
 
     /// Numero de keepalives recibidos.
@@ -109,6 +121,35 @@ impl MixerPort for FakeMixer {
     async fn get_mute(&self, channel: ChannelId) -> Result<Mute, PortError> {
         self.lock().ensure_online()?;
         Ok(self.mute(channel))
+    }
+
+    async fn set_name(&self, channel: ChannelId, name: ChannelName) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.names.insert(channel, name);
+        Ok(())
+    }
+
+    async fn get_name(&self, channel: ChannelId) -> Result<ChannelName, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        match state.names.get(&channel) {
+            Some(name) => Ok(name.clone()),
+            None => ChannelName::new("").map_err(|e| PortError::Protocol(e.to_string())),
+        }
+    }
+
+    async fn set_color(&self, channel: ChannelId, color: ChannelColor) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.colors.insert(channel, color);
+        Ok(())
+    }
+
+    async fn get_color(&self, channel: ChannelId) -> Result<ChannelColor, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.colors.get(&channel).copied().unwrap_or_default())
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

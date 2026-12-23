@@ -32,6 +32,7 @@ x-xair-code: src-tauri/crates/infra-osc/src/address.rs
 | `/mix/fader`   | `f`  | 0.0..1.0, ver [curva](/protocol/fader-curve.md) |
 | `/mix/on`      | `i`  | `1` = canal encendido (suena), `0` = mute |
 | `/config/name` | `s`  | Nombre del canal, hasta 12 caracteres   |
+| `/config/color` | `i` | Color, 0..15 (ver [procesado de canal](/protocol/channel-processing.md)) |
 
 Ejemplos:
 

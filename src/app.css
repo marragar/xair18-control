@@ -16,6 +16,16 @@
   --ro: #c9323a;
   --ro-hover: #b1262e;
   --on-ro: #fff;
+  /* Colores de tira de la mesa (spec 012). */
+  --ch0: #8b958e;
+  --ch1: #e5575c;
+  --ch2: #58b878;
+  --ch3: #e3c34a;
+  --ch4: #5b8def;
+  --ch5: #c678c9;
+  --ch6: #4fb9c4;
+  --ch7: #d9dfda;
+  --ch-ink: #0b0f0c;
 
   --font: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;

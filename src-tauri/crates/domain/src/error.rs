@@ -17,6 +17,8 @@ pub enum DomainError {
     ChannelNameTooLong { len: usize, max: usize },
     /// Nombre de canal con caracteres de control.
     ChannelNameInvalidChars,
+    /// Color fuera de la tabla de la mesa.
+    ColorOutOfRange(u8),
 }
 
 impl fmt::Display for DomainError {
@@ -31,6 +33,7 @@ impl fmt::Display for DomainError {
                 write!(f, "channel name has {len} chars, max is {max}")
             }
             Self::ChannelNameInvalidChars => write!(f, "channel name contains control characters"),
+            Self::ColorOutOfRange(c) => write!(f, "color {c} out of range"),
         }
     }
 }

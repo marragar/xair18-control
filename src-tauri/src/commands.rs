@@ -7,10 +7,10 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use tauri::{AppHandle, State};
-use xair_domain::{ChannelId, Fader, INPUT_CHANNELS};
+use xair_domain::Fader;
 use xair_infra_osc::XAIR_PORT;
 
-use crate::dto::{finite_db, ChannelStateDto, MixerInfoDto};
+use crate::dto::{finite_db, parse_strip, strip_id, strips, ChannelStateDto, MixerInfoDto};
 use crate::state::{AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
@@ -73,17 +73,19 @@ pub async fn disconnect_mixer(state: State<'_, AppState>) -> CmdResult<()> {
     Ok(())
 }
 
-/// Spec 002, RF-3.
+/// Spec 002, RF-3. Estado de todas las tiras.
 #[tauri::command]
-pub async fn get_input_channels(state: State<'_, AppState>) -> CmdResult<Vec<ChannelStateDto>> {
+pub async fn get_strips(state: State<'_, AppState>) -> CmdResult<Vec<ChannelStateDto>> {
     let session = state.session().await?;
-    let mut channels = Vec::with_capacity(INPUT_CHANNELS.into());
-    for n in 1..=INPUT_CHANNELS {
-        let channel = ChannelId::input(n).map_err(msg)?;
+    let mut out = Vec::new();
+    for channel in strips().map_err(msg)? {
+        let Some(id) = strip_id(channel) else {
+            continue;
+        };
         let snapshot = session.get_state.execute(channel).await.map_err(msg)?;
-        channels.push(ChannelStateDto::new(n, snapshot));
+        out.push(ChannelStateDto::new(id, &snapshot));
     }
-    Ok(channels)
+    Ok(out)
 }
 
 /// Spec 002, RF-4. Devuelve los dB resultantes (`null` = -inf) para que la UI
@@ -91,11 +93,11 @@ pub async fn get_input_channels(state: State<'_, AppState>) -> CmdResult<Vec<Cha
 #[tauri::command]
 pub async fn set_fader(
     state: State<'_, AppState>,
-    channel: u8,
+    id: String,
     value: f32,
 ) -> CmdResult<Option<f32>> {
     let session = state.session().await?;
-    let channel = ChannelId::input(channel).map_err(msg)?;
+    let channel = parse_strip(&id)?;
     let fader = Fader::new(value).map_err(msg)?;
     session
         .set_fader
@@ -107,9 +109,25 @@ pub async fn set_fader(
 
 /// Spec 002, RF-5. Devuelve el nuevo estado `muted`.
 #[tauri::command]
-pub async fn toggle_mute(state: State<'_, AppState>, channel: u8) -> CmdResult<bool> {
+pub async fn toggle_mute(state: State<'_, AppState>, id: String) -> CmdResult<bool> {
     let session = state.session().await?;
-    let channel = ChannelId::input(channel).map_err(msg)?;
+    let channel = parse_strip(&id)?;
     let mute = session.toggle_mute.execute(channel).await.map_err(msg)?;
     Ok(mute.is_muted())
+}
+
+/// Spec 012.
+#[tauri::command]
+pub async fn set_name(state: State<'_, AppState>, id: String, name: String) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.set_name.execute(channel, &name).await.map_err(msg)
+}
+
+/// Spec 012.
+#[tauri::command]
+pub async fn set_color(state: State<'_, AppState>, id: String, color: u8) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.set_color.execute(channel, color).await.map_err(msg)
 }
