@@ -13,6 +13,8 @@ class NavStore {
   block = $state<BlockId>("general");
   /** Capa de tiras que se ve en "Mezcla" (spec 016). */
   layer = $state<LayerId>("inputs");
+  /** Bus cuyos envios mueven los faders de "Mezcla"; null = el fader principal. */
+  sendBus = $state<number | null>(null);
   /** Por donde iba el desplazamiento de cada capa (spec 019). */
   readonly scroll: Partial<Record<LayerId, number>> = {};
 
@@ -36,6 +38,7 @@ class NavStore {
   reset(): void {
     this.section = "mix";
     this.block = "general";
+    this.sendBus = null;
     this.showConnection = false;
   }
 }

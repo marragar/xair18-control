@@ -8,9 +8,9 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, GetStrips, NextMixerEvent, PortError,
-    SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSolo,
-    ToggleMute,
+    AppError, ClearSolos, DiscoverMixers, FindMixer, GetSends, GetStrips, NextMixerEvent,
+    PortError, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain,
+    SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -70,6 +70,9 @@ pub struct Session {
     pub set_phantom: SetPhantom<OscMixer>,
     pub set_solo: SetSolo<OscMixer>,
     pub clear_solos: ClearSolos<OscMixer>,
+    pub get_sends: GetSends<OscMixer>,
+    pub set_send_level: SetSendLevel<OscMixer>,
+    pub set_send_tap: SetSendTap<OscMixer>,
     keepalive: JoinHandle<()>,
     events: JoinHandle<()>,
 }
@@ -95,6 +98,9 @@ impl Session {
             clear_solos: ClearSolos::new(Arc::clone(&mixer)),
             set_gain: SetGain::new(Arc::clone(&mixer)),
             set_phantom: SetPhantom::new(Arc::clone(&mixer)),
+            get_sends: GetSends::new(Arc::clone(&mixer)),
+            set_send_level: SetSendLevel::new(Arc::clone(&mixer)),
+            set_send_tap: SetSendTap::new(Arc::clone(&mixer)),
             get_strips: GetStrips::new(mixer),
             keepalive,
             events,

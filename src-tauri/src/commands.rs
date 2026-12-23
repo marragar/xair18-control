@@ -7,10 +7,10 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 use tauri::{AppHandle, State};
-use xair_domain::Fader;
+use xair_domain::{BusId, Fader};
 use xair_infra_osc::XAIR_PORT;
 
-use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerInfoDto};
+use crate::dto::{finite_db, parse_strip, strip_id, ChannelStateDto, MixerInfoDto, SendDto};
 use crate::state::{AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
@@ -166,4 +166,60 @@ pub async fn set_phantom(state: State<'_, AppState>, id: String, on: bool) -> Cm
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
     session.set_phantom.execute(channel, on).await.map_err(msg)
+}
+
+/// Spec 027. Lo que manda una tira a cada bus.
+#[tauri::command]
+pub async fn get_channel_sends(state: State<'_, AppState>, id: String) -> CmdResult<Vec<SendDto>> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let sends = session.get_sends.of_channel(channel).await.map_err(msg)?;
+    Ok(sends.iter().map(SendDto::from).collect())
+}
+
+/// Spec 027. Lo que manda cada tira a un bus.
+#[tauri::command]
+pub async fn get_bus_sends(state: State<'_, AppState>, bus: u8) -> CmdResult<Vec<SendDto>> {
+    let session = state.session().await?;
+    let bus = BusId::new(bus).map_err(msg)?;
+    let sends = session.get_sends.to_bus(bus).await.map_err(msg)?;
+    Ok(sends.iter().map(SendDto::from).collect())
+}
+
+/// Spec 027. Devuelve los dB resultantes (`null` = -inf).
+#[tauri::command]
+pub async fn set_send_level(
+    state: State<'_, AppState>,
+    id: String,
+    bus: u8,
+    value: f32,
+) -> CmdResult<Option<f32>> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let bus = BusId::new(bus).map_err(msg)?;
+    let level = Fader::new(value).map_err(msg)?;
+    session
+        .set_send_level
+        .execute(channel, bus, level)
+        .await
+        .map_err(msg)?;
+    Ok(finite_db(level))
+}
+
+/// Spec 027.
+#[tauri::command]
+pub async fn set_send_tap(
+    state: State<'_, AppState>,
+    id: String,
+    bus: u8,
+    tap: u8,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let bus = BusId::new(bus).map_err(msg)?;
+    session
+        .set_send_tap
+        .execute(channel, bus, tap)
+        .await
+        .map_err(msg)
 }

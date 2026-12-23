@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{ChannelId, ChannelKind};
+use xair_domain::{BusId, ChannelId, ChannelKind};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +57,22 @@ fn parse_prefix(prefix: &str) -> Option<ChannelId> {
     } else {
         ChannelId::fx_return(prefix.strip_prefix("/rtn/")?.parse().ok()?).ok()
     }
+}
+
+/// Parametro de un envio a bus: `level` o `tap`.
+pub(crate) fn send(channel: ChannelId, bus: BusId, param: &str) -> String {
+    format!("{}/mix/{:02}/{param}", prefix(channel), bus.number())
+}
+
+/// Los envios 07..10 son a efectos (spec 028) y aqui no se reconocen.
+pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
+    let (rest, param) = addr.rsplit_once('/')?;
+    let (strip, number) = rest.rsplit_once("/mix/")?;
+    if number.len() != 2 {
+        return None;
+    }
+    let channel = parse_prefix(strip).filter(|c| c.has_sends())?;
+    Some((channel, BusId::new(number.parse().ok()?).ok()?, param))
 }
 
 const SOLO_PREFIX: &str = "/-stat/solosw/";
@@ -214,5 +230,21 @@ mod tests {
         assert_eq!(parse("/rtn/5/mix/on"), None);
         assert_eq!(parse("/ch/01/config/insrc"), None);
         assert_eq!(parse("/xinfo"), None);
+    }
+
+    #[test]
+    fn send_addresses_round_trip() {
+        let ch = ChannelId::input(3).unwrap();
+        let bus = BusId::new(2).unwrap();
+        assert_eq!(send(ch, bus, "level"), "/ch/03/mix/02/level");
+        assert_eq!(parse_send("/ch/03/mix/02/level"), Some((ch, bus, "level")));
+        assert_eq!(
+            parse_send("/rtn/aux/mix/06/tap"),
+            Some((ChannelId::aux_return(), BusId::new(6).unwrap(), "tap"))
+        );
+        // A efectos, desde un bus o sin numero de envio: no son envios a bus.
+        assert_eq!(parse_send("/ch/03/mix/07/level"), None);
+        assert_eq!(parse_send("/bus/1/mix/01/level"), None);
+        assert_eq!(parse_send("/ch/03/mix/fader"), None);
     }
 }

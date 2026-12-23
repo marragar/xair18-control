@@ -2,7 +2,7 @@
 //! conversion vive aqui. Los tipos TS equivalentes estan en `src/lib/types.ts`.
 
 use serde::Serialize;
-use xair_application::{ChannelSnapshot, MixerEvent};
+use xair_application::{ChannelSnapshot, MixerEvent, SendState};
 use xair_domain::{ChannelId, ChannelKind, Fader, MixerInfo, Pan};
 
 #[derive(Debug, Clone, Serialize)]
@@ -82,6 +82,31 @@ impl ChannelStateDto {
     }
 }
 
+/// Envio de una tira a un bus.
+#[derive(Debug, Clone, Serialize)]
+pub struct SendDto {
+    pub id: String,
+    /// `1..=6`.
+    pub bus: u8,
+    /// Valor normalizado `0.0..=1.0`.
+    pub level: f32,
+    pub db: Option<f32>,
+    /// Punto de envio, `0..=5` en el orden de la mesa.
+    pub tap: u8,
+}
+
+impl From<&SendState> for SendDto {
+    fn from(send: &SendState) -> Self {
+        Self {
+            id: strip_id(send.channel),
+            bus: send.bus.number(),
+            level: send.level.value(),
+            db: finite_db(send.level),
+            tap: send.tap.index(),
+        }
+    }
+}
+
 /// Evento para el frontend. JSON: `{ "kind": "fader", "id": "ch1", ... }`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -124,6 +149,17 @@ pub enum MixerEventDto {
         id: String,
         on: bool,
     },
+    Send {
+        id: String,
+        bus: u8,
+        level: f32,
+        db: Option<f32>,
+    },
+    Tap {
+        id: String,
+        bus: u8,
+        tap: u8,
+    },
 }
 
 impl MixerEventDto {
@@ -165,6 +201,21 @@ impl MixerEventDto {
             MixerEvent::PhantomChanged { channel, on } => Self::Phantom {
                 id: strip_id(channel),
                 on,
+            },
+            MixerEvent::SendLevelChanged {
+                channel,
+                bus,
+                level,
+            } => Self::Send {
+                id: strip_id(channel),
+                bus: bus.number(),
+                level: level.value(),
+                db: finite_db(level),
+            },
+            MixerEvent::SendTapChanged { channel, bus, tap } => Self::Tap {
+                id: strip_id(channel),
+                bus: bus.number(),
+                tap: tap.index(),
             },
         }
     }

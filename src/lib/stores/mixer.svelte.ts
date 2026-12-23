@@ -1,16 +1,22 @@
 // Estado de la conexion y de las tiras (specs 002 y 012).
 
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
-import type { ChannelState, MixerEvent, MixerInfo } from "../types";
+import type { ChannelState, MixerEvent, MixerInfo, SendState } from "../types";
 
 /** Controles que se arrastran. */
-type Control = "fader" | "pan";
+type Control = "fader" | "pan" | "send";
+
+function sendKey(id: string, bus: number): string {
+  return `${id}:${bus}`;
+}
 
 class MixerStore {
   connected = $state<MixerInfo | null>(null);
   connecting = $state(false);
   error = $state<string | null>(null);
   channels = $state<ChannelState[]>([]);
+  /** Envios ya leidos, por `tira:bus`. Se piden cuando se van a ver. */
+  sends = $state<Record<string, SendState>>({});
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
@@ -41,10 +47,62 @@ class MixerStore {
     await mixerClient.disconnect().catch(() => {});
     this.connected = null;
     this.channels = [];
+    this.sends = {};
   }
 
   strip(id: string): ChannelState | undefined {
     return this.channels.find((c) => c.id === id);
+  }
+
+  send(id: string, bus: number): SendState | undefined {
+    return this.sends[sendKey(id, bus)];
+  }
+
+  async loadChannelSends(id: string): Promise<void> {
+    await this.#load(() => mixerClient.getChannelSends(id));
+  }
+
+  async loadBusSends(bus: number): Promise<void> {
+    await this.#load(() => mixerClient.getBusSends(bus));
+  }
+
+  async #load(read: () => Promise<SendState[]>): Promise<void> {
+    const session = this.connected;
+    try {
+      const sends = await read();
+      // Si entretanto se ha cambiado de mesa, lo leido ya no vale.
+      if (this.connected !== session) return;
+      for (const send of sends) {
+        const key = sendKey(send.id, send.bus);
+        if (!this.#dragging.has(`send:${key}`)) this.sends[key] = send;
+      }
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
+  setSendLevel(id: string, bus: number, value: number): void {
+    const key = sendKey(id, bus);
+    const send = this.sends[key];
+    if (!send) return;
+    send.level = value;
+    void this.#latest(`send:${key}`, async () => {
+      const db = await mixerClient.setSendLevel(id, bus, value);
+      if (send.level === value) send.db = db;
+    });
+  }
+
+  async setSendTap(id: string, bus: number, tap: number): Promise<void> {
+    const send = this.send(id, bus);
+    if (!send) return;
+    const before = send.tap;
+    send.tap = tap;
+    try {
+      await mixerClient.setSendTap(id, bus, tap);
+    } catch (e) {
+      send.tap = before;
+      this.error = errorMessage(e);
+    }
   }
 
   beginDrag(control: Control, id: string): void {
@@ -175,6 +233,21 @@ class MixerStore {
   }
 
   #apply(event: MixerEvent): void {
+    // Los envios que nadie ha leido todavia se ignoran: se piden al verlos.
+    if (event.kind === "send") {
+      const key = sendKey(event.id, event.bus);
+      const send = this.sends[key];
+      if (send && !this.#dragging.has(`send:${key}`)) {
+        send.level = event.level;
+        send.db = event.db;
+      }
+      return;
+    }
+    if (event.kind === "tap") {
+      const send = this.send(event.id, event.bus);
+      if (send) send.tap = event.tap;
+      return;
+    }
     const ch = this.strip(event.id);
     if (!ch) return;
     switch (event.kind) {

@@ -3,7 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ChannelState, MixerEvent, MixerInfo } from "./types";
+import type { ChannelState, MixerEvent, MixerInfo, SendState } from "./types";
 
 export type { UnlistenFn };
 
@@ -67,6 +67,23 @@ export const mixerClient = {
 
   setColor(id: string, color: number): Promise<void> {
     return invoke("set_color", { id, color });
+  },
+
+  getChannelSends(id: string): Promise<SendState[]> {
+    return invoke("get_channel_sends", { id });
+  },
+
+  getBusSends(bus: number): Promise<SendState[]> {
+    return invoke("get_bus_sends", { bus });
+  },
+
+  /** Devuelve los dB resultantes (null = -inf). */
+  setSendLevel(id: string, bus: number, value: number): Promise<number | null> {
+    return invoke("set_send_level", { id, bus, value });
+  },
+
+  setSendTap(id: string, bus: number, tap: number): Promise<void> {
+    return invoke("set_send_tap", { id, bus, tap });
   },
 
   onMixerEvent(handler: (event: MixerEvent) => void): Promise<UnlistenFn> {

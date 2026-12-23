@@ -33,6 +33,10 @@ pub fn run() {
             commands::clear_solos,
             commands::set_gain,
             commands::set_phantom,
+            commands::get_channel_sends,
+            commands::get_bus_sends,
+            commands::set_send_level,
+            commands::set_send_tap,
         ])
         .run(tauri::generate_context!());
 
