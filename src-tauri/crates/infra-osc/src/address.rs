@@ -53,6 +53,29 @@ fn parse_prefix(prefix: &str) -> Option<ChannelId> {
     }
 }
 
+const SOLO_PREFIX: &str = "/-stat/solosw/";
+/// Indices de solo que se apagan al quitar todos. La mesa numera las entradas
+/// del 01 al 16; el resto de la numeracion esta sin confirmar y apagar de mas
+/// no tiene efecto.
+pub(crate) const SOLO_SWITCHES: u8 = 50;
+
+pub(crate) fn solo_switch(number: u8) -> String {
+    format!("{SOLO_PREFIX}{number:02}")
+}
+
+/// Direccion del solo de una tira, si la app lo ofrece.
+pub(crate) fn solo(channel: ChannelId) -> Option<String> {
+    match channel.kind() {
+        ChannelKind::Input(n) => Some(solo_switch(n)),
+        ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => None,
+    }
+}
+
+pub(crate) fn parse_solo(addr: &str) -> Option<ChannelId> {
+    let n = addr.strip_prefix(SOLO_PREFIX)?;
+    ChannelId::input(n.parse().ok()?).ok()
+}
+
 pub(crate) fn of(channel: ChannelId, param: ChannelParam) -> String {
     format!("{}{}", prefix(channel), param.suffix())
 }
@@ -100,6 +123,15 @@ mod tests {
                 assert_eq!(parse(&of(ch, param)), Some((ch, param)));
             }
         }
+    }
+
+    #[test]
+    fn solo_switches_are_numbered_like_inputs() {
+        let ch = ChannelId::input(7).unwrap();
+        assert_eq!(solo(ch).as_deref(), Some("/-stat/solosw/07"));
+        assert_eq!(parse_solo("/-stat/solosw/07"), Some(ch));
+        assert_eq!(parse_solo("/-stat/solosw/17"), None);
+        assert_eq!(solo(ChannelId::aux_return()), None);
     }
 
     #[test]

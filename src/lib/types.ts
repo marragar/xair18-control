@@ -20,6 +20,8 @@ export interface ChannelState {
   color: number;
   /** 0 = izquierda, 0.5 = centro, 1 = derecha. */
   pan: number;
+  /** null = la tira no tiene solo. */
+  solo: boolean | null;
 }
 
 export type MixerEvent =
@@ -27,4 +29,5 @@ export type MixerEvent =
   | { kind: "mute"; id: string; muted: boolean }
   | { kind: "name"; id: string; name: string }
   | { kind: "color"; id: string; color: number }
-  | { kind: "pan"; id: string; pan: number };
+  | { kind: "pan"; id: string; pan: number }
+  | { kind: "solo"; id: string; on: boolean };

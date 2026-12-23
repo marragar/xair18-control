@@ -107,6 +107,8 @@ pub struct ChannelSnapshot {
     pub name: ChannelName,
     pub color: ChannelColor,
     pub pan: Pan,
+    /// `None` si la tira no tiene solo.
+    pub solo: Option<bool>,
 }
 
 /// Spec: `specs/002-channel-control` (RF-3).
@@ -126,12 +128,18 @@ impl<M: MixerPort> GetChannelState<M> {
         let name = self.mixer.get_name(channel).await?;
         let color = self.mixer.get_color(channel).await?;
         let pan = self.mixer.get_pan(channel).await?;
+        let solo = if channel.has_solo() {
+            Some(self.mixer.get_solo(channel).await?)
+        } else {
+            None
+        };
         Ok(ChannelSnapshot {
             fader,
             mute,
             name,
             color,
             pan,
+            solo,
         })
     }
 }
@@ -204,6 +212,43 @@ impl<M: MixerPort> SetChannelPan<M> {
     pub async fn execute(&self, channel: ChannelId, value: f32) -> Result<(), AppError> {
         let pan = Pan::new(value)?;
         self.mixer.set_pan(channel, pan).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/014-solo`.
+#[derive(Debug)]
+pub struct SetSolo<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetSolo<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, on: bool) -> Result<(), AppError> {
+        if !channel.has_solo() {
+            return Err(AppError::InvalidInput("this strip has no solo"));
+        }
+        self.mixer.set_solo(channel, on).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/014-solo`.
+#[derive(Debug)]
+pub struct ClearSolos<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> ClearSolos<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self) -> Result<(), AppError> {
+        self.mixer.clear_solos().await?;
         Ok(())
     }
 }

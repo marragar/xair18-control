@@ -59,6 +59,8 @@ pub struct ChannelStateDto {
     pub color: u8,
     /// 0 = izquierda, 0.5 = centro, 1 = derecha.
     pub pan: f32,
+    /// `None` (null en JSON) si la tira no tiene solo.
+    pub solo: Option<bool>,
 }
 
 impl ChannelStateDto {
@@ -71,6 +73,7 @@ impl ChannelStateDto {
             name: snapshot.name.as_str().to_owned(),
             color: snapshot.color.index(),
             pan: snapshot.pan.value(),
+            solo: snapshot.solo,
         }
     }
 }
@@ -100,6 +103,10 @@ pub enum MixerEventDto {
         id: String,
         pan: f32,
     },
+    Solo {
+        id: String,
+        on: bool,
+    },
 }
 
 impl MixerEventDto {
@@ -126,6 +133,10 @@ impl MixerEventDto {
             MixerEvent::PanChanged { channel, pan } => Some(Self::Pan {
                 id: strip_id(channel)?,
                 pan: pan.value(),
+            }),
+            MixerEvent::SoloChanged { channel, on } => Some(Self::Solo {
+                id: strip_id(channel)?,
+                on,
             }),
         }
     }

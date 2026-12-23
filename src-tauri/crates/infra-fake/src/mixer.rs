@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
@@ -11,6 +11,7 @@ struct State {
     names: HashMap<ChannelId, ChannelName>,
     colors: HashMap<ChannelId, ChannelColor>,
     pans: HashMap<ChannelId, Pan>,
+    solos: HashSet<ChannelId>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -164,6 +165,30 @@ impl MixerPort for FakeMixer {
         let state = self.lock();
         state.ensure_online()?;
         Ok(state.pans.get(&channel).copied().unwrap_or(Pan::CENTER))
+    }
+
+    async fn set_solo(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        if on {
+            state.solos.insert(channel);
+        } else {
+            state.solos.remove(&channel);
+        }
+        Ok(())
+    }
+
+    async fn get_solo(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.solos.contains(&channel))
+    }
+
+    async fn clear_solos(&self) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.solos.clear();
+        Ok(())
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

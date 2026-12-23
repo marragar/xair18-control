@@ -58,6 +58,12 @@ impl ChannelId {
     pub const fn kind(self) -> ChannelKind {
         self.0
     }
+
+    /// Si la app ofrece solo en esta tira (spec 014). De momento las entradas:
+    /// es lo unico cuya numeracion en la mesa esta comprobada.
+    pub const fn has_solo(self) -> bool {
+        matches!(self.0, ChannelKind::Input(_))
+    }
 }
 
 impl fmt::Display for ChannelId {

@@ -139,3 +139,18 @@ pub async fn set_pan(state: State<'_, AppState>, id: String, value: f32) -> CmdR
     let channel = parse_strip(&id)?;
     session.set_pan.execute(channel, value).await.map_err(msg)
 }
+
+/// Spec 014.
+#[tauri::command]
+pub async fn set_solo(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.set_solo.execute(channel, on).await.map_err(msg)
+}
+
+/// Spec 014.
+#[tauri::command]
+pub async fn clear_solos(state: State<'_, AppState>) -> CmdResult<()> {
+    let session = state.session().await?;
+    session.clear_solos.execute().await.map_err(msg)
+}

@@ -64,6 +64,10 @@ pub enum MixerEvent {
         channel: ChannelId,
         pan: Pan,
     },
+    SoloChanged {
+        channel: ChannelId,
+        on: bool,
+    },
 }
 
 /// Control de un mezclador concreto ya localizado.
@@ -116,6 +120,18 @@ pub trait MixerPort: Send + Sync {
     ) -> impl Future<Output = Result<(), PortError>> + Send;
 
     fn get_pan(&self, channel: ChannelId) -> impl Future<Output = Result<Pan, PortError>> + Send;
+
+    fn set_solo(
+        &self,
+        channel: ChannelId,
+        on: bool,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_solo(&self, channel: ChannelId) -> impl Future<Output = Result<bool, PortError>> + Send;
+
+    /// Quita todos los solos de la mesa, tambien los de tiras que la app no
+    /// muestra.
+    fn clear_solos(&self) -> impl Future<Output = Result<(), PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad
