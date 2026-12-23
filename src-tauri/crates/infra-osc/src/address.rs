@@ -14,10 +14,12 @@ pub(crate) enum ChannelParam {
     Name,
     /// `.../config/color`, int 0..=15.
     Color,
+    /// `.../mix/pan`, float 0.0..=1.0 (0.5 = centro).
+    Pan,
 }
 
 impl ChannelParam {
-    const ALL: [Self; 4] = [Self::Fader, Self::On, Self::Name, Self::Color];
+    const ALL: [Self; 5] = [Self::Fader, Self::On, Self::Name, Self::Color, Self::Pan];
 
     const fn suffix(self) -> &'static str {
         match self {
@@ -25,6 +27,7 @@ impl ChannelParam {
             Self::On => "/mix/on",
             Self::Name => "/config/name",
             Self::Color => "/config/color",
+            Self::Pan => "/mix/pan",
         }
     }
 }

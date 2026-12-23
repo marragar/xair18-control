@@ -131,3 +131,11 @@ pub async fn set_color(state: State<'_, AppState>, id: String, color: u8) -> Cmd
     let channel = parse_strip(&id)?;
     session.set_color.execute(channel, color).await.map_err(msg)
 }
+
+/// Spec 013.
+#[tauri::command]
+pub async fn set_pan(state: State<'_, AppState>, id: String, value: f32) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.set_pan.execute(channel, value).await.map_err(msg)
+}

@@ -3,13 +3,16 @@
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
 import type { ChannelState, MixerEvent, MixerInfo } from "../types";
 
+/** Controles que se arrastran. */
+type Control = "fader" | "pan";
+
 class MixerStore {
   connected = $state<MixerInfo | null>(null);
   connecting = $state(false);
   error = $state<string | null>(null);
   channels = $state<ChannelState[]>([]);
 
-  /** Tiras que el usuario esta arrastrando (RF-7). */
+  /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
   /** Envios continuos en curso por clave y ultimo envio pendiente. */
   #inFlight = new Set<string>();
@@ -44,12 +47,12 @@ class MixerStore {
     return this.channels.find((c) => c.id === id);
   }
 
-  beginDrag(id: string): void {
-    this.#dragging.add(id);
+  beginDrag(control: Control, id: string): void {
+    this.#dragging.add(`${control}:${id}`);
   }
 
-  endDrag(id: string): void {
-    this.#dragging.delete(id);
+  endDrag(control: Control, id: string): void {
+    this.#dragging.delete(`${control}:${id}`);
   }
 
   /** Actualiza la UI al instante y envia a la mesa. */
@@ -61,6 +64,12 @@ class MixerStore {
       const strip = this.strip(id);
       if (strip && strip.fader === value) strip.db = db;
     });
+  }
+
+  setPan(id: string, value: number): void {
+    const ch = this.strip(id);
+    if (ch) ch.pan = value;
+    void this.#latest(`pan:${id}`, () => mixerClient.setPan(id, value));
   }
 
   async toggleMute(id: string): Promise<void> {
@@ -129,7 +138,7 @@ class MixerStore {
     if (!ch) return;
     switch (event.kind) {
       case "fader":
-        if (this.#dragging.has(event.id)) return;
+        if (this.#dragging.has(`fader:${event.id}`)) return;
         ch.fader = event.fader;
         ch.db = event.db;
         break;
@@ -141,6 +150,10 @@ class MixerStore {
         break;
       case "color":
         ch.color = event.color;
+        break;
+      case "pan":
+        if (this.#dragging.has(`pan:${event.id}`)) return;
+        ch.pan = event.pan;
         break;
     }
   }

@@ -10,6 +10,7 @@ mod fader;
 mod mixer;
 mod mute;
 mod name;
+mod pan;
 
 pub use channel::{ChannelId, ChannelKind, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
@@ -18,3 +19,4 @@ pub use fader::Fader;
 pub use mixer::MixerInfo;
 pub use mute::Mute;
 pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
+pub use pan::Pan;

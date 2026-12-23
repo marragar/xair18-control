@@ -44,6 +44,10 @@ export const mixerClient = {
     return invoke("set_name", { id, name });
   },
 
+  setPan(id: string, value: number): Promise<void> {
+    return invoke("set_pan", { id, value });
+  },
+
   setColor(id: string, color: number): Promise<void> {
     return invoke("set_color", { id, color });
   },

@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, Mute, Pan};
 
 #[derive(Debug, Default)]
 struct State {
@@ -10,6 +10,7 @@ struct State {
     mutes: HashMap<ChannelId, Mute>,
     names: HashMap<ChannelId, ChannelName>,
     colors: HashMap<ChannelId, ChannelColor>,
+    pans: HashMap<ChannelId, Pan>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -26,7 +27,7 @@ impl State {
 }
 
 /// Mezclador en memoria. Estado inicial: faders a `-inf`, canales sin mute, sin
-/// nombre y con el color 0.
+/// nombre, con el color 0 y el panorama en el centro.
 ///
 /// Como el X Air real, NO notifica como evento los cambios hechos por el
 /// propio cliente; usa `simulate_remote_*` para simular otro cliente.
@@ -150,6 +151,19 @@ impl MixerPort for FakeMixer {
         let state = self.lock();
         state.ensure_online()?;
         Ok(state.colors.get(&channel).copied().unwrap_or_default())
+    }
+
+    async fn set_pan(&self, channel: ChannelId, pan: Pan) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.pans.insert(channel, pan);
+        Ok(())
+    }
+
+    async fn get_pan(&self, channel: ChannelId) -> Result<Pan, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.pans.get(&channel).copied().unwrap_or(Pan::CENTER))
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

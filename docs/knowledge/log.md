@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+* **Update**: la app lee y escribe el paneo de las entradas (spec 013). La escritura no se ha probado con la mesa.
 * **Update**: la app lee y escribe nombre y color de las entradas (spec 012). La escritura no se ha probado con la mesa.
 * **Update**: [descubrimiento](/protocol/discovery.md): la app pregunta tambien a `192.168.1.1` en cada busqueda y permite escribir la IP (spec 052). Sin probar con la mesa.
 

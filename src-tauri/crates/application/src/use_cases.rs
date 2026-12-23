@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort};
 
@@ -106,6 +106,7 @@ pub struct ChannelSnapshot {
     pub mute: Mute,
     pub name: ChannelName,
     pub color: ChannelColor,
+    pub pan: Pan,
 }
 
 /// Spec: `specs/002-channel-control` (RF-3).
@@ -124,11 +125,13 @@ impl<M: MixerPort> GetChannelState<M> {
         let mute = self.mixer.get_mute(channel).await?;
         let name = self.mixer.get_name(channel).await?;
         let color = self.mixer.get_color(channel).await?;
+        let pan = self.mixer.get_pan(channel).await?;
         Ok(ChannelSnapshot {
             fader,
             mute,
             name,
             color,
+            pan,
         })
     }
 }
@@ -183,6 +186,24 @@ impl<M: MixerPort> SetChannelColor<M> {
     pub async fn execute(&self, channel: ChannelId, color: u8) -> Result<(), AppError> {
         let color = ChannelColor::new(color)?;
         self.mixer.set_color(channel, color).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/013-paneo`.
+#[derive(Debug)]
+pub struct SetChannelPan<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetChannelPan<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, value: f32) -> Result<(), AppError> {
+        let pan = Pan::new(value)?;
+        self.mixer.set_pan(channel, pan).await?;
         Ok(())
     }
 }

@@ -11,7 +11,7 @@ use std::future::Future;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute};
+use xair_domain::{ChannelColor, ChannelId, ChannelName, Fader, MixerInfo, Mute, Pan};
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
 /// detalles de infraestructura.
@@ -60,6 +60,10 @@ pub enum MixerEvent {
         channel: ChannelId,
         color: ChannelColor,
     },
+    PanChanged {
+        channel: ChannelId,
+        pan: Pan,
+    },
 }
 
 /// Control de un mezclador concreto ya localizado.
@@ -104,6 +108,14 @@ pub trait MixerPort: Send + Sync {
         &self,
         channel: ChannelId,
     ) -> impl Future<Output = Result<ChannelColor, PortError>> + Send;
+
+    fn set_pan(
+        &self,
+        channel: ChannelId,
+        pan: Pan,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_pan(&self, channel: ChannelId) -> impl Future<Output = Result<Pan, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

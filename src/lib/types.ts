@@ -18,10 +18,13 @@ export interface ChannelState {
   name: string;
   /** Indice de color de la mesa, 0..15. */
   color: number;
+  /** 0 = izquierda, 0.5 = centro, 1 = derecha. */
+  pan: number;
 }
 
 export type MixerEvent =
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }
   | { kind: "name"; id: string; name: string }
-  | { kind: "color"; id: string; color: number };
+  | { kind: "color"; id: string; color: number }
+  | { kind: "pan"; id: string; pan: number };

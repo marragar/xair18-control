@@ -28,6 +28,7 @@ pub fn run() {
             commands::toggle_mute,
             commands::set_name,
             commands::set_color,
+            commands::set_pan,
         ])
         .run(tauri::generate_context!());
 
