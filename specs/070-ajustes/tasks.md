@@ -10,5 +10,6 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 
 ## Comprobacion y cierre
 
-- [ ] Probar en la ventana de la app y en un movil (CA-2, CA-4).
+- [x] Probar en la ventana de la app: arrastre del mando y ajustes conservados (WebKitGTK sin pantalla, raton).
+- [ ] Probar en un movil con el dedo (CA-2).
 - [ ] Cambiar el estado de la spec a "implementada".

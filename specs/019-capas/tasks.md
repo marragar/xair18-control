@@ -10,5 +10,5 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 
 ## Comprobacion y cierre
 
-- [ ] Probar en la ventana de la app que «Mi capa» se conserva al cerrar y abrir.
+- [x] Probar en la ventana de la app que «Mi capa» se conserva al cerrar y abrir (WebKitGTK sin pantalla, mesa falsa).
 - [ ] Cambiar el estado de la spec a "implementada".
