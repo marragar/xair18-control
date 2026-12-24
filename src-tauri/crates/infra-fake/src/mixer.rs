@@ -273,8 +273,8 @@ impl MixerPort for FakeMixer {
         Ok(())
     }
 
-    /// Por defecto cada aux lleva su bus, la principal el LR y cada Ultranet su
-    /// canal.
+    /// Por defecto cada aux lleva su bus, la principal el LR, cada Ultranet su
+    /// canal y el USB los 16 canales y el principal.
     async fn get_route(&self, output: Output) -> Result<Route, PortError> {
         let state = self.lock();
         state.ensure_online()?;
@@ -282,6 +282,9 @@ impl MixerPort for FakeMixer {
             OutputKind::Aux => 25 + output.number(),
             OutputKind::Main => 0,
             OutputKind::P16 => output.number() - 1,
+            // 36 y 37 son el principal L y R.
+            OutputKind::Usb if output.number() > 16 => 19 + output.number(),
+            OutputKind::Usb => output.number() - 1,
         };
         let source = state.routes.get(&output).copied().unwrap_or(factory);
         Route::new(output, source).map_err(|e| PortError::Protocol(e.to_string()))

@@ -179,6 +179,7 @@ fn output_kind_id(kind: OutputKind) -> &'static str {
         OutputKind::Aux => "aux",
         OutputKind::Main => "main",
         OutputKind::P16 => "p16",
+        OutputKind::Usb => "usb",
     }
 }
 
@@ -407,6 +408,7 @@ impl From<&Record> for RecordDto {
                     OutputKind::Aux => "route.aux",
                     OutputKind::Main => "route.main",
                     OutputKind::P16 => "route.p16",
+                    OutputKind::Usb => "route.usb",
                 },
                 None,
                 Some(usize::from(o.number())),

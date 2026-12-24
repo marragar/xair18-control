@@ -65,6 +65,7 @@
     if (what === "route.aux") return `Salida ${outputName("aux", number)}`;
     if (what === "route.main") return `Salida ${outputName("main", number)}`;
     if (what === "route.p16") return `Salida ${outputName("p16", number)}`;
+    if (what === "route.usb") return `Envío ${outputName("usb", number)}`;
     if (what === "copy") return "Copia puesta en la mesa";
     if (what === "returned") {
       return number === 1 ? "1 tira devuelta a la escena" : `${number} tiras devueltas a la escena`;

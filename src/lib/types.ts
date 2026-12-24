@@ -264,7 +264,7 @@ export interface UpdateStatus {
 }
 
 /** Tipo de salida a la que se le elige que sale por ella (specs 055 a 057). */
-export type OutputKind = "aux" | "main" | "p16";
+export type OutputKind = "aux" | "main" | "p16" | "usb";
 
 /** `source` es el indice en la lista de ese tipo de salida. */
 export interface Route {

@@ -10,6 +10,7 @@ export interface SourceGroup {
 
 export function outputName(kind: OutputKind, number: number): string {
   if (kind === "main") return "Principal (LR)";
+  if (kind === "usb") return `USB ${number}`;
   return kind === "aux" ? `Aux ${number}` : `Ultranet ${number}`;
 }
 
@@ -30,7 +31,7 @@ export function sourceGroups(kind: OutputKind, name: (id: string) => string): So
     return [group("Señal", 0, ["Principal (LR)", "Monitor", ...pairs])];
   }
   const named = (label: string, id: string) => (name(id) ? `${label} · ${name(id)}` : label);
-  return [
+  const groups = [
     group("Principal", 36, sides("Principal")),
     group("Buses", 26, count(6, (n) => named(`Bus ${n}`, `bus${n}`))),
     group("Envíos a efectos", 32, count(4, (n) => `Envío a FX ${n}`)),
@@ -39,6 +40,8 @@ export function sourceGroups(kind: OutputKind, name: (id: string) => string): So
       ...sides("Retorno aux"),
       ...count(4, (n) => `Retorno FX ${n}`).flatMap(sides),
     ]),
-    group("USB", 38, count(18, (n) => `USB ${n}`)),
   ];
+  // Al ordenador no se le puede devolver lo que el mismo manda.
+  if (kind === "usb") return groups;
+  return [...groups, group("USB", 38, count(18, (n) => `USB ${n}`))];
 }

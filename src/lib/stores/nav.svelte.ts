@@ -4,7 +4,7 @@ import type { SectionId } from "../sections";
 import type { BlockId, LayerId, SendTarget } from "../strips";
 
 export type ToolId = "copy" | "concert" | "tempo" | "differences" | "copies";
-export type RouteTab = "inputs" | "outputs" | "p16" | "links";
+export type RouteTab = "inputs" | "outputs" | "p16" | "usb" | "links";
 
 class NavStore {
   section = $state<SectionId>("mix");
