@@ -1057,6 +1057,8 @@ pub struct DeviceDto {
     pub master: bool,
     /// Tope de sus envios en dB; `null` = sin tope.
     pub ceiling: Option<f32>,
+    /// Cuando entro, si es nuevo desde que se sirve (spec 157).
+    pub joined: Option<u64>,
 }
 
 /// Evento para el frontend. JSON: `{ "kind": "fader", "id": "ch1", ... }`.

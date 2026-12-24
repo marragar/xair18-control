@@ -97,6 +97,7 @@
           note: "Mientras el detector esté vigilando",
         },
         { kind: "switch", key: "alertMusicians", label: "Mensajes de los músicos" },
+        { kind: "switch", key: "alertJoins", label: "Entra un móvil nuevo" },
         { kind: "switch", key: "alertLost", label: "La mesa deja de responder" },
         { kind: "switch", key: "alertClip", label: "Un canal roza el máximo" },
         {

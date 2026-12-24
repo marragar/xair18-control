@@ -61,6 +61,7 @@ export interface Settings {
   /** De que se avisa (spec 102). */
   alertFeedback: boolean;
   alertMusicians: boolean;
+  alertJoins: boolean;
   alertLost: boolean;
   alertClip: boolean;
   alertSilent: boolean;
@@ -106,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   favoriteFx: [],
   alertFeedback: true,
   alertMusicians: true,
+  alertJoins: true,
   alertLost: true,
   alertClip: true,
   alertSilent: true,
