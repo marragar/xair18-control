@@ -67,6 +67,8 @@ Repo: <https://github.com/marragar/xair18-control>. Usar `gh` para issues y PRs.
 - `main` es la version estable: solo se actualiza con un PR de `develop` a `main`,
   donde la CI (`.github/workflows/ci.yml`) pasa todos los tests y tiene que estar
   en verde.
+- **Versiones publicadas**: tag `vX.Y.Z` sobre `main`; pasos en
+  `docs/publicar-version.md`.
 - Tablero: <https://github.com/users/marragar/projects/1>. Columnas *Por especificar*
   (issue sin spec) -> *Lista* (spec escrita) -> *En curso* -> *En revision* (PR)
   -> *Hecho*. Mover la tarjeta al cambiar de fase
