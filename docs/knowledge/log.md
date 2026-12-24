@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Enlaces estereo** (spec 058): la app escribe `/config/chlink` y `/config/buslink` y lee tambien el de las entradas. La escritura no se ha probado con la mesa ([routing](/protocol/routing.md)).
 * **Insert** (spec 029): la app lee y escribe `.../insert/sel` e `insert/on` en entradas, buses y master con las listas de Maillot. Sin probar con la mesa ([procesado de canal](/protocol/channel-processing.md)).
 * **Efectos** (spec 037): la app lee y escribe `/fx/N/par/NN` (float 0..1 o entero) y describe Hall y Stereo delay con los rangos de Maillot. Sin probar con la mesa ([efectos](/protocol/effects.md)).
 

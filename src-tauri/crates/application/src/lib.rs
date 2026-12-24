@@ -23,5 +23,6 @@ pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
     ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetSends, GetStrips,
     NextMixerEvent, Preamp, SendState, SetChannelColor, SetChannelFader, SetChannelName,
-    SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute,
+    SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap, SetSolo, SetStereoLink,
+    ToggleMute,
 };

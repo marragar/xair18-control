@@ -179,6 +179,11 @@ export const mixerClient = {
     return invoke("set_insert_on", { id, on });
   },
 
+  /** Enlaza o suelta la pareja estereo de una entrada o un bus. */
+  setStereoLink(id: string, linked: boolean): Promise<void> {
+    return invoke("set_stereo_link", { id, linked });
+  },
+
   serverStart(): Promise<ServerInfo> {
     return invoke("server_start");
   },

@@ -60,6 +60,13 @@ Responden a consulta (valores de la mesa de prueba):
 | `/config/chlink/1-2` | `0` (pares de canales enlazados) |
 | `/config/buslink/1-2` | `0` (pares de buses enlazados) |
 
+## Enlaces estereo
+
+Entradas: `/config/chlink/1-2`, `3-4` ... `15-16`. Buses: `/config/buslink/1-2`,
+`3-4`, `5-6`. Entero 0/1. La app los lee y los escribe (spec 058) y vuelve a
+leer las tiras despues; la escritura y lo que la mesa copia al enlazar estan
+**sin verificar**.
+
 ## Pendiente de confirmar en la mesa
 
 - Tablas de fuentes de cada salida (que significa `26` en `aux/01/src`) y de

@@ -92,8 +92,9 @@ impl FakeMixer {
     }
 
     /// Simula que el bus `channel` esta enlazado con su pareja.
-    pub fn simulate_bus_link(&self, channel: ChannelId) {
-        self.lock().linked.insert(channel);
+    pub fn simulate_stereo_link(&self, channel: ChannelId) {
+        let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        self.lock().linked.insert(odd);
     }
 
     /// Simula que en la mesa se cambia la entrada fisica de una tira (desde 0).
@@ -224,10 +225,23 @@ impl MixerPort for FakeMixer {
         Ok(())
     }
 
-    async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
+    async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        if linked {
+            state.linked.insert(odd);
+        } else {
+            state.linked.remove(&odd);
+        }
+        Ok(())
+    }
+
+    async fn get_stereo_link(&self, channel: ChannelId) -> Result<bool, PortError> {
         let state = self.lock();
         state.ensure_online()?;
-        Ok(state.linked.contains(&channel))
+        let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        Ok(state.linked.contains(&odd))
     }
 
     /// Por defecto cada entrada usa la de su numero.

@@ -109,8 +109,14 @@ impl<M: MixerPort> MixerPort for Observed<M> {
         Ok(())
     }
 
-    async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
-        self.inner.get_bus_link(channel).await
+    async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {
+        let result = self.inner.set_stereo_link(channel, linked).await;
+        let channel = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        self.done(result, MixerEvent::StereoLinkChanged { channel, linked })
+    }
+
+    async fn get_stereo_link(&self, channel: ChannelId) -> Result<bool, PortError> {
+        self.inner.get_stereo_link(channel).await
     }
 
     async fn get_input_source(&self, channel: ChannelId) -> Result<u8, PortError> {

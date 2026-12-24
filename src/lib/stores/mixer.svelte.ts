@@ -222,6 +222,35 @@ class MixerStore {
     }
   }
 
+  /** `id` es la tira impar de la pareja. */
+  async setStereoLink(id: string, linked: boolean): Promise<void> {
+    if (this.#locked()) return;
+    const session = this.connected;
+    try {
+      await mixerClient.setStereoLink(id, linked);
+      this.#showLink(id, linked);
+      // Al enlazar, la mesa puede copiar ajustes de una tira a otra y no se lo
+      // cuenta a quien lo ha pedido: se vuelve a leer todo.
+      const channels = await mixerClient.getStrips();
+      if (this.connected !== session) return;
+      this.channels = channels;
+      this.sends = {};
+      this.fxSends = {};
+      this.inserts = {};
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
+  /** El enlace vale para las dos tiras de la pareja. */
+  #showLink(odd: string, linked: boolean): void {
+    const even = odd.replace(/\d+$/, (n) => String(Number(n) + 1));
+    for (const id of [odd, even]) {
+      const strip = this.strip(id);
+      if (strip) strip.linked = linked;
+    }
+  }
+
   async loadChannelSends(id: string): Promise<void> {
     await this.#load(() => mixerClient.getChannelSends(id));
   }
@@ -512,13 +541,10 @@ class MixerStore {
       case "mute":
         ch.muted = event.muted;
         break;
-      case "link": {
-        // El aviso llega con el bus impar; vale para los dos.
-        const even = this.strip(`bus${Number(event.id.slice(3)) + 1}`);
-        ch.linked = event.linked;
-        if (even) even.linked = event.linked;
+      case "link":
+        // El aviso llega con la tira impar.
+        this.#showLink(event.id, event.linked);
         break;
-      }
       case "gain":
         // Con el routing cambiado el aviso es de un previo que no es de la tira.
         if (ch.gain !== null) ch.gain = event.gain;

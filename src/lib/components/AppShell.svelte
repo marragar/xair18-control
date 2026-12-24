@@ -13,6 +13,7 @@
   import MusiciansView from "./MusiciansView.svelte";
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
+  import RoutingView from "./RoutingView.svelte";
   import SectionNav from "./SectionNav.svelte";
   import SettingsView from "./SettingsView.svelte";
   import ToolsView from "./ToolsView.svelte";
@@ -45,6 +46,8 @@
       <MonitorView />
     {:else if current === "effects"}
       <EffectsView />
+    {:else if current === "routing"}
+      <RoutingView />
     {:else if current === "musicians"}
       <MusiciansView />
     {:else if current === "tools"}

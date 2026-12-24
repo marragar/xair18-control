@@ -62,7 +62,7 @@ pub struct ChannelStateDto {
     pub pan: Option<f32>,
     /// `None` (null en JSON) si la tira no tiene solo.
     pub solo: Option<bool>,
-    /// Bus enlazado con su pareja.
+    /// Entrada o bus enlazado con su pareja.
     pub linked: bool,
     /// Ganancia de preamp en dB; `None` si no se puede tocar desde esta tira.
     pub gain: Option<f32>,
@@ -367,7 +367,7 @@ impl MixerEventDto {
                 id: strip_id(channel),
                 on,
             },
-            MixerEvent::BusLinkChanged { channel, linked } => Self::Link {
+            MixerEvent::StereoLinkChanged { channel, linked } => Self::Link {
                 id: strip_id(channel),
                 linked,
             },

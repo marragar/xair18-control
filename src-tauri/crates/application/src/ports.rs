@@ -71,8 +71,9 @@ pub enum MixerEvent {
         channel: ChannelId,
         on: bool,
     },
-    /// Se enlaza o desenlaza un par de buses. `channel` es el impar.
-    BusLinkChanged {
+    /// Se enlaza o desenlaza una pareja de entradas o de buses. `channel` es el
+    /// impar.
+    StereoLinkChanged {
         channel: ChannelId,
         linked: bool,
     },
@@ -186,8 +187,15 @@ pub trait MixerPort: Send + Sync {
     /// muestra.
     fn clear_solos(&self) -> impl Future<Output = Result<(), PortError>> + Send;
 
-    /// Si el bus `channel` esta enlazado con su pareja (1-2, 3-4, 5-6).
-    fn get_bus_link(
+    /// Enlaza o suelta la pareja estereo de `channel`.
+    fn set_stereo_link(
+        &self,
+        channel: ChannelId,
+        linked: bool,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Si la tira `channel` esta enlazada con su pareja.
+    fn get_stereo_link(
         &self,
         channel: ChannelId,
     ) -> impl Future<Output = Result<bool, PortError>> + Send;
