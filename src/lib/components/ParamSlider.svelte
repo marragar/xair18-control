@@ -79,8 +79,11 @@
     grid-column: 1 / -1;
     min-height: 36px;
   }
-  @media (max-width: 699.98px) {
+  @media (max-width: 699.98px), (pointer: coarse) {
     input {
+      min-height: 44px;
+    }
+    .level {
       min-height: 44px;
     }
   }

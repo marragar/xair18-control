@@ -123,7 +123,7 @@
     background: var(--ac);
     color: var(--ink);
   }
-  @media (max-width: 699.98px) {
+  @media (max-width: 699.98px), (pointer: coarse) {
     .pan {
       height: 58px;
     }

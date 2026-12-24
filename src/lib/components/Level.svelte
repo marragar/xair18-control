@@ -196,4 +196,16 @@
     outline: 2px solid var(--ac);
     outline-offset: 2px;
   }
+  /* Con el dedo, la zona para agarrar mide 44 px (spec 053). */
+  @media (max-width: 699.98px), (pointer: coarse) {
+    .level {
+      height: 44px;
+    }
+    .cap {
+      top: 8px;
+    }
+    .guarded .cap::before {
+      inset: -8px -10px;
+    }
+  }
 </style>

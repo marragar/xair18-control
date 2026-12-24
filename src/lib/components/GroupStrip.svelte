@@ -158,4 +158,9 @@
     background: var(--ro);
     color: var(--on-ro);
   }
+  @media (max-width: 699.98px), (pointer: coarse) {
+    .edit {
+      min-height: 44px;
+    }
+  }
 </style>

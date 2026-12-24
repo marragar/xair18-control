@@ -378,14 +378,16 @@
   }
 
   @media (max-width: 699.98px) {
+    .strip {
+      flex: 0 0 var(--strip-w);
+    }
+  }
+  @media (max-width: 699.98px), (pointer: coarse) {
     .pan-gap {
       height: 58px;
     }
     .solo-gap {
       height: 44px;
-    }
-    .strip {
-      flex: 0 0 var(--strip-w);
     }
     .solo,
     .mute {
