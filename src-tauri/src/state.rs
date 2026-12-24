@@ -13,9 +13,9 @@ use xair_application::{
     DeleteSnapshot, DiscoverMixers, FeedbackCut, FeedbackWatch, FindMixer, FxRack, FxSends,
     GetCurrentSnapshot, GetParams, GetRecallScope, GetRoutes, GetSends, GetSnapshots, GetStrips,
     GroupedMix, Groups, Inserts, Journal, Links, LoadSnapshot, Macros, MixerEvent, MusicianMix,
-    NextMeters, NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot, SaveSnapshot,
-    SetChannelColor, SetChannelName, SetGain, SetParam, SetPhantom, SetRecallScope, SetRoute,
-    SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute, Touched, WatchMeters,
+    NextMeters, NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot, RoomEq,
+    SaveSnapshot, SetChannelColor, SetChannelName, SetGain, SetParam, SetPhantom, SetRecallScope,
+    SetRoute, SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute, Touched, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -173,6 +173,7 @@ pub struct Session {
     pub analyze_strip: AnalyzeStrip<OscMixer>,
     pub feedback_watch: Arc<FeedbackWatch<OscMixer>>,
     pub feedback_cut: FeedbackCut<Desk>,
+    pub room: RoomEq<Desk>,
     pub get_params: GetParams<Desk>,
     pub set_param: SetParam<Desk>,
     pub get_snapshots: GetSnapshots<Desk>,
@@ -232,6 +233,7 @@ impl Session {
             feedback_watch,
             // Puede cortar sola: la ventana tiene que enterarse.
             feedback_cut: FeedbackCut::new(Arc::clone(&follow)),
+            room: RoomEq::new(Arc::clone(&follow)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
             macros: Macros::new(

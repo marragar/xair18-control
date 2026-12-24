@@ -25,6 +25,8 @@ import type {
   CutResult,
   Heard,
   MacroStep,
+  MasterEq,
+  RoomProposal,
   Ran,
   MeterBlock,
   Meters,
@@ -220,6 +222,23 @@ export const mixerClient = {
   onFeedback(handler: (heard: Heard) => void): Promise<UnlistenFn> {
     if (remote) return Promise.resolve(() => {});
     return listen<Heard>(FEEDBACK_EVENT, (e) => handler(e.payload));
+  },
+
+  /** Spec 065. */
+  getMasterEq(): Promise<MasterEq> {
+    return invoke("get_master_eq");
+  },
+
+  switchMasterEq(on: boolean): Promise<void> {
+    return invoke("switch_master_eq", { on });
+  },
+
+  setMasterEq(eq: MasterEq): Promise<void> {
+    return invoke("set_master_eq", { eq });
+  },
+
+  proposeRoomEq(floor: number[], noise: number[], warm: boolean): Promise<RoomProposal> {
+    return invoke("propose_room_eq", { floor, noise, warm });
   },
 
   getParams(id: string, block: ParamBlock): Promise<Setting[]> {

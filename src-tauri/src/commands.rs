@@ -12,8 +12,8 @@ use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
 use xair_application::{CutOutcome, Grant, ScopeEdit, Touched};
 use xair_domain::{
-    BusId, Fader, FxId, Mute, Output, Pan, Param, ParamBlock, Route, Setting, SnapshotId,
-    SnapshotName,
+    room_proposal, BusId, ChannelId, Fader, FxId, Mute, Output, Pan, Param, ParamBlock, Route,
+    Setting, SnapshotId, SnapshotName, TargetCurve,
 };
 use xair_infra_osc::XAIR_PORT;
 
@@ -23,8 +23,9 @@ use crate::dto::{
     parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
     AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, CutDto, DeviceDto, DifferenceDto,
     DoneDto, EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto,
-    MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto, RecordDto, RouteDto,
-    SceneDto, ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto,
+    MasterEqDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto,
+    RecordDto, RoomProposalDto, RouteDto, SceneDto, ScopeResultDto, SendDto, SentGainDto,
+    ServerDto, SettingDto, StepDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -1077,6 +1078,44 @@ pub async fn restore_cut(
         .restore(channel, setting)
         .await
         .map_err(msg)
+}
+
+/// Spec 065.
+#[tauri::command]
+pub async fn get_master_eq(state: State<'_, AppState>) -> CmdResult<MasterEqDto> {
+    let session = state.session().await?;
+    session.room.read().await.map(Into::into).map_err(msg)
+}
+
+/// Spec 065. Se quita para medir sin el.
+#[tauri::command]
+pub async fn switch_master_eq(state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    let session = state.session().await?;
+    session.room.switch(on).await.map_err(msg)
+}
+
+/// Spec 065.
+#[tauri::command]
+pub async fn set_master_eq(state: State<'_, AppState>, eq: MasterEqDto) -> CmdResult<()> {
+    let session = state.session().await?;
+    session.room.write_all(&eq.into()).await.map_err(msg)?;
+    state
+        .journal
+        .note(Touched::Block(ChannelId::main(), ParamBlock::Geq));
+    Ok(())
+}
+
+/// Spec 065. `floor` es el analizador en silencio y `noise` con el ruido.
+#[tauri::command]
+pub fn propose_room_eq(floor: Vec<f32>, noise: Vec<f32>, warm: bool) -> CmdResult<RoomProposalDto> {
+    let target = if warm {
+        TargetCurve::Warm
+    } else {
+        TargetCurve::Flat
+    };
+    room_proposal(&floor, &noise, target)
+        .map(Into::into)
+        .ok_or_else(|| "No se oye el ruido por encima del fondo.".to_owned())
 }
 
 /// Spec 101. El tecnico ha visto un aviso.

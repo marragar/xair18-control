@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use xair_application::{
     Applied, Author, ChannelSnapshot, CutOutcome, FxSendState, Group, Level, Link, LinkMode,
-    Linked, MixSource, MixerEvent, Nudge, Record, Refusal, SendState, Snapshot, Step, StripLabel,
-    Touched,
+    Linked, MasterEq, MixSource, MixerEvent, Nudge, Record, Refusal, SendState, Snapshot, Step,
+    StripLabel, Touched,
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
     Howl, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind, Pan, Param, ParamBlock,
-    ParamValue, RecallScope, Route, ScopeItem, ScopePreset, Setting,
+    ParamValue, RecallScope, RoomProposal, Route, ScopeItem, ScopePreset, Setting,
 };
 
 use crate::desk_file::CopyFile;
@@ -810,6 +810,52 @@ impl From<CutOutcome> for CutDto {
                     Refusal::EqOff => "eq_off",
                 },
             },
+        }
+    }
+}
+
+/// El ecualizador del principal (spec 065).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MasterEqDto {
+    pub on: bool,
+    pub mode: u8,
+    pub gains: Vec<f32>,
+}
+
+impl From<MasterEq> for MasterEqDto {
+    fn from(eq: MasterEq) -> Self {
+        Self {
+            on: eq.on,
+            mode: eq.mode,
+            gains: eq.gains,
+        }
+    }
+}
+
+impl From<MasterEqDto> for MasterEq {
+    fn from(eq: MasterEqDto) -> Self {
+        Self {
+            on: eq.on,
+            mode: eq.mode,
+            gains: eq.gains,
+        }
+    }
+}
+
+/// Lo que se propone tras medir: una entrada por banda del grafico.
+#[derive(Debug, Clone, Serialize)]
+pub struct RoomProposalDto {
+    pub hz: Vec<f32>,
+    pub gains: Vec<f32>,
+    pub response: Vec<Option<f32>>,
+}
+
+impl From<RoomProposal> for RoomProposalDto {
+    fn from(p: RoomProposal) -> Self {
+        Self {
+            hz: GeqBand::all().map(GeqBand::frequency).collect(),
+            gains: p.gains.to_vec(),
+            response: p.response.to_vec(),
         }
     }
 }

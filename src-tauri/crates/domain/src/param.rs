@@ -114,6 +114,11 @@ impl GeqBand {
         self.0
     }
 
+    /// Hz de la banda, por tercios de octava desde 20.
+    pub fn frequency(self) -> f32 {
+        20.0 * 2_f32.powf(f32::from(self.0 - 1) / 3.0)
+    }
+
     /// La mas aguda.
     pub const fn last() -> Self {
         Self(Self::COUNT)

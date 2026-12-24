@@ -77,6 +77,22 @@ export type CutResult =
   | { kind: "done"; id: string; param: string; hz: number; before: number; after: number }
   | { kind: "refused"; reason: "at_limit" | "no_free_band" | "eq_off" };
 
+/** El ecualizador del principal (spec 065). */
+export interface MasterEq {
+  on: boolean;
+  mode: number;
+  /** Las 31 bandas del grafico, en dB. */
+  gains: number[];
+}
+
+/** Lo que se propone tras medir, una entrada por banda. */
+export interface RoomProposal {
+  hz: number[];
+  gains: number[];
+  /** Lo medido respecto a la curva; null donde no se oye el ruido. */
+  response: (number | null)[];
+}
+
 /** Que comparten los canales de un grupo (spec 061). */
 export type LinkedParam = "fader" | "sends" | "mute" | "solo" | "pan" | "gate" | "comp" | "eq";
 
