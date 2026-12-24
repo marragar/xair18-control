@@ -1,7 +1,8 @@
 <script lang="ts">
   // "Herramientas", una a la vez: copiar escuchas (spec 060), lista del concierto
   // (spec 081), tempo para el delay (spec 082), que ha cambiado desde la escena
-  // (spec 085), copias y registro (spec 086) y GainAssist (spec 059).
+  // (spec 085), copias y registro (spec 086), hoja de escenario (spec 087) y
+  // GainAssist (spec 059).
   import AutoEqCard from "./AutoEqCard.svelte";
   import AutomixCard from "./AutomixCard.svelte";
   import ClashCard from "./ClashCard.svelte";
@@ -14,6 +15,7 @@
   import GainGuideCard from "./GainGuideCard.svelte";
   import JournalCard from "./JournalCard.svelte";
   import MacrosCard from "./MacrosCard.svelte";
+  import StageSheetCard from "./StageSheetCard.svelte";
   import SurroundCard from "./SurroundCard.svelte";
   import TempoCard from "./TempoCard.svelte";
   import VirtualCheckCard from "./VirtualCheckCard.svelte";
@@ -54,6 +56,7 @@
         { id: "virtual", label: "Prueba sin músicos" },
         { id: "differences", label: "Qué ha cambiado" },
         { id: "copies", label: "Copias y registro" },
+        { id: "sheet", label: "Hoja de escenario" },
       ],
     },
   ];
@@ -102,6 +105,8 @@
       <TempoCard />
     {:else if nav.tool === "differences"}
       <DifferencesCard />
+    {:else if nav.tool === "sheet"}
+      <StageSheetCard />
     {:else}
       <CopiesCard />
       <JournalCard />

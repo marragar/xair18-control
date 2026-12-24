@@ -3,7 +3,7 @@
 import type { SectionId } from "../sections";
 import type { BlockId, LayerId, SendTarget } from "../strips";
 
-export type ToolId = "copy" | "gainassist" | "gains" | "clashes" | "surround" | "automix" | "watch" | "virtual" | "macros" | "feedback" | "autoeq" | "concert" | "tempo" | "differences" | "copies";
+export type ToolId = "copy" | "gainassist" | "gains" | "clashes" | "surround" | "automix" | "watch" | "virtual" | "macros" | "feedback" | "autoeq" | "concert" | "tempo" | "differences" | "copies" | "sheet";
 export type RouteTab = "inputs" | "outputs" | "p16" | "usb" | "links";
 
 class NavStore {
