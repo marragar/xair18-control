@@ -1,0 +1,14 @@
+{
+  "type": 19,
+  "params": [
+    { "name": "Velocidad", "kind": "log", "min": 0.05, "max": 5, "unit": "Hz", "decimals": 2 },
+    { "name": "Fase", "kind": "linear", "min": 0, "max": 180, "unit": "°" },
+    { "name": "Onda", "kind": "linear", "min": -50, "max": 50 },
+    { "name": "Profundidad", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Velocidad por envolvente", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Profundidad por envolvente", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ataque", "kind": "log", "min": 10, "max": 1000, "unit": "ms" },
+    { "name": "Mantenimiento", "kind": "log", "min": 1, "max": 2000, "unit": "ms" },
+    { "name": "Relajación", "kind": "log", "min": 10, "max": 1000, "unit": "ms" }
+  ]
+}

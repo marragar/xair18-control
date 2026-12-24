@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Modulacion** (spec 040): descritos los algoritmos 13 a 20 sin probar con la mesa; el mood filter tiene 14 parametros segun el codigo de Maillot, no 8 ([efectos](/protocol/effects.md)).
 * **Delays** (spec 039): descritos 3-tap, 4-tap y modulation delay con los rangos de Maillot, sin probar con la mesa ([efectos](/protocol/effects.md)).
 * **Reverbs** (spec 038): descritos los parametros de los algoritmos 1 a 9 con los rangos de Maillot, sin probar con la mesa; en algunos la fuente se contradice ([efectos](/protocol/effects.md)).
 * **Enlaces estereo** (spec 058): la app escribe `/config/chlink` y `/config/buslink` y lee tambien el de las entradas. La escritura no se ha probado con la mesa ([routing](/protocol/routing.md)).

@@ -48,4 +48,5 @@ Hacer una pantalla por cada uno de los 61 algoritmos no es viable.
 
 ## Preguntas abiertas
 
-- Ninguna.
+- La maqueta deja libres los parametros en modo concierto (contra RF-5): ver
+  [ADR 0007](../../docs/adr/0007-parametros-de-efecto-en-modo-concierto.md).
