@@ -4,7 +4,7 @@
 const LIST = `Hall reverb*12|Ambience*10|Rich plate*16|Room*16|Chamber*16|Plate*12
 Vintage reverb*10|Vintage room*13|Gated reverb*10|Reverse reverb*9|Stereo delay*12
 3-tap delay*15|4-tap delay*15|Stereo chorus*11|Stereo flanger*12|Stereo phaser*12
-Dimensional chorus*7|Mood filter*8|Rotary speaker*8|Tremolo / panner*9|Sub octaver*10
+Dimensional chorus*7|Mood filter*14|Rotary speaker*8|Tremolo / panner*9|Sub octaver*10
 Delay / chamber*12|Chorus / chamber*12|Flanger / chamber*12|Delay / chorus*12
 Delay / flanger*12|Modulation delay*13|Dual graphic EQ*64|Stereo graphic EQ*32
 Dual TruEQ*64|Stereo TruEQ*32|Dual de-esser*6|Stereo de-esser*6|Stereo program EQ*11

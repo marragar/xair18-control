@@ -9,6 +9,7 @@ Solo datos: un JSON por algoritmo, con lo que hacen `XAir_fxparse1.c` y `XAir_fx
 ## Cambios por capa
 
 - domain: el mood filter pasa a 14 parametros.
+- frontend: igual en la lista de `effects.ts`; una prueba la compara con el dominio.
 - frontend: 8 archivos JSON.
 
 ## Riesgos

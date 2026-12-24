@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fs;
 
 use serde_json::Value;
-use xair_domain::EffectType;
+use xair_domain::{EffectType, EFFECT_TYPES};
 
 #[test]
 fn every_effect_description_matches_its_algorithm() {
@@ -37,4 +37,18 @@ fn every_effect_description_matches_its_algorithm() {
         }
     }
     assert!(!seen.is_empty());
+}
+
+#[test]
+fn the_catalog_in_the_ui_counts_the_same_params() {
+    let ts = include_str!("../../src/lib/effects.ts");
+    let list = ts.split('`').nth(1).unwrap();
+    let counts: Vec<u8> = list
+        .split(['|', '\n'])
+        .map(|entry| entry.split_once('*').unwrap().1.parse().unwrap())
+        .collect();
+    let domain: Vec<u8> = (0..EFFECT_TYPES)
+        .map(|i| EffectType::new(i).unwrap().param_count())
+        .collect();
+    assert_eq!(counts, domain);
 }
