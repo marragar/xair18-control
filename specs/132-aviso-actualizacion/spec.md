@@ -63,5 +63,5 @@ tiene una forma sencilla de instalarla.
 
 ## Preguntas abiertas
 
-- Falta la clave de firma real: hasta que su parte publica este en
-  `tauri.conf.json`, las versiones compiladas no buscan actualizaciones.
+- Faltan los secretos de firma en el repo: hasta que esten, el workflow de un
+  tag falla a proposito en vez de publicar versiones sin firmar.
