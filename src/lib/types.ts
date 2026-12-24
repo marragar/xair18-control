@@ -30,6 +30,35 @@ export interface ChannelState {
 }
 
 /** Envio de una tira a un bus. */
+/** Un paso de una macro (spec 063). Los niveles van en dB; null es cerrado. */
+export type MacroStep =
+  | { kind: "mute"; id: string; muted: boolean }
+  | { kind: "fader"; id: string; db: number | null }
+  | { kind: "fader_by"; id: string; db: number }
+  | { kind: "send"; id: string; bus: number; db: number | null }
+  | { kind: "send_by"; id: string; bus: number; db: number };
+
+/** Cuando se dispara sola una macro. */
+export interface MacroTrigger {
+  id: string;
+  when: "above" | "below" | "muted" | "unmuted";
+  /** Umbral del fader, para "above" y "below". */
+  db: number;
+}
+
+export interface Macro {
+  id: number;
+  name: string;
+  steps: MacroStep[];
+  trigger: MacroTrigger | null;
+}
+
+/** Lo que ha cambiado una macro. */
+export interface Ran {
+  done: { before: MacroStep; after: MacroStep }[];
+  failed: string | null;
+}
+
 /** Que comparten los canales de un grupo (spec 061). */
 export type LinkedParam = "fader" | "sends" | "mute" | "solo" | "pan" | "gate" | "comp" | "eq";
 

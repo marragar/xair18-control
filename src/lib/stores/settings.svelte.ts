@@ -1,7 +1,7 @@
 // Ajustes de la app, guardados en el dispositivo (specs 019 y 070).
 
 import { DEFAULT_SHORTCUTS, type ActionId, type Shortcuts } from "../shortcuts";
-import type { Group, Link } from "../types";
+import type { Group, Link, Macro } from "../types";
 
 export interface Settings {
   theme: "noche" | "escenario" | "dia";
@@ -51,6 +51,8 @@ export interface Settings {
   links: Link[];
   /** Grupos de canales; los mantiene esta app, no la mesa (spec 061). */
   groups: Group[];
+  /** Macros (spec 063). */
+  macros: Macro[];
   /** Efectos marcados en el catalogo, por su numero en la mesa (spec 036). */
   favoriteFx: number[];
 }
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ownChannels: [[], [], [], [], [], []],
   links: [],
   groups: [],
+  macros: [],
   favoriteFx: [],
 };
 
@@ -130,6 +133,41 @@ const KEY = "xair-control.settings";
 
 const LINKABLE = ["fader", "sends", "mute", "solo", "pan", "gate", "comp", "eq"];
 
+const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+function isStep(value: unknown): boolean {
+  if (!object(value) || typeof value.id !== "string") return false;
+  const { kind, muted, db, bus } = value;
+  const level = db === null || typeof db === "number";
+  if (kind === "mute") return typeof muted === "boolean";
+  if (kind === "fader") return level;
+  if (kind === "fader_by") return typeof db === "number";
+  if (kind === "send") return isBus(bus) && level;
+  return kind === "send_by" && isBus(bus) && typeof db === "number";
+}
+
+function isTrigger(value: unknown): boolean {
+  if (value === null) return true;
+  if (!object(value)) return false;
+  const whens = ["above", "below", "muted", "unmuted"];
+  return (
+    typeof value.id === "string" &&
+    whens.includes(value.when as string) &&
+    typeof value.db === "number"
+  );
+}
+
+function isMacro(value: unknown): boolean {
+  return (
+    object(value) &&
+    Number.isInteger(value.id) &&
+    typeof value.name === "string" &&
+    Array.isArray(value.steps) &&
+    value.steps.every(isStep) &&
+    isTrigger(value.trigger)
+  );
+}
+
 function isGroup(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const { id, name, color, symbol, members, linked, level, db } = value as Record<string, unknown>;
@@ -175,6 +213,7 @@ function fits(key: keyof Settings, value: unknown): boolean {
   if (key === "favoriteFx") return Array.isArray(value) && value.every(Number.isInteger);
   if (key === "links") return Array.isArray(value) && value.every(isLink);
   if (key === "groups") return Array.isArray(value) && value.every(isGroup);
+  if (key === "macros") return Array.isArray(value) && value.every(isMacro);
   if (key === "ownChannels") return Array.isArray(value) && value.length === 6 && value.every(ids);
   if (key === "lockedBus") {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;

@@ -8,6 +8,7 @@
   import DifferencesCard from "./DifferencesCard.svelte";
   import GainAssistCard from "./GainAssistCard.svelte";
   import JournalCard from "./JournalCard.svelte";
+  import MacrosCard from "./MacrosCard.svelte";
   import TempoCard from "./TempoCard.svelte";
   import { nav, type ToolId } from "../stores/nav.svelte";
 
@@ -24,6 +25,7 @@
       tools: [
         { id: "concert", label: "Lista del concierto" },
         { id: "tempo", label: "Tempo para el delay" },
+        { id: "macros", label: "Macros" },
       ],
     },
     {
@@ -57,6 +59,8 @@
       <GainAssistCard />
     {:else if nav.tool === "concert"}
       <ConcertList />
+    {:else if nav.tool === "macros"}
+      <MacrosCard />
     {:else if nav.tool === "tempo"}
       <TempoCard />
     {:else if nav.tool === "differences"}

@@ -5,13 +5,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use xair_application::{
-    Applied, Author, ChannelSnapshot, FxSendState, Group, Link, LinkMode, Linked, MixSource,
-    MixerEvent, Nudge, Record, SendState, Snapshot, StripLabel, Touched,
+    Applied, Author, ChannelSnapshot, FxSendState, Group, Level, Link, LinkMode, Linked, MixSource,
+    MixerEvent, Nudge, Record, SendState, Snapshot, Step, StripLabel, Touched,
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
-    MeterBlock, MeterFrame, MeterPoint, MixerInfo, OutputKind, Pan, Param, ParamBlock, ParamValue,
-    RecallScope, Route, ScopeItem, ScopePreset, Setting,
+    MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind, Pan, Param, ParamBlock,
+    ParamValue, RecallScope, Route, ScopeItem, ScopePreset, Setting,
 };
 
 use crate::desk_file::CopyFile;
@@ -623,6 +623,124 @@ impl From<&Nudge> for NudgeDto {
 pub struct InviteDto {
     pub bus: u8,
     pub token: String,
+}
+
+/// Un paso de una macro (spec 063). Los niveles van en dB; `null` es cerrado.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum StepDto {
+    Mute {
+        id: String,
+        muted: bool,
+    },
+    Fader {
+        id: String,
+        db: Option<f32>,
+    },
+    FaderBy {
+        id: String,
+        db: f32,
+    },
+    Send {
+        id: String,
+        bus: u8,
+        db: Option<f32>,
+    },
+    SendBy {
+        id: String,
+        bus: u8,
+        db: f32,
+    },
+}
+
+fn level_to(db: Option<f32>) -> Result<Level, String> {
+    db.map_or(Ok(Fader::MIN), Fader::from_db)
+        .map(Level::To)
+        .map_err(|e| e.to_string())
+}
+
+impl StepDto {
+    pub fn parse(self) -> Result<Step, String> {
+        Ok(match self {
+            Self::Mute { id, muted } => Step::Mute {
+                channel: parse_strip(&id)?,
+                mute: if muted { Mute::MUTED } else { Mute::UNMUTED },
+            },
+            Self::Fader { id, db } => Step::Fader {
+                channel: parse_strip(&id)?,
+                level: level_to(db)?,
+            },
+            Self::FaderBy { id, db } => Step::Fader {
+                channel: parse_strip(&id)?,
+                level: Level::By(db),
+            },
+            Self::Send { id, bus, db } => Step::Send {
+                channel: parse_strip(&id)?,
+                bus: parse_bus(bus)?,
+                level: level_to(db)?,
+            },
+            Self::SendBy { id, bus, db } => Step::Send {
+                channel: parse_strip(&id)?,
+                bus: parse_bus(bus)?,
+                level: Level::By(db),
+            },
+        })
+    }
+}
+
+impl From<Step> for StepDto {
+    fn from(step: Step) -> Self {
+        let by = |level| match level {
+            Level::To(fader) => (finite_db(fader), None),
+            Level::By(db) => (None, Some(db)),
+        };
+        match step {
+            Step::Mute { channel, mute } => Self::Mute {
+                id: strip_id(channel),
+                muted: mute.is_muted(),
+            },
+            Step::Fader { channel, level } => match by(level) {
+                (_, Some(db)) => Self::FaderBy {
+                    id: strip_id(channel),
+                    db,
+                },
+                (db, None) => Self::Fader {
+                    id: strip_id(channel),
+                    db,
+                },
+            },
+            Step::Send {
+                channel,
+                bus,
+                level,
+            } => match by(level) {
+                (_, Some(db)) => Self::SendBy {
+                    id: strip_id(channel),
+                    bus: bus.number(),
+                    db,
+                },
+                (db, None) => Self::Send {
+                    id: strip_id(channel),
+                    bus: bus.number(),
+                    db,
+                },
+            },
+        }
+    }
+}
+
+/// Lo que ha cambiado una macro, para poder deshacerlo.
+#[derive(Debug, Clone, Serialize)]
+pub struct DoneDto {
+    pub before: StepDto,
+    pub after: StepDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RanDto {
+    pub done: Vec<DoneDto>,
+    /// Por que se ha parado, si no ha llegado al final.
+    pub failed: Option<String>,
 }
 
 /// Grupo de canales (spec 061).
