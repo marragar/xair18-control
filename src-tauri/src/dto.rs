@@ -178,6 +178,7 @@ fn output_kind_id(kind: OutputKind) -> &'static str {
     match kind {
         OutputKind::Aux => "aux",
         OutputKind::Main => "main",
+        OutputKind::P16 => "p16",
     }
 }
 
@@ -405,6 +406,7 @@ impl From<&Record> for RecordDto {
                 match o.kind() {
                     OutputKind::Aux => "route.aux",
                     OutputKind::Main => "route.main",
+                    OutputKind::P16 => "route.p16",
                 },
                 None,
                 Some(usize::from(o.number())),

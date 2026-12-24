@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Ultranet** (spec 056): la app lee y escribe `p16/NN/src`, sin probar ([routing](/protocol/routing.md)).
 * **Salidas** (spec 055): tabla de senales de la principal y de Ultranet, y la app lee y escribe las aux y la principal, sin probar ([routing](/protocol/routing.md)).
 * **Fuente del canal** (spec 054): la app lee y escribe `preamp/rtnsw`, sin probar la escritura ([routing](/protocol/routing.md)).
 * **Registro de cambios** (spec 086): ventana que se da por parte de una escena cargada desde otra app, sin medir ([escenas](/protocol/snapshots.md)).

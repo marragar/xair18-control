@@ -10,15 +10,18 @@ pub enum OutputKind {
     Aux,
     /// La pareja principal.
     Main,
+    /// Los 16 canales Ultranet (P16) de monitores personales.
+    P16,
 }
 
 impl OutputKind {
-    pub const ALL: [Self; 2] = [Self::Aux, Self::Main];
+    pub const ALL: [Self; 3] = [Self::Aux, Self::Main, Self::P16];
 
     pub const fn count(self) -> u8 {
         match self {
             Self::Aux => 6,
             Self::Main => 1,
+            Self::P16 => 16,
         }
     }
 
@@ -27,7 +30,7 @@ impl OutputKind {
         match self {
             // 16 canales, retorno aux L/R, 4 efectos L/R, 6 buses, 4 envios a
             // efectos, principal L/R y 18 USB.
-            Self::Aux => 56,
+            Self::Aux | Self::P16 => 56,
             // LR, monitor y los 9 pares USB.
             Self::Main => 11,
         }
