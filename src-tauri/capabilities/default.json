@@ -1,7 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permisos de la ventana principal: core (incluye invoke y escuchar eventos) e imprimir (spec 087).",
+  "description": "Permisos de la ventana principal: core (incluye invoke y escuchar eventos) imprimir (spec 087) y notificaciones (spec 102).",
   "windows": ["main"],
-  "permissions": ["core:default", "core:webview:allow-print"]
+  "permissions": [
+    "core:default",
+    "core:webview:allow-print",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify"
+  ]
 }

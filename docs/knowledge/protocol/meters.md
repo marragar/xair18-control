@@ -90,6 +90,8 @@ Para mirarlo con la mesa: `cargo run -p xair-infra-osc --example sniff -- --secs
 - Si el valor de una entrada en `/meters/1` se toma antes del mute y de la puerta
   (la spec 078 lo usa para proponer la ganancia y la 083 para avisar de un
   canal que suena en mute: si se mide despues, ese aviso no saldra nunca).
+- Si `/meters/1` sigue llegando sin cortes mientras la mesa esta viva, tambien
+  en silencio: la spec 102 la da por perdida tras 3 s sin el.
 - Orden exacto de los 40 valores de `/meters/1`: dando senal a un solo canal cada
   vez, ver que posicion se mueve.
 

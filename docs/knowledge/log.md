@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Avisos** (spec 102): la app da la mesa por perdida tras 3 s sin `/meters/1`, sin probar ([medidores](/protocol/meters.md)).
 * **Automezcla** (spec 080): la app usa `automix/group`, `automix/weight` y `/config/amixenable/X`, sin probar; las fuentes no coinciden en el rango del peso ([procesado](/protocol/channel-processing.md)).
 * **Ganancias guiadas** (spec 078): la app toma el pico de cada entrada de `/meters/1`; falta ver si se mide antes del mute y de la puerta ([medidores](/protocol/meters.md)).
 * **Surround** (spec 066): la app escribe el paneo de envio en el bus impar de una pareja enlazada y el mismo nivel en los dos, sin probar ([procesado](/protocol/channel-processing.md)).

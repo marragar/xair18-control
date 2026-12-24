@@ -1,10 +1,12 @@
-// Spec 083: el pico de cada entrada en los ultimos segundos.
+// Spec 083: el pico de cada entrada en los ultimos segundos. Lo usan el
+// Vigilante y los avisos (spec 102).
 
 import { mixerClient } from "../mixer-client";
 import type { Meters } from "../types";
-import type { Listened } from "../watch";
+import { STEP_DB, type Listened } from "../watch";
 import { meters } from "./meters.svelte";
 import { mixer } from "./mixer.svelte";
+import { params } from "./params.svelte";
 
 /** Lo que se recuerda un pico: una pausa corta no es una averia. */
 const WINDOW_S = 10;
@@ -22,13 +24,34 @@ interface Track {
 class WatchStore {
   heard = $state.raw<Record<string, Listened>>({});
 
-  #tracks = new Map<string, Track>();
+  /** Cuando llego la ultima lectura; null = aun ninguna. */
+  lastFrame: number | null = null;
 
-  /** Escucha hasta que se llame a la funcion devuelta. */
+  #tracks = new Map<string, Track>();
+  #users = 0;
+  #stop: (() => void) | null = null;
+
+  /** Escucha mientras alguien no haya llamado a la funcion devuelta. */
   start(): () => void {
-    // Lo de la ultima vez ya es viejo.
+    if (this.#users++ === 0) this.#stop = this.#listen();
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      if (--this.#users === 0) this.#stop?.();
+    };
+  }
+
+  /** Lo oido ya no vale: se empieza de cero. */
+  reset(): void {
     this.#tracks.clear();
     this.heard = {};
+  }
+
+  #listen(): () => void {
+    // Lo de la ultima vez ya es viejo.
+    this.reset();
+    this.lastFrame = null;
     const unwatch = meters.watch("strips");
     const listening = mixerClient.onMeters((frame) => this.#receive(frame));
     const timer = setInterval(() => this.#publish(), REFRESH_MS);
@@ -37,6 +60,21 @@ class WatchStore {
       unwatch();
       void listening.then((unlisten) => unlisten());
     };
+  }
+
+  /** Con la entrada en USB o sin previo, no hay ganancia que bajar. */
+  hasGain(id: string, gain: number | null): boolean {
+    return gain !== null && !((params.get(id, "usb.input")?.value ?? 0) > 0);
+  }
+
+  lower(id: string, gain: number): void {
+    mixer.setGain(id, gain - STEP_DB);
+    this.forget(id);
+  }
+
+  open(id: string): void {
+    void mixer.toggleMute(id);
+    this.forget(id);
   }
 
   /** Vuelve a escuchar un canal: lo de antes del arreglo ya no vale. */
@@ -49,6 +87,7 @@ class WatchStore {
   #receive({ block, levels }: Meters): void {
     if (block !== "strips") return;
     const now = performance.now();
+    this.lastFrame = now;
     const at = Math.floor(now / 1000);
     for (const { id } of mixer.channels) {
       const peak = levels[id]?.[0];

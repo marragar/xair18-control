@@ -9,6 +9,7 @@
   import VersionCard from "./VersionCard.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
+  const canVibrate = "vibrate" in navigator && matchMedia("(pointer: coarse)").matches;
   // Spec 072: los atajos, en su propia pestana y solo con teclado.
   let tab = $state<"general" | "shortcuts">("general");
   const tabs = $derived(hasKeyboard && !narrow.current);
@@ -84,6 +85,49 @@
       rows: [
         { kind: "switch", key: "confirmPhantom", label: "Preguntar antes de dar phantom" },
         { kind: "switch", key: "confirmScene", label: "Preguntar antes de cargar una escena" },
+      ],
+    },
+    {
+      title: "Avisos automáticos",
+      rows: [
+        {
+          kind: "switch",
+          key: "alertFeedback",
+          label: "Posible acople",
+          note: "Mientras el detector esté vigilando",
+        },
+        { kind: "switch", key: "alertMusicians", label: "Mensajes de los músicos" },
+        { kind: "switch", key: "alertLost", label: "La mesa deja de responder" },
+        { kind: "switch", key: "alertClip", label: "Un canal roza el máximo" },
+        {
+          kind: "switch",
+          key: "alertSilent",
+          label: "Un canal se queda sin señal",
+          note: "Cable suelto, pila gastada…",
+        },
+        { kind: "switch", key: "alertMuted", label: "Suena algo que está en mute" },
+      ],
+    },
+    {
+      title: "Cómo te avisa",
+      rows: [
+        {
+          kind: "switch",
+          key: "alertSystem",
+          label: "También con la app en segundo plano",
+          note: "Como notificación del sistema",
+        },
+        // Solo donde se puede: un movil.
+        ...(canVibrate
+          ? [
+              {
+                kind: "switch",
+                key: "alertVibrate",
+                label: "Vibrar en el móvil",
+                note: "La app nunca hace sonido, para que no se cuele por los micros",
+              } as const,
+            ]
+          : []),
       ],
     },
   ];

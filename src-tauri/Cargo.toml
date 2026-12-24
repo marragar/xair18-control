@@ -33,6 +33,7 @@ getrandom = "0.3"
 if-addrs.workspace = true
 # Codigo QR de las invitaciones (spec 077).
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+tauri-plugin-notification = "2"
 
 # Aviso de actualizacion (spec 132); en movil no existe.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

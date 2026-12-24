@@ -28,6 +28,8 @@ pub const MUSICIANS_EVENT: &str = "musicians-changed";
 #[allow(clippy::print_stderr)] // Si Tauri no arranca no hay otra forma de informar.
 pub fn run() {
     let result = tauri::Builder::default()
+        // Spec 102: avisos con la app en segundo plano.
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState::new())
         .setup(|app| {
             #[cfg(desktop)]

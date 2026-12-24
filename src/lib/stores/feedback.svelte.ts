@@ -119,8 +119,9 @@ class FeedbackStore {
     if (due) void this.cut(id, due.hz);
   }
 
-  async cut(id: string, hz: number): Promise<void> {
-    if (this.#cutting) return;
+  /** `false` si no habia forma de cortar: el motivo queda en `message`. */
+  async cut(id: string, hz: number): Promise<boolean> {
+    if (this.#cutting) return true;
     this.#cutting = true;
     const at = key(id, hz);
     this.#next.set(at, Date.now() + AUTO_EVERY_MS);
@@ -129,7 +130,7 @@ class FeedbackStore {
       if (cut.kind === "refused") {
         this.#next.set(at, Date.now() + REFUSED_MS);
         this.message = `${sourceName(id)}, ${formatValue(hz, "Hz")}: ${REASONS[cut.reason]}.`;
-        return;
+        return false;
       }
       const { param, before, after } = cut;
       history.record({
@@ -150,6 +151,8 @@ class FeedbackStore {
     } finally {
       this.#cutting = false;
     }
+    // Un fallo de envio ya se ensena aparte.
+    return true;
   }
 
   async #restore(id: string, param: string, value: number): Promise<void> {

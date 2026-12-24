@@ -58,6 +58,16 @@ export interface Settings {
   feedbackMax: number;
   /** Macros (spec 063). */
   macros: Macro[];
+  /** De que se avisa (spec 102). */
+  alertFeedback: boolean;
+  alertMusicians: boolean;
+  alertLost: boolean;
+  alertClip: boolean;
+  alertSilent: boolean;
+  alertMuted: boolean;
+  /** Notificacion del sistema con la app en segundo plano, y vibracion. */
+  alertSystem: boolean;
+  alertVibrate: boolean;
   /** Efectos marcados en el catalogo, por su numero en la mesa (spec 036). */
   favoriteFx: number[];
 }
@@ -94,6 +104,14 @@ export const DEFAULT_SETTINGS: Settings = {
   feedbackMode: "propose",
   feedbackMax: 6,
   favoriteFx: [],
+  alertFeedback: true,
+  alertMusicians: true,
+  alertLost: true,
+  alertClip: true,
+  alertSilent: true,
+  alertMuted: true,
+  alertSystem: true,
+  alertVibrate: true,
 };
 
 export const CHOICES = {

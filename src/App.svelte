@@ -6,6 +6,7 @@
   import RemoteView from "./lib/components/RemoteView.svelte";
   import UpdateBanner from "./lib/components/UpdateBanner.svelte";
   import { mixerClient } from "./lib/mixer-client";
+  import { alerts } from "./lib/stores/alerts.svelte";
   import { copies } from "./lib/stores/copies.svelte";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
@@ -32,6 +33,13 @@
   $effect(() => {
     const now = mixer.connected;
     untrack(() => feedback.session(now));
+  });
+
+  // Spec 102: avisos. Ni en los moviles de los musicos ni con el dispositivo
+  // bloqueado en una escucha.
+  $effect(() => {
+    if (!mixer.connected || mixerClient.remote || settings.values.lockedBus > 0) return;
+    return untrack(() => alerts.start());
   });
 
   // Spec 063: las macros que se disparan solas.
