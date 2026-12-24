@@ -333,6 +333,10 @@ pub(crate) fn snapshot_name(id: SnapshotId) -> String {
     format!("{SNAPSHOT_PREFIX}{:02}/name", id.number())
 }
 
+pub(crate) fn snapshot_scope(id: SnapshotId) -> String {
+    format!("{SNAPSHOT_PREFIX}{:02}/scope", id.number())
+}
+
 pub(crate) fn parse_snapshot_name(addr: &str) -> Option<SnapshotId> {
     let n = addr.strip_prefix(SNAPSHOT_PREFIX)?.strip_suffix("/name")?;
     SnapshotId::new(n.parse().ok()?).ok()
@@ -492,6 +496,7 @@ mod tests {
         let id = SnapshotId::new(3).unwrap();
         assert_eq!(snapshot_name(id), "/-snap/03/name");
         assert_eq!(parse_snapshot_name("/-snap/03/name"), Some(id));
+        assert_eq!(snapshot_scope(id), "/-snap/03/scope");
         for other in [
             SNAPSHOT_INDEX,
             SNAPSHOT_NEXT_NAME,

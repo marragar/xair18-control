@@ -9,8 +9,9 @@ use xair_application::{
     Snapshot, StripLabel,
 };
 use xair_domain::{
-    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Desk, Fader, GeqBand, MeterBlock,
-    MeterFrame, MeterPoint, MixerInfo, Pan, Param, ParamBlock, ParamValue, Setting,
+    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
+    MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan, Param, ParamBlock, ParamValue, RecallScope,
+    ScopeItem, ScopePreset, Setting,
 };
 
 use crate::desk_file::CopyFile;
@@ -249,6 +250,78 @@ impl From<Snapshot> for SceneDto {
             name: snapshot.name.as_str().to_owned(),
         }
     }
+}
+
+/// Los identificadores de cada interruptor del alcance (spec 045).
+const SCOPE_ITEMS: [(ScopeItem, &str); 10] = [
+    (ScopeItem::Faders, "faders"),
+    (ScopeItem::Mutes, "mutes"),
+    (ScopeItem::Sends, "sends"),
+    (ScopeItem::Eq, "eq"),
+    (ScopeItem::Dynamics, "dynamics"),
+    (ScopeItem::Effects, "effects"),
+    (ScopeItem::Routing, "routing"),
+    (ScopeItem::Preamp, "preamp"),
+    (ScopeItem::Config, "config"),
+    (ScopeItem::Monitors, "monitors"),
+];
+
+pub fn parse_scope_item(id: &str) -> Result<ScopeItem, String> {
+    SCOPE_ITEMS
+        .iter()
+        .find(|(_, name)| *name == id)
+        .map(|(item, _)| *item)
+        .ok_or_else(|| format!("alcance desconocido: {id}"))
+}
+
+pub fn parse_scope_preset(id: &str) -> Result<ScopePreset, String> {
+    match id {
+        "all" => Ok(ScopePreset::Everything),
+        "keepmonitors" => Ok(ScopePreset::KeepMonitors),
+        "levels" => Ok(ScopePreset::LevelsOnly),
+        _ => Err(format!("atajo desconocido: {id}")),
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ScopeItemDto {
+    pub id: &'static str,
+    /// `on`, `partial` u `off`.
+    pub state: &'static str,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RecallScopeDto {
+    pub items: Vec<ScopeItemDto>,
+    /// Hay algo fuera que ningun interruptor ensena.
+    pub hidden: bool,
+}
+
+impl From<RecallScope> for RecallScopeDto {
+    fn from(scope: RecallScope) -> Self {
+        let items = SCOPE_ITEMS
+            .iter()
+            .map(|&(item, id)| ScopeItemDto {
+                id,
+                state: match scope.coverage(item) {
+                    Coverage::All => "on",
+                    Coverage::Part => "partial",
+                    Coverage::Nothing => "off",
+                },
+            })
+            .collect();
+        Self {
+            items,
+            hidden: scope.hidden_excluded(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ScopeResultDto {
+    /// La mesa ha quedado como se le ha pedido.
+    pub confirmed: bool,
+    pub scope: Option<RecallScopeDto>,
 }
 
 /// La carpeta de copias (spec 046).

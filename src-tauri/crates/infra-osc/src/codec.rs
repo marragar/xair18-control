@@ -6,7 +6,7 @@ use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
     ChannelColor, ChannelName, EffectType, Fader, Gain, InsertSlot, MixerInfo, Mute, Pan, Param,
-    ParamValue, SendTap, Setting, SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS,
+    ParamValue, RecallScope, SendTap, Setting, SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS,
     SNAPSHOT_NAME_MAX_CHARS,
 };
 
@@ -122,6 +122,20 @@ pub(crate) fn parse_snapshot_name(msg: &OscMessage) -> Result<SnapshotName, Port
 }
 
 /// `None` si la mesa da un numero que no es un hueco: no hay escena cargada.
+/// `None` si no son 59 marcas. Segun el documento, todo lo que no es `+` es no.
+pub(crate) fn parse_recall_scope(msg: &OscMessage) -> Option<RecallScope> {
+    let Some(OscType::String(text)) = msg.args.first() else {
+        return None;
+    };
+    let flags: Vec<bool> = text.chars().map(|c| c == '+').collect();
+    flags.try_into().ok().map(RecallScope::new)
+}
+
+pub(crate) fn recall_scope_arg(scope: &RecallScope) -> OscType {
+    let flag = |&on: &bool| if on { '+' } else { '-' };
+    OscType::String(scope.flags().iter().map(flag).collect())
+}
+
 pub(crate) fn parse_snapshot_index(msg: &OscMessage) -> Result<Option<SnapshotId>, PortError> {
     match msg.args.first() {
         Some(OscType::Int(v)) => Ok(u8::try_from(*v).ok().and_then(|n| SnapshotId::new(n).ok())),
@@ -511,6 +525,21 @@ mod tests {
         // Tipo equivocado o fuera de la lista.
         for arg in [OscType::Float(1.0), OscType::Int(2), OscType::Int(-1)] {
             assert!(parse_setting(Param::LowCutOn, &msg("/x", vec![arg])).is_err());
+        }
+    }
+
+    #[test]
+    fn a_recall_scope_is_59_marks() {
+        let msg = |text: &str| OscMessage {
+            addr: "/-snap/01/scope".into(),
+            args: vec![OscType::String(text.into())],
+        };
+        let text = format!("+-{}", "+".repeat(57));
+        let scope = parse_recall_scope(&msg(&text)).unwrap();
+        assert!(scope.flags()[0] && !scope.flags()[1]);
+        assert_eq!(recall_scope_arg(&scope), OscType::String(text));
+        for bad in ["", "+++", &"+".repeat(60)] {
+            assert_eq!(parse_recall_scope(&msg(bad)), None);
         }
     }
 }

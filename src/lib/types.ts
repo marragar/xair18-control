@@ -72,6 +72,33 @@ export interface Scene {
   name: string;
 }
 
+/** Que recupera una escena al cargarla (spec 045). */
+export type ScopeItemId =
+  | "faders"
+  | "mutes"
+  | "sends"
+  | "eq"
+  | "dynamics"
+  | "effects"
+  | "routing"
+  | "preamp"
+  | "config"
+  | "monitors";
+
+export type ScopePresetId = "all" | "keepmonitors" | "levels";
+
+export interface RecallScope {
+  items: { id: ScopeItemId; state: "on" | "partial" | "off" }[];
+  /** Hay algo fuera que ningun interruptor ensena. */
+  hidden: boolean;
+}
+
+export interface ScopeResult {
+  /** La mesa ha quedado como se le ha pedido. */
+  confirmed: boolean;
+  scope: RecallScope | null;
+}
+
 /** Las copias de la mesa guardadas en este dispositivo (spec 046). */
 export interface Copies {
   folder: string;

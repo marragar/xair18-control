@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, Param, ParamBlock, SendTap, Setting, SnapshotId, SnapshotName, BUSES,
+    Mute, Pan, Param, ParamBlock, RecallScope, ScopeItem, ScopePreset, SendTap, Setting,
+    SnapshotId, SnapshotName, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -776,5 +777,64 @@ impl<M: MixerPort> SetStereoLink<M> {
         }
         self.mixer.set_stereo_link(channel, linked).await?;
         Ok(())
+    }
+}
+
+/// Spec: `specs/045-alcance-recuperacion` (RF-1 y RF-5).
+#[derive(Debug)]
+pub struct GetRecallScope<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetRecallScope<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// `None` si la mesa contesta algo que no es un alcance.
+    pub async fn execute(&self, id: SnapshotId) -> Result<Option<RecallScope>, AppError> {
+        Ok(self.mixer.get_recall_scope(id).await?)
+    }
+}
+
+/// Un cambio de alcance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScopeEdit {
+    Item(ScopeItem, bool),
+    Preset(ScopePreset),
+}
+
+/// Spec: `specs/045-alcance-recuperacion` (RF-2 a RF-4).
+#[derive(Debug)]
+pub struct SetRecallScope<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetRecallScope<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve lo que se ha pedido y lo que ha quedado en la mesa.
+    pub async fn execute(
+        &self,
+        id: SnapshotId,
+        edit: ScopeEdit,
+    ) -> Result<(RecallScope, Option<RecallScope>), AppError> {
+        let wanted = match edit {
+            ScopeEdit::Preset(preset) => RecallScope::preset(preset),
+            ScopeEdit::Item(item, on) => {
+                // Solo sobre lo que hay: escribir a ciegas tocaria las demas marcas.
+                let mut scope = self
+                    .mixer
+                    .get_recall_scope(id)
+                    .await?
+                    .ok_or(AppError::InvalidInput("the mixer reports no recall scope"))?;
+                scope.set(item, on);
+                scope
+            }
+        };
+        self.mixer.set_recall_scope(id, wanted).await?;
+        Ok((wanted, self.mixer.get_recall_scope(id).await?))
     }
 }

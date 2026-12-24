@@ -6,6 +6,10 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
+  RecallScope,
+  ScopeItemId,
+  ScopePresetId,
+  ScopeResult,
   Applied,
   ChannelState,
   Copies,
@@ -181,6 +185,19 @@ export const mixerClient = {
   /** La ultima escena cargada o guardada. */
   getCurrentSnapshot(): Promise<Scene | null> {
     return invoke("get_current_snapshot");
+  },
+
+  /** `null` si la mesa no lo dice. */
+  getRecallScope(number: number): Promise<RecallScope | null> {
+    return invoke("get_recall_scope", { number });
+  },
+
+  setRecallScope(number: number, item: ScopeItemId, on: boolean): Promise<ScopeResult> {
+    return invoke("set_recall_scope", { number, item, on });
+  },
+
+  applyScopePreset(number: number, preset: ScopePresetId): Promise<ScopeResult> {
+    return invoke("apply_scope_preset", { number, preset });
   },
 
   loadSnapshot(number: number): Promise<void> {

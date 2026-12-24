@@ -1,7 +1,14 @@
 // Escenas de la mesa (spec 043).
 
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
-import type { MixerEvent, Scene } from "../types";
+import type {
+  MixerEvent,
+  RecallScope,
+  Scene,
+  ScopeItemId,
+  ScopePresetId,
+  ScopeResult,
+} from "../types";
 import { history } from "./history.svelte";
 import { mixer } from "./mixer.svelte";
 import { params } from "./params.svelte";
@@ -11,7 +18,7 @@ const SETTLE_MS = 300;
 /** Las respuestas a nuestras consultas y lo que hacemos llegan tambien como avisos. */
 const ECHO_MS = 1000;
 
-type Work = "list" | "load" | "save" | "rename" | "delete" | "backup" | "restore";
+type Work = "list" | "load" | "save" | "rename" | "delete" | "scope" | "backup" | "restore";
 
 class ScenesStore {
   /** Avisos para la spec 085: mesa nueva, y mesa igual que una escena. */
@@ -24,6 +31,9 @@ class ScenesStore {
   /** Hueco que se ve en "Escenas". */
   selected = $state(1);
   busy = $state<Work | null>(null);
+  /** Que recupera la escena que se mira (spec 045). `value` null: la mesa no lo
+   * dice. */
+  scope = $state.raw<{ number: number; value: RecallScope | null } | null>(null);
   #asked = -ECHO_MS;
   #listening: Promise<UnlistenFn> | null = null;
 
@@ -32,6 +42,7 @@ class ScenesStore {
     this.#listening ??= mixerClient.onMixerEvent((e) => void this.#apply(e));
     this.current = null;
     this.list = null;
+    this.scope = null;
     // Tambien al volver a la misma mesa: puede haber cambiado entretanto.
     params.reset();
     this.onEnter();
@@ -73,6 +84,7 @@ class ScenesStore {
       this.#rename(number, saved);
       this.current = { number, name: saved };
       if (saved === name) this.onSettled(this.current);
+      if (this.selected === number) void this.readScope(number);
       if (saved !== name) {
         mixer.error = `La mesa no confirma que haya guardado la escena ${number}. Compruébalo.`;
       }
@@ -98,6 +110,32 @@ class ScenesStore {
       this.#rename(number, left);
       if (left) mixer.error = `La mesa no confirma que haya borrado la escena ${number}.`;
       else if (this.current?.number === number) this.current = null;
+    });
+  }
+
+  async readScope(number: number): Promise<void> {
+    const session = mixer.connected;
+    this.scope = null;
+    // Sin alcance se puede usar la escena igual.
+    const value = await mixerClient.getRecallScope(number).catch(() => null);
+    if (mixer.connected === session && this.selected === number) this.scope = { number, value };
+  }
+
+  async setScope(number: number, item: ScopeItemId, on: boolean): Promise<void> {
+    await this.#editScope(number, () => mixerClient.setRecallScope(number, item, on));
+  }
+
+  async presetScope(number: number, preset: ScopePresetId): Promise<void> {
+    await this.#editScope(number, () => mixerClient.applyScopePreset(number, preset));
+  }
+
+  async #editScope(number: number, edit: () => Promise<ScopeResult>): Promise<void> {
+    await this.work("scope", async () => {
+      const { confirmed, scope } = await edit();
+      if (this.selected === number) this.scope = { number, value: scope };
+      if (!confirmed) {
+        mixer.error = `La mesa no confirma lo que recupera la escena ${number}. Compruébalo.`;
+      }
     });
   }
 

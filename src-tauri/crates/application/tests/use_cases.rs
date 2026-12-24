@@ -8,14 +8,16 @@ use std::time::Duration;
 
 use xair_application::{
     AppError, ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer,
-    GetChannelState, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips,
-    LoadSnapshot, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
-    RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
-    SetGain, SetParam, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
+    GetChannelState, GetCurrentSnapshot, GetParams, GetRecallScope, GetSends, GetSnapshots,
+    GetStrips, LoadSnapshot, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
+    RenameSnapshot, SaveSnapshot, ScopeEdit, SetChannelColor, SetChannelFader, SetChannelName,
+    SetChannelPan, SetGain, SetParam, SetPhantom, SetRecallScope, SetSendLevel, SetSendTap,
+    SetSolo, ToggleMute, WatchMeters,
 };
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MeterLevel,
-    MixerInfo, Mute, Pan, Param, ParamBlock, SendTap, Setting, SnapshotId, SnapshotName,
+    MixerInfo, Mute, Pan, Param, ParamBlock, RecallScope, ScopeItem, ScopePreset, SendTap, Setting,
+    SnapshotId, SnapshotName,
 };
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
@@ -518,4 +520,26 @@ async fn snapshots_are_renamed_and_deleted() {
     assert_eq!(rename.execute(id, name("Bis")).await, Ok(name("Bis")));
     let deleted = DeleteSnapshot::new(mixer).execute(id).await;
     assert_eq!(deleted, Ok(name("")));
+}
+
+#[tokio::test]
+async fn the_recall_scope_is_changed_item_by_item_or_by_preset() {
+    let mixer = Arc::new(FakeMixer::new());
+    let id = SnapshotId::new(2).unwrap();
+    let set = SetRecallScope::new(Arc::clone(&mixer));
+    let off = ScopeEdit::Item(ScopeItem::Mutes, false);
+    let (wanted, left) = set.execute(id, off).await.unwrap();
+    assert_eq!(left, Some(wanted));
+    let mut expected = RecallScope::preset(ScopePreset::Everything);
+    expected.set(ScopeItem::Mutes, false);
+    assert_eq!(wanted, expected);
+    let get = GetRecallScope::new(mixer);
+    assert_eq!(get.execute(id).await, Ok(Some(expected)));
+    // El de al lado no cambia.
+    let other = get.execute(SnapshotId::new(3).unwrap()).await.unwrap();
+    assert_eq!(other, Some(RecallScope::preset(ScopePreset::Everything)));
+
+    let preset = ScopeEdit::Preset(ScopePreset::LevelsOnly);
+    let (_, left) = set.execute(id, preset).await.unwrap();
+    assert_eq!(left, Some(RecallScope::preset(ScopePreset::LevelsOnly)));
 }

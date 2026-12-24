@@ -2,6 +2,7 @@
   // Specs 043 y 044: las escenas que guarda la mesa.
   import { onMount } from "svelte";
   import CopiesCard from "./CopiesCard.svelte";
+  import ScopeCard from "./ScopeCard.svelte";
   import { nav } from "../stores/nav.svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { settings } from "../stores/settings.svelte";
@@ -20,6 +21,12 @@
   const scene = $derived(scenes.list?.find((s) => s.number === scenes.selected));
   const used = $derived(!!scene?.name.trim());
   const name = $derived((typed ?? scene?.name ?? "").trim());
+  /** Si la mesa dice que no lo recupera todo. */
+  const partial = $derived(
+    scenes.scope?.number === scenes.selected &&
+      !!scenes.scope.value &&
+      (scenes.scope.value.hidden || scenes.scope.value.items.some((item) => item.state !== "on")),
+  );
 
   function select(number: number): void {
     scenes.selected = number;
@@ -70,7 +77,12 @@
 
         {#if asking === "load"}
           <div class="ask" role="alertdialog" aria-label="Confirmar la carga">
-            <p>Toda la mesa pasará a estar como en «{scene.name}». Lo que suena ahora se pierde si no está guardado.</p>
+            <p>
+              {partial
+                ? `Cambiará solo lo que «${scene.name}» tiene marcado en «Qué recupera al cargar».`
+                : `Toda la mesa pasará a estar como en «${scene.name}».`}
+              Lo que cambie se pierde si no está guardado.
+            </p>
             <div class="buttons">
               <button class="danger" onclick={load}>Cargar</button>
               <button onclick={() => (asking = null)}>No</button>
@@ -131,6 +143,11 @@
           </button>
         {/if}
       </div>
+    {/if}
+    {#if scene && used}
+      {#key scene.number}
+        <ScopeCard number={scene.number} />
+      {/key}
     {/if}
     <CopiesCard />
   </div>
