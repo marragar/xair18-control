@@ -12,16 +12,19 @@ pub enum OutputKind {
     Main,
     /// Los 16 canales Ultranet (P16) de monitores personales.
     P16,
+    /// Los 18 envios al ordenador.
+    Usb,
 }
 
 impl OutputKind {
-    pub const ALL: [Self; 3] = [Self::Aux, Self::Main, Self::P16];
+    pub const ALL: [Self; 4] = [Self::Aux, Self::Main, Self::P16, Self::Usb];
 
     pub const fn count(self) -> u8 {
         match self {
             Self::Aux => 6,
             Self::Main => 1,
             Self::P16 => 16,
+            Self::Usb => 18,
         }
     }
 
@@ -33,6 +36,8 @@ impl OutputKind {
             Self::Aux | Self::P16 => 56,
             // LR, monitor y los 9 pares USB.
             Self::Main => 11,
+            // Lo mismo que una aux menos los USB.
+            Self::Usb => 38,
         }
     }
 }
@@ -103,5 +108,8 @@ mod tests {
         let aux = Output::new(OutputKind::Aux, 6).unwrap();
         assert!(Route::new(aux, 55).is_ok());
         assert_eq!(Route::new(aux, 56), Err(DomainError::SourceOutOfRange(56)));
+        // Al ordenador no se le puede devolver lo que manda.
+        let usb = Output::new(OutputKind::Usb, 18).unwrap();
+        assert!(Route::new(usb, 38).is_err());
     }
 }
