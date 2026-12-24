@@ -10,9 +10,10 @@ use xair_application::{
     StripLabel, SurroundState, Touched,
 };
 use xair_domain::{
-    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
-    Howl, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind, Pan, Param, ParamBlock,
-    ParamValue, RecallScope, RoomProposal, Route, ScopeItem, ScopePreset, Setting,
+    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader,
+    GainAdvice, GeqBand, Howl, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind,
+    Pan, Param, ParamBlock, ParamValue, RecallScope, RoomProposal, Route, ScopeItem, ScopePreset,
+    Setting,
 };
 
 use crate::desk_file::CopyFile;
@@ -625,6 +626,35 @@ pub struct BusLevelDto {
     pub bus: u8,
     pub level: f32,
     pub db: Option<f32>,
+}
+
+/// Spec 078: el pico de un canal y la ganancia con la que se ha medido.
+#[derive(Debug, Clone, Deserialize)]
+pub struct GainReadingDto {
+    pub id: String,
+    pub peak: f32,
+    pub gain: f32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GainAdviceDto {
+    pub id: String,
+    /// `silent`, `fine`, `change` o `limit`.
+    pub kind: &'static str,
+    /// dB que hay que sumar; 0 si no es `change`.
+    pub delta: f32,
+}
+
+impl GainAdviceDto {
+    pub fn new(id: String, advice: GainAdvice) -> Self {
+        let (kind, delta) = match advice {
+            GainAdvice::NoSignal => ("silent", 0.0),
+            GainAdvice::Fine => ("fine", 0.0),
+            GainAdvice::Change(delta) => ("change", delta),
+            GainAdvice::AtLimit => ("limit", 0.0),
+        };
+        Self { id, kind, delta }
+    }
 }
 
 /// Resultado de "Mas de mi".

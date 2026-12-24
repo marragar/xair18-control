@@ -377,3 +377,17 @@ export interface BusLevel {
   level: number;
   db: number | null;
 }
+
+/** Spec 078. */
+export interface GainReading {
+  id: string;
+  /** dB del pico medido con `gain`. */
+  peak: number;
+  gain: number;
+}
+
+export interface GainAdvice {
+  id: string;
+  kind: "silent" | "fine" | "change" | "limit";
+  delta: number;
+}

@@ -31,7 +31,7 @@ pub use effect::{EffectType, FxParam, ParamValue, EFFECT_TYPES};
 pub use error::DomainError;
 pub use fader::Fader;
 pub use feedback::{rta_frequency, FeedbackDetector, Howl};
-pub use gain::Gain;
+pub use gain::{Gain, GainAdvice};
 pub use meter::{MeterBlock, MeterFrame, MeterLevel, MeterPoint, MeterReading};
 pub use mixer::MixerInfo;
 pub use mute::Mute;

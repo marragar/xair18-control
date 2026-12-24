@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Ganancias guiadas** (spec 078): la app toma el pico de cada entrada de `/meters/1`; falta ver si se mide antes del mute y de la puerta ([medidores](/protocol/meters.md)).
 * **Surround** (spec 066): la app escribe el paneo de envio en el bus impar de una pareja enlazada y el mismo nivel en los dos, sin probar ([procesado](/protocol/channel-processing.md)).
 * **Envios USB** (spec 057): la app lee y escribe `usb/NN/src`, sin probar ([routing](/protocol/routing.md)).
 * **Ultranet** (spec 056): la app lee y escribe `p16/NN/src`, sin probar ([routing](/protocol/routing.md)).

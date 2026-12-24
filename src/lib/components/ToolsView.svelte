@@ -9,6 +9,7 @@
   import DifferencesCard from "./DifferencesCard.svelte";
   import FeedbackCard from "./FeedbackCard.svelte";
   import GainAssistCard from "./GainAssistCard.svelte";
+  import GainGuideCard from "./GainGuideCard.svelte";
   import JournalCard from "./JournalCard.svelte";
   import MacrosCard from "./MacrosCard.svelte";
   import SurroundCard from "./SurroundCard.svelte";
@@ -20,6 +21,7 @@
       title: "Sonido",
       tools: [
         { id: "feedback", label: "Detector de acoples" },
+        { id: "gains", label: "Ganancias guiadas" },
         { id: "autoeq", label: "Auto EQ de sala" },
       ],
     },
@@ -66,6 +68,8 @@
   <div class="panel">
     {#if nav.tool === "feedback"}
       <FeedbackCard />
+    {:else if nav.tool === "gains"}
+      <GainGuideCard />
     {:else if nav.tool === "autoeq"}
       <AutoEqCard />
     {:else if nav.tool === "copy"}
