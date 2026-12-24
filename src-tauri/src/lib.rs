@@ -93,6 +93,8 @@ pub fn run() {
             commands::set_effect,
             commands::get_effect_params,
             commands::set_effect_param,
+            commands::get_routes,
+            commands::set_route,
             commands::set_stereo_link,
             commands::get_inserts,
             commands::set_insert_slot,

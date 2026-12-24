@@ -24,6 +24,8 @@ import type {
   MeterBlock,
   Meters,
   MixerEvent,
+  OutputKind,
+  Route,
   MixerInfo,
   Nudge,
   ParamBlock,
@@ -314,6 +316,15 @@ export const mixerClient = {
 
   setInsertOn(id: string, on: boolean): Promise<void> {
     return invoke("set_insert_on", { id, on });
+  },
+
+  /** Lo que sale por las salidas de un tipo (specs 055 a 057). */
+  getRoutes(kind: OutputKind): Promise<Route[]> {
+    return invoke("get_routes", { kind });
+  },
+
+  setRoute(kind: OutputKind, number: number, source: number): Promise<Route> {
+    return invoke("set_route", { kind, number, source });
   },
 
   /** Enlaza o suelta la pareja estereo de una entrada o un bus. */

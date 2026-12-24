@@ -11,16 +11,16 @@ use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
 use xair_application::{Grant, ScopeEdit, Touched};
-use xair_domain::{BusId, Fader, FxId, Setting, SnapshotId, SnapshotName};
+use xair_domain::{BusId, Fader, FxId, Output, Route, Setting, SnapshotId, SnapshotName};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
-    finite_db, parse_block, parse_bus, parse_param, parse_param_block, parse_scope_item,
-    parse_scope_preset, parse_source, parse_strip, strip_id, AppliedDto, ChannelStateDto,
-    CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto, FxParamDto, FxSendDto,
-    InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
-    RecallScopeDto, RecordDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
+    finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
+    parse_scope_item, parse_scope_preset, parse_source, parse_strip, strip_id, AppliedDto,
+    ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto, FxParamDto,
+    FxSendDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
+    RecallScopeDto, RecordDto, RouteDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -739,6 +739,30 @@ pub async fn set_insert_on(state: State<'_, AppState>, id: String, on: bool) -> 
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
     session.inserts.set_on(channel, on).await.map_err(msg)
+}
+
+/// Spec 055. `kind`: `aux` o `main`.
+#[tauri::command]
+pub async fn get_routes(state: State<'_, AppState>, kind: String) -> CmdResult<Vec<RouteDto>> {
+    let session = state.session().await?;
+    let kind = parse_output_kind(&kind)?;
+    let routes = session.get_routes.execute(kind).await.map_err(msg)?;
+    Ok(routes.into_iter().map(RouteDto::from).collect())
+}
+
+/// Spec 055. `source` es el indice en la lista de ese tipo de salida.
+#[tauri::command]
+pub async fn set_route(
+    state: State<'_, AppState>,
+    kind: String,
+    number: u8,
+    source: u8,
+) -> CmdResult<RouteDto> {
+    let session = state.session().await?;
+    let output = Output::new(parse_output_kind(&kind)?, number).map_err(msg)?;
+    let route = Route::new(output, source).map_err(msg)?;
+    session.set_route.execute(route).await.map_err(msg)?;
+    Ok(route.into())
 }
 
 /// Spec 058.

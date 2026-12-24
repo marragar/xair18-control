@@ -6,8 +6,8 @@ use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
     ChannelColor, ChannelName, EffectType, Fader, Gain, InsertSlot, MixerInfo, Mute, Pan, Param,
-    ParamValue, RecallScope, SendTap, Setting, SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS,
-    SNAPSHOT_NAME_MAX_CHARS,
+    ParamValue, RecallScope, Route, SendTap, Setting, SnapshotId, SnapshotName,
+    CHANNEL_NAME_MAX_CHARS, SNAPSHOT_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -316,6 +316,12 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         return parse_snapshot_name(msg)
             .ok()
             .map(|name| MixerEvent::SnapshotRenamed { id, name });
+    }
+    if let Some(output) = address::parse_route(&msg.addr) {
+        return parse_source(msg)
+            .ok()
+            .and_then(|source| Route::new(output, source).ok())
+            .map(|route| MixerEvent::RouteChanged { route });
     }
     if let Some(channel) = address::parse_stereo_link(&msg.addr) {
         return parse_switch(msg)

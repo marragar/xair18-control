@@ -20,8 +20,8 @@ use tokio::time::Instant;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, RecallScope,
-    SendTap, Setting, SnapshotId, SnapshotName,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Output, Pan, Param, ParamValue,
+    RecallScope, Route, SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 use crate::address::{self, ChannelParam};
@@ -363,6 +363,18 @@ impl MixerPort for OscMixer {
                 .await?;
         }
         Ok(())
+    }
+
+    async fn set_route(&self, route: Route) -> Result<(), PortError> {
+        let addr = address::route(route.output());
+        let source = OscType::Int(route.source().into());
+        self.send(&addr, vec![source]).await
+    }
+
+    async fn get_route(&self, output: Output) -> Result<Route, PortError> {
+        let addr = address::route(output);
+        let source = codec::parse_source(&self.query(&addr).await?)?;
+        Route::new(output, source).map_err(|e| PortError::Protocol(e.to_string()))
     }
 
     async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {

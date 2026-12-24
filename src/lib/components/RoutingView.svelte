@@ -1,12 +1,14 @@
 <script lang="ts">
-  // De donde entra y a donde sale cada senal (specs 054 y 058).
+  // De donde entra y a donde sale cada senal (specs 054, 055 y 058).
   import { nav, type RouteTab } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import RoutingInputs from "./RoutingInputs.svelte";
+  import RoutingOutputs from "./RoutingOutputs.svelte";
   import StereoLinks from "./StereoLinks.svelte";
 
   const TABS: { id: RouteTab; title: string; note: string }[] = [
     { id: "inputs", title: "Entradas", note: "Elige si cada canal escucha su conector o el ordenador." },
+    { id: "outputs", title: "Salidas aux y LR", note: "Qué mezcla sale por cada conector." },
     { id: "links", title: "Enlaces estéreo", note: "Dos tiras vecinas que se mueven como una." },
   ];
   const tab = $derived(TABS.find((t) => t.id === nav.route) ?? TABS[0]);
@@ -24,6 +26,8 @@
   <p class="muted-text">{tab.note}</p>
   {#if tab.id === "inputs"}
     <RoutingInputs />
+  {:else if tab.id === "outputs"}
+    <RoutingOutputs outputs={[{ kind: "aux", count: 6 }, { kind: "main", count: 1 }]} />
   {:else}
     <StereoLinks />
   {/if}

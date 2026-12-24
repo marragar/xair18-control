@@ -222,6 +222,7 @@ export type MixerEvent =
   | { kind: "color"; id: string; color: number }
   | { kind: "pan"; id: string; pan: number }
   | { kind: "solo"; id: string; on: boolean }
+  | ({ kind: "route" } & Route)
   | { kind: "link"; id: string; linked: boolean }
   | { kind: "gain"; id: string; gain: number }
   | { kind: "phantom"; id: string; on: boolean }
@@ -260,4 +261,14 @@ export interface UpdateStatus {
   current: string;
   enabled: boolean;
   available: string | null;
+}
+
+/** Tipo de salida a la que se le elige que sale por ella (specs 055 a 057). */
+export type OutputKind = "aux" | "main";
+
+/** `source` es el indice en la lista de ese tipo de salida. */
+export interface Route {
+  output: OutputKind;
+  number: number;
+  source: number;
 }

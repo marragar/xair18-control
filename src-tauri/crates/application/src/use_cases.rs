@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, Param, ParamBlock, RecallScope, ScopeItem, ScopePreset, SendTap, Setting,
-    SnapshotId, SnapshotName, BUSES,
+    Mute, Output, OutputKind, Pan, Param, ParamBlock, RecallScope, Route, ScopeItem, ScopePreset,
+    SendTap, Setting, SnapshotId, SnapshotName, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -776,6 +776,61 @@ impl<M: MixerPort> SetStereoLink<M> {
             return Err(AppError::InvalidInput("this strip has no stereo pair"));
         }
         self.mixer.set_stereo_link(channel, linked).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/055-salidas`. Lo que sale por las salidas de un tipo.
+#[derive(Debug)]
+pub struct GetRoutes<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetRoutes<M> {
+    /// Como en [`GetParams`]: cada falta cuesta mas de un segundo.
+    const MAX_MISSING: usize = 2;
+
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Las que la mesa no conteste se omiten. Si no contesta a ninguna, es un
+    /// error.
+    pub async fn execute(&self, kind: OutputKind) -> Result<Vec<Route>, AppError> {
+        let mut out = Vec::new();
+        let mut missing = 0;
+        for output in Output::all(kind) {
+            match self.mixer.get_route(output).await {
+                Ok(route) => out.push(route),
+                Err(PortError::Timeout) => {
+                    missing += 1;
+                    if missing >= Self::MAX_MISSING {
+                        break;
+                    }
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        if out.is_empty() && missing > 0 {
+            return Err(PortError::Timeout.into());
+        }
+        Ok(out)
+    }
+}
+
+/// Spec: `specs/055-salidas`.
+#[derive(Debug)]
+pub struct SetRoute<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetRoute<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, route: Route) -> Result<(), AppError> {
+        self.mixer.set_route(route).await?;
         Ok(())
     }
 }

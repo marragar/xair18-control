@@ -662,6 +662,8 @@ class MixerStore {
       if (send) send.tap = event.tap;
       return;
     }
+    // Las salidas las lleva su propio store.
+    if (event.kind === "route") return;
     const ch = this.strip(event.id);
     if (!ch) return;
     switch (event.kind) {
