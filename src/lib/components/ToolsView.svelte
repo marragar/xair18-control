@@ -3,6 +3,7 @@
   // (spec 081), tempo para el delay (spec 082), que ha cambiado desde la escena
   // (spec 085), copias y registro (spec 086) y GainAssist (spec 059).
   import AutoEqCard from "./AutoEqCard.svelte";
+  import AutomixCard from "./AutomixCard.svelte";
   import ClashCard from "./ClashCard.svelte";
   import ConcertList from "./ConcertList.svelte";
   import CopiesCard from "./CopiesCard.svelte";
@@ -32,6 +33,7 @@
       tools: [
         { id: "copy", label: "Copiar y enlazar escuchas" },
         { id: "gainassist", label: "GainAssist" },
+        { id: "automix", label: "Automezcla de voces" },
         { id: "surround", label: "Panorama surround" },
       ],
     },
@@ -80,6 +82,8 @@
       <CopyMixes />
     {:else if nav.tool === "gainassist"}
       <GainAssistCard />
+    {:else if nav.tool === "automix"}
+      <AutomixCard />
     {:else if nav.tool === "surround"}
       <SurroundCard />
     {:else if nav.tool === "concert"}

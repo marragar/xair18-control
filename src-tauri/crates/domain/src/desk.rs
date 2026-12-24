@@ -210,7 +210,7 @@ mod tests {
         for channel in ChannelId::strips() {
             assert_eq!(Control::all(channel).first(), Some(&Control::Fader));
         }
-        assert_eq!(Control::all(ChannelId::input(1).unwrap()).len(), 69);
+        assert_eq!(Control::all(ChannelId::input(1).unwrap()).len(), 71);
         assert!(!Control::all(ChannelId::main()).contains(&Control::Gain));
     }
 

@@ -32,6 +32,7 @@ fn steps(addr: &str) -> f32 {
         "hpf" | "hold" | "release" => 101.0,
         "fader" => 1024.0,
         "g" => 121.0,
+        "weight" => 49.0,
         _ => 161.0,
     }
 }
@@ -43,7 +44,7 @@ fn initial(addr: &str) -> OscType {
         // La entrada 1 usa la fuente 0, y asi todas.
         "insrc" => OscType::Int(addr[4..6].parse::<i32>().unwrap() - 1),
         "on" | "hpon" | "invert" | "phantom" | "color" | "tap" | "mode" | "keysrc" | "type"
-        | "det" | "env" | "ratio" | "auto" | "rtnsw" => OscType::Int(0),
+        | "det" | "env" | "ratio" | "auto" | "rtnsw" | "group" | "X" => OscType::Int(0),
         _ => OscType::Float(0.5),
     }
 }

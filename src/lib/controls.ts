@@ -58,6 +58,9 @@ const PARAMS: Record<string, [string, Format]> = {
   "comp.mix": ["Compresor: mezcla", "%"],
   "eq.on": ["EQ", "switch"],
   "eq.mode": ["EQ: cuál actúa", EQ_MODES],
+  "automix.on": ["Automezcla", "switch"],
+  "automix.group": ["Automezcla: grupo", ["Fuera", "X", "Y"]],
+  "automix.weight": ["Automezcla: prioridad", "+dB"],
 };
 
 function paramInfo(param: string): [string, Format] {

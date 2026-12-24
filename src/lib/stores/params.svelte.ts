@@ -18,6 +18,7 @@ const BLOCK_NAMES: Record<string, string> = {
   comp: "compresor",
   eq: "EQ",
   geq: "EQ gráfico",
+  automix: "automezcla",
 };
 
 function keyOf(id: string, param: string): string {

@@ -236,14 +236,27 @@ const fn param_suffix(param: Param) -> &'static str {
         },
         Param::EqMode => "/eq/mode",
         Param::GeqGain(band) => GEQ_SUFFIXES[(band.number() - 1) as usize],
+        Param::AutomixGroup => "/automix/group",
+        Param::AutomixWeight => "/automix/weight",
+        // No cuelga de ninguna tira: ver `param`.
+        Param::AutomixOn => AUTOMIX_ON,
     }
 }
 
+/// El interruptor del grupo X. La app lo trata como un parametro del LR.
+const AUTOMIX_ON: &str = "/config/amixenable/X";
+
 pub(crate) fn param(channel: ChannelId, param: Param) -> String {
+    if param == Param::AutomixOn {
+        return AUTOMIX_ON.to_owned();
+    }
     format!("{}{}", prefix(channel), param_suffix(param))
 }
 
 pub(crate) fn parse_param(addr: &str) -> Option<(ChannelId, Param)> {
+    if addr == AUTOMIX_ON {
+        return Some((ChannelId::main(), Param::AutomixOn));
+    }
     // "/ch/01/preamp/hpf": la tira son los dos primeros tramos, salvo en el LR.
     let segments = if addr.starts_with("/lr/") { 1 } else { 2 };
     let end = addr.match_indices('/').nth(segments)?.0;
@@ -525,6 +538,8 @@ mod tests {
         let low = Param::GeqGain(GeqBand::all().next().unwrap());
         assert_eq!(param(main, low), "/lr/geq/20");
         assert_eq!(param(main, Param::EqMode), "/lr/eq/mode");
+        assert_eq!(param(main, Param::AutomixOn), "/config/amixenable/X");
+        assert_eq!(param(ch, Param::AutomixWeight), "/ch/03/automix/weight");
         let bus = ChannelId::bus(1).unwrap();
         assert_eq!(parse_param("/bus/1/geq/31.5").map(|(c, _)| c), Some(bus));
         assert_eq!(parse_param("/ch/03/geq/20"), None);

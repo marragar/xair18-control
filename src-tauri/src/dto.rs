@@ -155,6 +155,7 @@ pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
         "comp" => Ok(ParamBlock::Comp),
         "eq" => Ok(ParamBlock::Eq),
         "geq" => Ok(ParamBlock::Geq),
+        "automix" => Ok(ParamBlock::Automix),
         _ => Err(format!("bloque de parametros desconocido: {id}")),
     }
 }
@@ -271,6 +272,9 @@ pub fn param_id(param: Param) -> &'static str {
         },
         Param::EqMode => "eq.mode",
         Param::GeqGain(band) => GEQ_IDS[(band.number() - 1) as usize],
+        Param::AutomixOn => "automix.on",
+        Param::AutomixGroup => "automix.group",
+        Param::AutomixWeight => "automix.weight",
     }
 }
 
@@ -452,6 +456,7 @@ fn block_name(block: ParamBlock) -> &'static str {
         ParamBlock::Comp => "comp",
         ParamBlock::Eq => "eq",
         ParamBlock::Geq => "geq",
+        ParamBlock::Automix => "automix",
     }
 }
 

@@ -1,4 +1,4 @@
-//! Parametros de procesado de una tira (specs 022 a 026): cuales hay, en que
+//! Parametros de procesado de una tira (specs 022 a 026 y 080): cuales hay, en que
 //! rango y con que escala. Ver `docs/knowledge/protocol/channel-processing.md`
 //! y `docs/adr/0007-parametros-genericos.md`.
 
@@ -82,6 +82,9 @@ pub enum ParamBlock {
     Eq,
     /// Ecualizador grafico de buses y LR.
     Geq,
+    /// Mezclador automatico de la mesa (spec 080): cada entrada y, en el LR,
+    /// el interruptor general.
+    Automix,
 }
 
 /// Banda del EQ parametrico: 1 a 6. Las entradas y los retornos tienen las cuatro
@@ -198,6 +201,12 @@ pub enum Param {
     EqMode,
     /// dB.
     GeqGain(GeqBand),
+    /// Si el automix del grupo X actua. Es de la mesa: va con el LR.
+    AutomixOn,
+    /// 0 fuera, 1 grupo X, 2 grupo Y.
+    AutomixGroup,
+    /// dB de prioridad.
+    AutomixWeight,
 }
 
 /// Fuentes de key: la propia tira, los canales y los buses.
@@ -224,7 +233,8 @@ impl Param {
             | Self::CompOn
             | Self::CompAuto
             | Self::CompFilterOn
-            | Self::EqOn => Scale::Switch,
+            | Self::EqOn
+            | Self::AutomixOn => Scale::Switch,
             Self::LowCutFrequency => Scale::Log {
                 from: 20.0,
                 to: 400.0,
@@ -258,7 +268,8 @@ impl Param {
             Self::CompMix => linear(0.0, 100.0, 5.0),
             Self::EqType(_) => Scale::Choice { count: 6 },
             Self::EqGain(_) => linear(-15.0, 15.0, 0.25),
-            Self::EqMode => Scale::Choice { count: 3 },
+            Self::EqMode | Self::AutomixGroup => Scale::Choice { count: 3 },
+            Self::AutomixWeight => linear(-12.0, 12.0, 0.5),
             Self::GeqGain(_) => linear(-15.0, 15.0, 0.5),
             // Al reves: en la posicion 0 esta el mas estrecho.
             Self::EqQ(_) => Scale::Log {
@@ -311,9 +322,18 @@ impl Param {
             (ParamBlock::Geq, ChannelKind::Bus(_) | ChannelKind::Main) => {
                 GeqBand::all().map(Self::GeqGain).collect()
             }
-            (ParamBlock::Preamp | ParamBlock::Gate | ParamBlock::Comp | ParamBlock::Geq, _) => {
-                Vec::new()
+            (ParamBlock::Automix, ChannelKind::Input(_)) => {
+                vec![Self::AutomixGroup, Self::AutomixWeight]
             }
+            (ParamBlock::Automix, ChannelKind::Main) => vec![Self::AutomixOn],
+            (
+                ParamBlock::Preamp
+                | ParamBlock::Gate
+                | ParamBlock::Comp
+                | ParamBlock::Geq
+                | ParamBlock::Automix,
+                _,
+            ) => Vec::new(),
         }
     }
 
@@ -361,7 +381,14 @@ impl Param {
 }
 
 impl ParamBlock {
-    pub const ALL: [Self; 5] = [Self::Preamp, Self::Gate, Self::Comp, Self::Eq, Self::Geq];
+    pub const ALL: [Self; 6] = [
+        Self::Preamp,
+        Self::Gate,
+        Self::Comp,
+        Self::Eq,
+        Self::Geq,
+        Self::Automix,
+    ];
 }
 
 /// Un parametro con un valor valido, en su unidad (dB, Hz, ms, indice...).
@@ -498,6 +525,18 @@ mod tests {
             |channel| Param::in_block(channel, ParamBlock::Comp).contains(&Param::CompKeySource);
         assert!(has_key(ChannelId::bus(6).unwrap()));
         assert!(!has_key(ChannelId::main()));
+    }
+
+    #[test]
+    fn automix_is_set_per_input_and_switched_on_the_main() {
+        let of = |channel| Param::in_block(channel, ParamBlock::Automix);
+        assert_eq!(
+            of(ChannelId::input(16).unwrap()),
+            [Param::AutomixGroup, Param::AutomixWeight]
+        );
+        assert_eq!(of(ChannelId::main()), [Param::AutomixOn]);
+        assert!(of(ChannelId::bus(1).unwrap()).is_empty());
+        assert_eq!(value(Param::AutomixWeight, 0.5), 0.0);
     }
 
     #[test]
