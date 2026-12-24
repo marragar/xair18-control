@@ -289,6 +289,10 @@ impl<M: MixerPort> MixerPort for Observed<M> {
         self.inner.watch_meters(blocks).await
     }
 
+    async fn set_analyzer(&self, channel: ChannelId) -> Result<(), PortError> {
+        self.inner.set_analyzer(channel).await
+    }
+
     async fn next_meters(&self) -> Result<MeterFrame, PortError> {
         self.inner.next_meters().await
     }

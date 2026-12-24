@@ -284,6 +284,14 @@ pub async fn watch_meters(state: State<'_, AppState>, blocks: Vec<String>) -> Cm
     session.watch_meters.execute(blocks).await.map_err(msg)
 }
 
+/// Spec 075. La tira que analiza el espectro.
+#[tauri::command]
+pub async fn set_analyzer(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.analyze_strip.execute(channel).await.map_err(msg)
+}
+
 /// Spec 022. Los parametros de un bloque de la tira.
 #[tauri::command]
 pub async fn get_params(

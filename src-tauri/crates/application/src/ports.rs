@@ -405,6 +405,13 @@ pub trait MixerPort: Send + Sync {
         blocks: Vec<MeterBlock>,
     ) -> impl Future<Output = Result<(), PortError>> + Send;
 
+    /// Que tira analiza el espectro ([`MeterBlock::Rta`]). La mesa analiza una
+    /// sola senal a la vez.
+    fn set_analyzer(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
     /// Espera la siguiente lectura de un bloque pedido. Si se consumen despacio
     /// se pierden las mas antiguas.
     fn next_meters(&self) -> impl Future<Output = Result<MeterFrame, PortError>> + Send;
