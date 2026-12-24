@@ -36,7 +36,11 @@ fn every_effect_description_matches_its_algorithm() {
             }
         }
     }
-    assert!(!seen.is_empty());
+    assert_eq!(
+        seen.len(),
+        usize::from(EFFECT_TYPES),
+        "falta algun algoritmo"
+    );
 }
 
 #[test]
