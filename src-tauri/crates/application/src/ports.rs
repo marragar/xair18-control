@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, RecallScope,
-    SendTap, Setting, SnapshotId, SnapshotName,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Output, Pan, Param, ParamValue,
+    RecallScope, Route, SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -77,6 +77,10 @@ pub enum MixerEvent {
     StereoLinkChanged {
         channel: ChannelId,
         linked: bool,
+    },
+    /// Ha cambiado lo que sale por una salida.
+    RouteChanged {
+        route: Route,
     },
     GainChanged {
         channel: ChannelId,
@@ -199,6 +203,11 @@ pub trait MixerPort: Send + Sync {
     /// Quita todos los solos de la mesa, tambien los de tiras que la app no
     /// muestra.
     fn clear_solos(&self) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Pone en una salida la senal que dice `route`.
+    fn set_route(&self, route: Route) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_route(&self, output: Output) -> impl Future<Output = Result<Route, PortError>> + Send;
 
     /// Enlaza o suelta la pareja estereo de `channel`.
     fn set_stereo_link(

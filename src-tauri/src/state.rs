@@ -11,11 +11,11 @@ use tokio::task::JoinHandle;
 use xair_application::{
     AnalyzeStrip, AppError, ApplyDesk, Author, ClearSolos, CompareDesk, DeleteSnapshot,
     DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetRecallScope,
-    GetSends, GetSnapshots, GetStrips, Inserts, Journal, Links, LoadSnapshot, MixerEvent,
-    MusicianMix, NextMeters, NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot,
-    SaveSnapshot, SetChannelColor, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom,
-    SetRecallScope, SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute, Touched,
-    WatchMeters,
+    GetRoutes, GetSends, GetSnapshots, GetStrips, Inserts, Journal, Links, LoadSnapshot,
+    MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed, PortError, ReadDesk,
+    RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName, SetChannelPan, SetGain,
+    SetParam, SetPhantom, SetRecallScope, SetRoute, SetSendTap, SetSolo, SetStereoLink,
+    TechnicianMix, ToggleMute, Touched, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -159,6 +159,8 @@ pub struct Session {
     pub fx_sends: FxSends<Desk>,
     pub inserts: Inserts<Desk>,
     pub stereo_link: SetStereoLink<Desk>,
+    pub get_routes: GetRoutes<Desk>,
+    pub set_route: SetRoute<Desk>,
     pub fx_rack: FxRack<Desk>,
     /// La escucha tal y como la toca este equipo en modo bloqueado (spec 100).
     pub mix: MusicianMix<Desk>,
@@ -233,6 +235,8 @@ impl Session {
             fx_sends: FxSends::new(Arc::clone(&desk)),
             inserts: Inserts::new(Arc::clone(&desk)),
             stereo_link: SetStereoLink::new(Arc::clone(&desk)),
+            get_routes: GetRoutes::new(Arc::clone(&desk)),
+            set_route: SetRoute::new(Arc::clone(&desk)),
             fx_rack: FxRack::new(Arc::clone(&desk)),
             mix: MusicianMix::new(Arc::clone(&desk)),
             get_params: GetParams::new(Arc::clone(&desk)),

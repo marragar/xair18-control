@@ -2,7 +2,8 @@
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
 use xair_domain::{
-    BusId, ChannelId, ChannelKind, FxId, FxParam, GeqBand, Param, SnapshotId, BUSES,
+    BusId, ChannelId, ChannelKind, FxId, FxParam, GeqBand, Output, OutputKind, Param, SnapshotId,
+    BUSES,
 };
 
 /// Parametro de tira soportado por el adaptador.
@@ -321,6 +322,26 @@ pub(crate) fn parse_stereo_link(addr: &str) -> Option<ChannelId> {
     (stereo_link(channel)? == addr).then_some(channel)
 }
 
+const ROUTING_PREFIX: &str = "/routing/";
+
+pub(crate) fn route(output: Output) -> String {
+    match output.kind() {
+        OutputKind::Aux => format!("{ROUTING_PREFIX}aux/{:02}/src", output.number()),
+        // Sin `/src`: es la que contesto la mesa real.
+        OutputKind::Main => format!("{ROUTING_PREFIX}main/{:02}", output.number()),
+    }
+}
+
+pub(crate) fn parse_route(addr: &str) -> Option<Output> {
+    if !addr.starts_with(ROUTING_PREFIX) {
+        return None;
+    }
+    OutputKind::ALL
+        .into_iter()
+        .flat_map(Output::all)
+        .find(|&output| route(output) == addr)
+}
+
 const SNAPSHOT_PREFIX: &str = "/-snap/";
 /// Ultima escena cargada o guardada.
 pub(crate) const SNAPSHOT_INDEX: &str = "/-snap/index";
@@ -436,6 +457,17 @@ mod tests {
             ChannelId::bus(3).ok()
         );
         assert_eq!(stereo_link(ChannelId::main()), None);
+    }
+
+    #[test]
+    fn outputs_are_routed_by_their_number() {
+        let aux = Output::new(OutputKind::Aux, 3).unwrap();
+        let main = Output::new(OutputKind::Main, 1).unwrap();
+        assert_eq!(route(aux), "/routing/aux/03/src");
+        assert_eq!(route(main), "/routing/main/01");
+        assert_eq!(parse_route("/routing/aux/03/src"), Some(aux));
+        assert_eq!(parse_route("/routing/aux/07/src"), None);
+        assert_eq!(parse_route("/routing/aux/03/pos"), None);
     }
 
     #[test]

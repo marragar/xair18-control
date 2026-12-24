@@ -21,7 +21,7 @@ class CompareStore {
       const comparison = (this.#strips[id] ??= { side: "now", other: {} });
       for (const { param, value } of settings) comparison.other[param] ??= value;
     };
-    params.onReset = () => (this.#strips = {});
+    params.onReset(() => (this.#strips = {}));
   }
 
   side(id: string): Side {

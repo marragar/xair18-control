@@ -2,6 +2,7 @@
   // Spec 086: quien ha tocado que.
   import { onMount } from "svelte";
   import { mixerClient } from "../mixer-client";
+  import { outputName } from "../routes";
   import { mixer } from "../stores/mixer.svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { defaultName, stripTitle } from "../strips";
@@ -61,6 +62,8 @@
     // Desde otra app no se distingue cargar de guardar.
     if (what === "sceneload") return `${scene(number)} ${author === "other" ? "cargada o guardada" : "cargada"}`;
     if (what === "scenesave") return `${scene(number)} guardada`;
+    if (what === "route.aux") return `Salida ${outputName("aux", number)}`;
+    if (what === "route.main") return `Salida ${outputName("main", number)}`;
     if (what === "copy") return "Copia puesta en la mesa";
     if (what === "returned") {
       return number === 1 ? "1 tira devuelta a la escena" : `${number} tiras devueltas a la escena`;

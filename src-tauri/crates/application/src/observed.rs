@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, RecallScope, SendTap,
-    Setting, SnapshotId, SnapshotName, INPUT_CHANNELS,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Output, Pan, Param, ParamValue, RecallScope, Route,
+    SendTap, Setting, SnapshotId, SnapshotName, INPUT_CHANNELS,
 };
 
 use crate::{MixerEvent, MixerPort, PortError};
@@ -108,6 +108,15 @@ impl<M: MixerPort> MixerPort for Observed<M> {
             (self.notify)(MixerEvent::SoloChanged { channel, on: false });
         }
         Ok(())
+    }
+
+    async fn set_route(&self, route: Route) -> Result<(), PortError> {
+        let result = self.inner.set_route(route).await;
+        self.done(result, MixerEvent::RouteChanged { route })
+    }
+
+    async fn get_route(&self, output: Output) -> Result<Route, PortError> {
+        self.inner.get_route(output).await
     }
 
     async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {

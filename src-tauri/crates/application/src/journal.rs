@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use xair_domain::{BusId, ChannelId, FxId, Param, ParamBlock, SnapshotId};
+use xair_domain::{BusId, ChannelId, FxId, Output, Param, ParamBlock, SnapshotId};
 
 use crate::MixerEvent;
 
@@ -28,6 +28,8 @@ pub enum Touched {
     Gain(ChannelId),
     Phantom(ChannelId),
     Link(ChannelId),
+    /// Lo que sale por una salida.
+    Route(Output),
     Insert(ChannelId),
     Send(ChannelId, BusId),
     SendTap(ChannelId, BusId),
@@ -133,6 +135,7 @@ fn touched(event: &MixerEvent) -> Option<Touched> {
         MixerEvent::GainChanged { channel, .. } => Touched::Gain(channel),
         MixerEvent::PhantomChanged { channel, .. } => Touched::Phantom(channel),
         MixerEvent::StereoLinkChanged { channel, .. } => Touched::Link(channel),
+        MixerEvent::RouteChanged { route } => Touched::Route(route.output()),
         MixerEvent::InsertSlotChanged { channel, .. }
         | MixerEvent::InsertOnChanged { channel, .. } => Touched::Insert(channel),
         MixerEvent::SendLevelChanged { channel, bus, .. } => Touched::Send(channel, bus),

@@ -31,7 +31,7 @@ const APPLY_ATTEMPTS = 3;
 class ParamsStore {
   /** Aviso con lo leido de una tira, por si hay que recordarlo (spec 074). */
   onFirstRead: (id: string, settings: Setting[]) => void = () => {};
-  onReset: () => void = () => {};
+  #resetListeners: (() => void)[] = [];
   /** Lo ya leido, por `tira:parametro`. */
   #values = $state<Record<string, Setting>>({});
   /** Lo ultimo que se sabe que tiene la mesa, para volver atras si falla. */
@@ -59,7 +59,11 @@ class ParamsStore {
     this.#confirmed.clear();
     this.#changed.clear();
     this.#dragging.clear();
-    this.onReset();
+    for (const listener of this.#resetListeners) listener();
+  }
+
+  onReset(listener: () => void): void {
+    this.#resetListeners.push(listener);
   }
 
   get(id: string, param: string): Setting | undefined {

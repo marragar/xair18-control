@@ -10,8 +10,8 @@ use xair_application::{
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
-    MeterBlock, MeterFrame, MeterPoint, MixerInfo, Pan, Param, ParamBlock, ParamValue, RecallScope,
-    ScopeItem, ScopePreset, Setting,
+    MeterBlock, MeterFrame, MeterPoint, MixerInfo, OutputKind, Pan, Param, ParamBlock, ParamValue,
+    RecallScope, Route, ScopeItem, ScopePreset, Setting,
 };
 
 use crate::desk_file::CopyFile;
@@ -155,6 +155,38 @@ const GEQ_IDS: [&str; GeqBand::COUNT as usize] = [
     "geq.20", "geq.21", "geq.22", "geq.23", "geq.24", "geq.25", "geq.26", "geq.27", "geq.28",
     "geq.29", "geq.30", "geq.31",
 ];
+
+/// Lo que sale por una salida (specs 055 a 057).
+#[derive(Debug, Clone, Serialize)]
+pub struct RouteDto {
+    pub output: &'static str,
+    pub number: u8,
+    pub source: u8,
+}
+
+impl From<Route> for RouteDto {
+    fn from(route: Route) -> Self {
+        Self {
+            output: output_kind_id(route.output().kind()),
+            number: route.output().number(),
+            source: route.source(),
+        }
+    }
+}
+
+fn output_kind_id(kind: OutputKind) -> &'static str {
+    match kind {
+        OutputKind::Aux => "aux",
+        OutputKind::Main => "main",
+    }
+}
+
+pub fn parse_output_kind(id: &str) -> Result<OutputKind, String> {
+    OutputKind::ALL
+        .into_iter()
+        .find(|&kind| output_kind_id(kind) == id)
+        .ok_or_else(|| format!("unknown output: {id}"))
+}
 
 /// Nombre de un parametro en el frontend.
 pub fn param_id(param: Param) -> &'static str {
@@ -369,6 +401,14 @@ impl From<&Record> for RecordDto {
             Touched::Gain(c) => strip("gain", c),
             Touched::Phantom(c) => strip("phantom", c),
             Touched::Link(c) => strip("link", c),
+            Touched::Route(o) => (
+                match o.kind() {
+                    OutputKind::Aux => "route.aux",
+                    OutputKind::Main => "route.main",
+                },
+                None,
+                Some(usize::from(o.number())),
+            ),
             Touched::Insert(c) => strip("insert", c),
             Touched::Send(c, bus) => numbered("send", c, bus.number()),
             Touched::SendTap(c, bus) => numbered("tap", c, bus.number()),
@@ -687,6 +727,11 @@ pub enum MixerEventDto {
         id: String,
         on: bool,
     },
+    Route {
+        output: &'static str,
+        number: u8,
+        source: u8,
+    },
     /// `id` es el bus impar del par.
     Link {
         id: String,
@@ -785,6 +830,11 @@ impl MixerEventDto {
             MixerEvent::StereoLinkChanged { channel, linked } => Self::Link {
                 id: strip_id(channel),
                 linked,
+            },
+            MixerEvent::RouteChanged { route } => Self::Route {
+                output: output_kind_id(route.output().kind()),
+                number: route.output().number(),
+                source: route.source(),
             },
             MixerEvent::GainChanged { channel, gain } => Self::Gain {
                 id: strip_id(channel),

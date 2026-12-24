@@ -26,9 +26,9 @@ pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
     AnalyzeStrip, ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer,
-    GetChannelState, GetCurrentSnapshot, GetParams, GetRecallScope, GetSends, GetSnapshots,
-    GetStrips, LoadSnapshot, NextMeters, NextMixerEvent, Preamp, RenameSnapshot, SaveSnapshot,
-    ScopeEdit, SendState, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan, SetGain,
-    SetParam, SetPhantom, SetRecallScope, SetSendLevel, SetSendTap, SetSolo, SetStereoLink,
-    Snapshot, ToggleMute, WatchMeters,
+    GetChannelState, GetCurrentSnapshot, GetParams, GetRecallScope, GetRoutes, GetSends,
+    GetSnapshots, GetStrips, LoadSnapshot, NextMeters, NextMixerEvent, Preamp, RenameSnapshot,
+    SaveSnapshot, ScopeEdit, SendState, SetChannelColor, SetChannelFader, SetChannelName,
+    SetChannelPan, SetGain, SetParam, SetPhantom, SetRecallScope, SetRoute, SetSendLevel,
+    SetSendTap, SetSolo, SetStereoLink, Snapshot, ToggleMute, WatchMeters,
 };

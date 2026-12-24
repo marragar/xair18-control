@@ -37,6 +37,10 @@ pub enum DomainError {
     FxParamOutOfRange(u8),
     /// Hueco de insert que la mesa no tiene.
     InsertSlotOutOfRange(u8),
+    /// Salida que la mesa no tiene.
+    OutputOutOfRange(u8),
+    /// Senal que esa salida no puede llevar.
+    SourceOutOfRange(u8),
     /// Valor de mando fuera de `0.0..=1.0` o NaN.
     ParamValueOutOfRange(f32),
 }
@@ -65,6 +69,8 @@ impl fmt::Display for DomainError {
                 write!(f, "parameter value {v} out of range 0.0..=1.0")
             }
             Self::InsertSlotOutOfRange(s) => write!(f, "insert slot {s} out of range 0..=8"),
+            Self::OutputOutOfRange(n) => write!(f, "output {n} does not exist"),
+            Self::SourceOutOfRange(s) => write!(f, "source {s} is not available on this output"),
             Self::InvalidGain(v) => write!(f, "preamp gain {v} dB out of range -12..=60"),
         }
     }

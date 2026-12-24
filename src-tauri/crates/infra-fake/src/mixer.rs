@@ -4,8 +4,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, RecallScope, ScopePreset,
-    SendTap, Setting, SnapshotId, SnapshotName,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Output, OutputKind, Pan, Param, ParamValue,
+    RecallScope, Route, ScopePreset, SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 /// Lo que guarda una escena del fake: basta para comprobar que se recupera.
@@ -26,6 +26,7 @@ struct State {
     pans: HashMap<ChannelId, Pan>,
     solos: HashSet<ChannelId>,
     linked: HashSet<ChannelId>,
+    routes: HashMap<Output, u8>,
     sources: HashMap<ChannelId, u8>,
     gains: HashMap<ChannelId, Gain>,
     phantoms: HashSet<ChannelId>,
@@ -263,6 +264,25 @@ impl MixerPort for FakeMixer {
         state.ensure_online()?;
         state.solos.clear();
         Ok(())
+    }
+
+    async fn set_route(&self, route: Route) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.routes.insert(route.output(), route.source());
+        Ok(())
+    }
+
+    /// Por defecto cada aux lleva su bus y la salida principal, el LR.
+    async fn get_route(&self, output: Output) -> Result<Route, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let factory = match output.kind() {
+            OutputKind::Aux => 25 + output.number(),
+            OutputKind::Main => 0,
+        };
+        let source = state.routes.get(&output).copied().unwrap_or(factory);
+        Route::new(output, source).map_err(|e| PortError::Protocol(e.to_string()))
     }
 
     async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {
