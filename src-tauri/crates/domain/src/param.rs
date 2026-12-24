@@ -10,7 +10,9 @@ pub enum Scale {
     /// `step` es el paso de la mesa: los valores se redondean a el.
     Linear { min: f32, max: f32, step: f32 },
     /// Logaritmica de `from` (posicion 0) a `to` (posicion 1). Puede ir al reves.
-    Log { from: f32, to: f32 },
+    /// `steps` son los pasos de la mesa, que se queda en el de abajo si se le pide uno
+    /// intermedio: por eso se redondea antes de escribir.
+    Log { from: f32, to: f32, steps: f32 },
     /// Una opcion de una lista: `0..count`.
     Choice { count: u8 },
     /// 0 o 1.
@@ -21,7 +23,7 @@ impl Scale {
     pub fn min(self) -> f32 {
         match self {
             Self::Linear { min, .. } => min,
-            Self::Log { from, to } => from.min(to),
+            Self::Log { from, to, .. } => from.min(to),
             Self::Choice { .. } | Self::Switch => 0.0,
         }
     }
@@ -29,7 +31,7 @@ impl Scale {
     pub fn max(self) -> f32 {
         match self {
             Self::Linear { max, .. } => max,
-            Self::Log { from, to } => from.max(to),
+            Self::Log { from, to, .. } => from.max(to),
             Self::Choice { count } => f32::from(count.saturating_sub(1)),
             Self::Switch => 1.0,
         }
@@ -42,14 +44,17 @@ impl Scale {
 
     fn value_at(self, position: f32) -> f32 {
         match self {
-            Self::Log { from, to } => from * (to / from).powf(position),
+            Self::Log { from, to, .. } => from * (to / from).powf(position),
             _ => self.min() + (self.max() - self.min()) * position,
         }
     }
 
     fn position_of(self, value: f32) -> f32 {
         let position = match self {
-            Self::Log { from, to } => (value / from).ln() / (to / from).ln(),
+            Self::Log { from, to, steps } => {
+                // Exacta: una pizca por debajo del paso ya seria el anterior.
+                ((value / from).ln() / (to / from).ln() * steps).round() / steps
+            }
             _ => (value - self.min()) / (self.max() - self.min()),
         };
         position.clamp(0.0, 1.0)
@@ -58,7 +63,9 @@ impl Scale {
     fn rounded(self, value: f32) -> f32 {
         match self {
             Self::Linear { min, step, .. } => min + ((value - min) / step).round() * step,
-            Self::Log { .. } => value,
+            Self::Log { .. } => self
+                .value_at(self.position_of(value))
+                .clamp(self.min(), self.max()),
             Self::Choice { .. } | Self::Switch => value.round(),
         }
     }
@@ -161,6 +168,7 @@ const KEY_FILTER_TYPES: u8 = 9;
 const AUDIBLE: Scale = Scale::Log {
     from: 20.0,
     to: 20_000.0,
+    steps: 200.0,
 };
 
 const fn linear(min: f32, max: f32, step: f32) -> Scale {
@@ -181,6 +189,7 @@ impl Param {
             Self::LowCutFrequency => Scale::Log {
                 from: 20.0,
                 to: 400.0,
+                steps: 100.0,
             },
             Self::UsbTrim => linear(-18.0, 18.0, 0.25),
             Self::GateMode => Scale::Choice { count: 5 },
@@ -190,10 +199,12 @@ impl Param {
             Self::GateHold | Self::CompHold => Scale::Log {
                 from: 0.02,
                 to: 2000.0,
+                steps: 100.0,
             },
             Self::GateRelease | Self::CompRelease => Scale::Log {
                 from: 5.0,
                 to: 4000.0,
+                steps: 100.0,
             },
             Self::GateKeySource | Self::CompKeySource => Scale::Choice { count: KEY_SOURCES },
             Self::GateFilterType | Self::CompFilterType => Scale::Choice {
@@ -212,6 +223,7 @@ impl Param {
             Self::EqQ(_) => Scale::Log {
                 from: 10.0,
                 to: 0.3,
+                steps: 71.0,
             },
         }
     }
@@ -371,6 +383,21 @@ mod tests {
             assert!(Setting::at(param, f32::NAN).is_err());
             assert!(Setting::new(param, f32::NAN).is_err());
             assert!(Setting::new(param, param.scale().max() + 1.0).is_err());
+        }
+    }
+
+    #[test]
+    fn log_scales_land_on_the_steps_of_the_desk() {
+        // Leido en la mesa el 2026-12-24: 71 pasos.
+        let q = Setting::new(Param::EqQ(EqBand::ALL[0]), 6.4966).unwrap();
+        assert_eq!(q.position(), 9.0 / 71.0);
+        for param in Param::all(ChannelId::input(1).unwrap()) {
+            if let Scale::Log { steps, .. } = param.scale() {
+                for step in 0..=steps as u16 {
+                    let position = f32::from(step) / steps;
+                    assert_eq!(Setting::at(param, position).unwrap().position(), position);
+                }
+            }
         }
     }
 

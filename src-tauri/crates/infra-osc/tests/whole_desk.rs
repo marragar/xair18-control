@@ -27,8 +27,9 @@ const SLOW_NAME: Duration = Duration::from_millis(60);
 /// Pasos del recorrido, segun `docs/knowledge/protocol/channel-processing.md`.
 fn steps(addr: &str) -> f32 {
     match addr.rsplit('/').next().unwrap_or_default() {
-        "q" => 71.0,
-        "f" | "hpf" => 201.0,
+        "q" => 72.0,
+        "f" => 201.0,
+        "hpf" | "hold" | "release" => 101.0,
         "fader" => 1024.0,
         "g" => 121.0,
         _ => 161.0,
@@ -69,7 +70,9 @@ async fn spawn_desk() -> SocketAddr {
                 let value = match value {
                     OscType::Float(v) => {
                         let last = steps(&msg.addr) - 1.0;
-                        OscType::Float((v * last).round() / last)
+                        // La mesa se queda en el paso de abajo; el margen es por
+                        // el error de `f32` en un paso exacto.
+                        OscType::Float((v * last + 1e-3).floor() / last)
                     }
                     other => other,
                 };

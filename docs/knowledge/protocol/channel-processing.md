@@ -90,9 +90,10 @@ suposicion. La app lo lee y lo escribe asi (spec 029).
 
 En la entrada 16, los 49 parametros de la app (previo, gate, compresor y EQ de 4
 bandas) se escriben y se releen bien en todas las opciones de lista y en seis puntos de
-cada escala continua. Excepcion: el **Q** pedido entre dos de sus 71 pasos se queda en
-el paso de abajo, no en el mas cercano (6,50 queda en 6,74; hasta un 5 % de
-diferencia). La app muestra el valor pedido hasta que relee.
+cada escala continua. Un valor entre dos pasos de una escala logaritmica se queda en el
+**paso de abajo**, no en el mas cercano (Q pedido 6,50, queda en 6,74), asi que la app
+redondea al paso antes de escribir. Recorridos todos los pasos: 100 en low-cut, hold y
+release, 200 en frecuencias de EQ y filtros y 71 en Q.
 
 ## Verificado con la mesa (2026-12-09, XR18V2 fw 1.19)
 
