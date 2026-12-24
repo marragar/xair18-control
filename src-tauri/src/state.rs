@@ -10,11 +10,11 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
     AnalyzeStrip, AppError, ApplyDesk, ClearSolos, CompareDesk, DeleteSnapshot, DiscoverMixers,
-    FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips,
-    Inserts, Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed,
-    PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName,
-    SetChannelPan, SetGain, SetParam, SetPhantom, SetSendTap, SetSolo, SetStereoLink,
-    TechnicianMix, ToggleMute, WatchMeters,
+    FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetRecallScope, GetSends,
+    GetSnapshots, GetStrips, Inserts, Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters,
+    NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor,
+    SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetRecallScope, SetSendTap,
+    SetSolo, SetStereoLink, TechnicianMix, ToggleMute, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -140,6 +140,8 @@ pub struct Session {
     pub get_params: GetParams<Desk>,
     pub set_param: SetParam<Desk>,
     pub get_snapshots: GetSnapshots<Desk>,
+    pub get_recall_scope: GetRecallScope<Desk>,
+    pub set_recall_scope: SetRecallScope<Desk>,
     pub get_current_snapshot: GetCurrentSnapshot<Desk>,
     pub load_snapshot: LoadSnapshot<Desk>,
     pub save_snapshot: SaveSnapshot<Desk>,
@@ -201,6 +203,8 @@ impl Session {
             get_params: GetParams::new(Arc::clone(&desk)),
             set_param: SetParam::new(Arc::clone(&desk)),
             get_snapshots: GetSnapshots::new(Arc::clone(&desk)),
+            get_recall_scope: GetRecallScope::new(Arc::clone(&desk)),
+            set_recall_scope: SetRecallScope::new(Arc::clone(&desk)),
             get_current_snapshot: GetCurrentSnapshot::new(Arc::clone(&desk)),
             load_snapshot: LoadSnapshot::new(Arc::clone(&desk)),
             save_snapshot: SaveSnapshot::new(Arc::clone(&desk)),

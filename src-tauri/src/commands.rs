@@ -10,16 +10,17 @@ use std::time::Duration;
 use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
-use xair_application::Grant;
+use xair_application::{Grant, ScopeEdit};
 use xair_domain::{BusId, Fader, FxId, Setting, SnapshotId, SnapshotName};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
-    finite_db, parse_block, parse_bus, parse_param, parse_param_block, parse_source, parse_strip,
-    strip_id, AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto,
-    EffectDto, FxParamDto, FxSendDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto,
-    NudgeDto, ParamValueDto, SceneDto, SendDto, ServerDto, SettingDto,
+    finite_db, parse_block, parse_bus, parse_param, parse_param_block, parse_scope_item,
+    parse_scope_preset, parse_source, parse_strip, strip_id, AppliedDto, ChannelStateDto,
+    CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto, FxParamDto, FxSendDto,
+    InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
+    RecallScopeDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -355,6 +356,55 @@ pub async fn get_snapshots(state: State<'_, AppState>) -> CmdResult<Vec<SceneDto
     let session = state.session().await?;
     let snapshots = session.get_snapshots.execute().await.map_err(msg)?;
     Ok(snapshots.into_iter().map(SceneDto::from).collect())
+}
+
+/// Spec 045. Que recupera la escena. `null` si la mesa no lo dice.
+#[tauri::command]
+pub async fn get_recall_scope(
+    state: State<'_, AppState>,
+    number: u8,
+) -> CmdResult<Option<RecallScopeDto>> {
+    let session = state.session().await?;
+    let id = SnapshotId::new(number).map_err(msg)?;
+    let scope = session.get_recall_scope.execute(id).await.map_err(msg)?;
+    Ok(scope.map(RecallScopeDto::from))
+}
+
+/// Spec 045. Incluye o deja fuera una parte.
+#[tauri::command]
+pub async fn set_recall_scope(
+    state: State<'_, AppState>,
+    number: u8,
+    item: String,
+    on: bool,
+) -> CmdResult<ScopeResultDto> {
+    let edit = ScopeEdit::Item(parse_scope_item(&item)?, on);
+    edit_scope(&state, number, edit).await
+}
+
+/// Spec 045. «Todo», «Sin tocar escuchas» o «Solo niveles».
+#[tauri::command]
+pub async fn apply_scope_preset(
+    state: State<'_, AppState>,
+    number: u8,
+    preset: String,
+) -> CmdResult<ScopeResultDto> {
+    let edit = ScopeEdit::Preset(parse_scope_preset(&preset)?);
+    edit_scope(&state, number, edit).await
+}
+
+async fn edit_scope(state: &AppState, number: u8, edit: ScopeEdit) -> CmdResult<ScopeResultDto> {
+    let session = state.session().await?;
+    let id = SnapshotId::new(number).map_err(msg)?;
+    let (wanted, left) = session
+        .set_recall_scope
+        .execute(id, edit)
+        .await
+        .map_err(msg)?;
+    Ok(ScopeResultDto {
+        confirmed: left == Some(wanted),
+        scope: left.map(RecallScopeDto::from),
+    })
 }
 
 /// Spec 043. La ultima escena cargada o guardada.

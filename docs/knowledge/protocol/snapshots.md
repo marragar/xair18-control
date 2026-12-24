@@ -56,6 +56,22 @@ ch1..16, aux 17-18, fxreturn1..4, busmaster1..6, fxsendmaster1..4, main lr,
 dca1..4, fx1..4, source, input, config, eq, dyn, bussend1..6, fxsend1..4,
 fader-pan, mute, routing, console configuration.
 
+Indices (desde 0) que usa la app (spec 045), **sin probar con la mesa**:
+
+| Marcas | Bloque |
+|---|---|
+| 0..35 | tiras; los masters de bus (las escuchas) son 21..26 |
+| 36..39 | `fx1..4` |
+| 40, 41 | `source`, `input` (la app los junta como ganancia, phantom y fuente) |
+| 42 | `config` (la app lo da por nombres y colores) |
+| 43, 44 | `eq`, `dyn` |
+| 45..54 | `bussend1..6`, `fxsend1..4` |
+| 55, 56, 57 | `fader-pan`, `mute`, `routing` |
+| 58 | console configuration |
+
+Falta ver que contesta una escena recien guardada, si guardar encima cambia el alcance y
+en que marca van la ganancia y el 48 V.
+
 ## Para la epica de escenas
 
 Hay dos caminos, compatibles entre si:
