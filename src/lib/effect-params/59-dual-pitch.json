@@ -1,0 +1,17 @@
+{
+  "type": 59,
+  "params": [
+    { "name": "Semitonos A", "kind": "linear", "min": -12, "max": 12 },
+    { "name": "Cents A", "kind": "linear", "min": -50, "max": 50 },
+    { "name": "Retardo A", "kind": "log", "min": 1, "max": 500, "unit": "ms" },
+    { "name": "Low-cut A", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut A", "kind": "log", "min": 2000, "max": 20000, "unit": "Hz" },
+    { "name": "Mezcla A", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Semitonos B", "kind": "linear", "min": -12, "max": 12 },
+    { "name": "Cents B", "kind": "linear", "min": -50, "max": 50 },
+    { "name": "Retardo B", "kind": "log", "min": 1, "max": 500, "unit": "ms" },
+    { "name": "Low-cut B", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut B", "kind": "log", "min": 2000, "max": 20000, "unit": "Hz" },
+    { "name": "Mezcla B", "kind": "linear", "min": 0, "max": 100, "unit": "%" }
+  ]
+}

@@ -118,6 +118,7 @@ sus comentarios (algunos marcados "2x" son dobles: dos juegos independientes).
   delay, Chorus) y se amplia la tabla poco a poco, sin tocar codigo.
 - Mientras un algoritmo no este descrito, la vista puede mostrar sus
   parametros como deslizadores `0..1` sin nombre.
+- Hecho: los 61 estan descritos (ver abajo), sin comprobar con la mesa.
 
 ## Parametros en la app (spec 037)
 
@@ -125,8 +126,12 @@ Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
 parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
 unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
 `min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: las
-reverbs (0 a 9), los delays (10, 11, 12 y 26), los de modulacion (13 a 20) y los
-de dinamica y ecualizacion (27 a 38 y 41 a 47). El resto se ensena en crudo.
+los 61 algoritmos (specs 037 a 042). Si lo que manda la mesa no cuadra con la
+descripcion (un entero donde se espera un recorrido), ese parametro se ensena en
+crudo.
+
+En el combinator, los nombres de la medicion llegan de dos formas (GR/SBC/PEAK y
+GRA/GRB/PEAKA); la app usa la primera.
 
 En los GEQ y TruEQ la fuente solo dice que hay 32 valores de -15 a 15 dB por
 juego: la app supone 31 tercios de octava (20 Hz a 20 kHz) y un nivel general en
