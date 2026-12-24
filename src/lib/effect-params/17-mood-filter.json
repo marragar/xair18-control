@@ -1,0 +1,19 @@
+{
+  "type": 17,
+  "params": [
+    { "name": "Velocidad", "kind": "log", "min": 0.05, "max": 20, "unit": "Hz", "decimals": 2 },
+    { "name": "Profundidad", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Resonancia", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Frecuencia base", "kind": "log", "min": 20, "max": 15000, "unit": "Hz" },
+    { "name": "Modo", "kind": "list", "options": ["Pasa bajos", "Pasa altos", "Pasa banda", "Notch"] },
+    { "name": "Mezcla", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Onda", "kind": "list", "options": ["Triangular", "Senoidal", "Sierra", "Sierra inversa", "Rampa", "Cuadrada", "Aleatoria"] },
+    { "name": "Fase", "kind": "linear", "min": 0, "max": 180, "unit": "°" },
+    { "name": "Modulación por envolvente", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Ataque", "kind": "log", "min": 10, "max": 250, "unit": "ms" },
+    { "name": "Relajación", "kind": "log", "min": 10, "max": 500, "unit": "ms" },
+    { "name": "Drive", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Polos", "kind": "list", "options": ["2 polos", "4 polos"] },
+    { "name": "Sidechain", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

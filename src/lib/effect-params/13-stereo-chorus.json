@@ -1,0 +1,16 @@
+{
+  "type": 13,
+  "params": [
+    { "name": "Velocidad", "kind": "log", "min": 0.05, "max": 5, "unit": "Hz", "decimals": 2 },
+    { "name": "Profundidad izquierda", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Profundidad derecha", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Retardo izquierdo", "kind": "log", "min": 0.5, "max": 50, "unit": "ms", "decimals": 1 },
+    { "name": "Retardo derecho", "kind": "log", "min": 0.5, "max": 50, "unit": "ms", "decimals": 1 },
+    { "name": "Mezcla", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Fase", "kind": "linear", "min": 0, "max": 180, "unit": "°" },
+    { "name": "Onda", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Spread", "kind": "linear", "min": 0, "max": 100 }
+  ]
+}

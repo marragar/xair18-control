@@ -57,7 +57,7 @@ x-xair-hardware-verified: false
 | 14 | FLNG | Stereo flanger | 12 |
 | 15 | PHAS | Stereo phaser | 12 |
 | 16 | DIMC | Dimensional chorus | 7 |
-| 17 | FILT | Mood filter | 8 |
+| 17 | FILT | Mood filter | 14 |
 | 18 | ROTA | Rotary speaker | 8 |
 | 19 | PAN | Tremolo / panner | 9 |
 | 20 | SUB | Sub octaver | 10 |
@@ -125,7 +125,8 @@ Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
 parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
 unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
 `min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: las
-reverbs (0 a 9) y los delays (10, 11, 12 y 26). El resto se ensena en crudo.
+reverbs (0 a 9), los delays (10, 11, 12 y 26) y los de modulacion (13 a 20). El
+resto se ensena en crudo.
 
 En «3-tap delay» Maillot comenta «dry» en el primer parametro pero lo convierte
 como un tiempo de 1..3000 ms; la app lo trata como tiempo. En «Modulation delay»
@@ -142,7 +143,8 @@ codigo otro (por ejemplo 0..10 y 0..100). La app sigue el codigo.
 - Si cambiar el tipo reinicia los parametros a sus valores por defecto, y si
   la mesa contesta ya con los nuevos justo despues.
 - Los rangos de Hall y Stereo delay contra la pantalla de la mesa.
-- «Mood filter»: Maillot dice 8 parametros pero su lista de tipos tiene 14.
+- «Mood filter»: el comentario de Maillot dice 8 parametros, pero su codigo
+  (`XFILT`, en `XAir_fxparse.c`) escribe 14. La app usa 14.
 - Direcciones exactas de envio a efectos desde cada canal (probablemente
   `/ch/NN/mix/07..10/level`) y de los retornos `/rtn/1..4/mix/...`.
 - Si todos los algoritmos caben en los 4 huecos o hay restricciones. La app
