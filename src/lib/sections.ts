@@ -51,7 +51,7 @@ export const SECTIONS: Record<SectionId, Section> = {
   tools: {
     title: "Herramientas",
     icon: "M14 7a4 4 0 0 1 5-4l-2 3 1 2 3 0a4 4 0 0 1-6 3L7 20l-3-3 9-8z",
-    summary: "Qué ha cambiado desde la escena",
+    summary: "Lista del concierto, tempo, copiar escuchas y más",
   },
   settings: {
     title: "Ajustes",
