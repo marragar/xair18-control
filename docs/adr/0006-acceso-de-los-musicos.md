@@ -2,6 +2,7 @@
 
 - Estado: propuesto
 - Fecha: 2026-12-23
+- Aplazada la app Android: [ADR 0011](0011-android-aplazado.md)
 
 ## Contexto
 
