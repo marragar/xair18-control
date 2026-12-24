@@ -33,7 +33,7 @@ export function blockOf(param: string): ParamBlock | undefined {
 
 /** Lo que depende del montaje y no del instrumento no va en los presets. */
 export function inPresets(param: string): boolean {
-  return !["usb.trim", "polarity", "gate.key", "comp.key"].includes(param);
+  return !["usb.input", "usb.trim", "polarity", "gate.key", "comp.key"].includes(param);
 }
 
 const HIGH_CUT = 5;

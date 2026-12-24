@@ -167,6 +167,7 @@ const GEQ_SUFFIXES: [&str; GeqBand::COUNT as usize] = [
 /// Lo que va detras de la tira en la direccion de un parametro de procesado.
 const fn param_suffix(param: Param) -> &'static str {
     match param {
+        Param::UsbInput => "/preamp/rtnsw",
         Param::LowCutOn => "/preamp/hpon",
         Param::LowCutFrequency => "/preamp/hpf",
         Param::UsbTrim => "/preamp/rtntrim",
@@ -442,6 +443,7 @@ mod tests {
         let ch = ChannelId::input(3).unwrap();
         assert_eq!(headamp(ch, "gain").as_deref(), Some("/headamp/03/gain"));
         assert_eq!(input_source(ch).as_deref(), Some("/ch/03/config/insrc"));
+        assert_eq!(param(ch, Param::UsbInput), "/ch/03/preamp/rtnsw");
         assert_eq!(parse_headamp("/headamp/03/phantom"), Some((ch, "phantom")));
         assert_eq!(parse_headamp("/headamp/17/gain"), None);
         assert_eq!(headamp(ChannelId::main(), "gain"), None);

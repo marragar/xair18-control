@@ -32,7 +32,7 @@ x-xair-hardware-verified: false
 - Fuente analogica del canal: `/ch/NN/config/insrc` (entero; por ejemplo
   In01..In16, Aux L/R u Off).
 - Fuente USB del canal: `/ch/NN/config/rtnsrc` (entero).
-- Segun el foro[^forum], el XR18 no deja asignar una fuente a los retornos de
+- La app lee y escribe `preamp/rtnsw` (spec 054). La escritura desde la app\n  esta **sin verificar**; `insrc` y `rtnsrc` no los cambia.\n- Segun el foro[^forum], el XR18 no deja asignar una fuente a los retornos de
   efectos.
 
 ## Salidas ("output matrix")

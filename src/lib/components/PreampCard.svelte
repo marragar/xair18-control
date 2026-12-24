@@ -6,6 +6,7 @@
   import { params } from "../stores/params.svelte";
   import { settings } from "../stores/settings.svelte";
   import type { ChannelState } from "../types";
+  import InputSource from "./InputSource.svelte";
   import ParamSlider from "./ParamSlider.svelte";
   import ParamSwitch from "./ParamSwitch.svelte";
   import SpectrumPanel from "./SpectrumPanel.svelte";
@@ -48,6 +49,10 @@
 
 <div class="card preamp">
   <h2>Previo</h2>
+  <div class="source">
+    <span aria-hidden="true">Entrada</span>
+    <InputSource id={channel.id} label="Entrada" />
+  </div>
   {#if channel.gain === null}
     <p class="muted-text">
       Este canal no usa su entrada por defecto: la ganancia y los 48 V no se tocan desde aquí.
@@ -134,6 +139,11 @@
     align-items: flex-start;
     gap: 12px;
     max-width: 420px;
+  }
+  .source {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   .gain {
     display: flex;

@@ -41,6 +41,7 @@ const EQ_BAND: Record<string, [string, Format]> = {
 const PARAMS: Record<string, [string, Format]> = {
   "lowcut.on": ["Low-cut", "switch"],
   "lowcut.freq": ["Frecuencia del low-cut", "Hz"],
+  "usb.input": ["Entrada", ["Analógica", "USB"]],
   "usb.trim": ["Trim de USB", "+dB"],
   polarity: ["Polaridad", ["Normal", "Invertida"]],
   "gate.on": ["Gate", "switch"],
