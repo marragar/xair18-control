@@ -5,12 +5,13 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use xair_application::{
-    Applied, Author, ChannelSnapshot, FxSendState, Group, Level, Link, LinkMode, Linked, MixSource,
-    MixerEvent, Nudge, Record, SendState, Snapshot, Step, StripLabel, Touched,
+    Applied, Author, ChannelSnapshot, CutOutcome, FxSendState, Group, Level, Link, LinkMode,
+    Linked, MixSource, MixerEvent, Nudge, Record, Refusal, SendState, Snapshot, Step, StripLabel,
+    Touched,
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
-    MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind, Pan, Param, ParamBlock,
+    Howl, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind, Pan, Param, ParamBlock,
     ParamValue, RecallScope, Route, ScopeItem, ScopePreset, Setting,
 };
 
@@ -741,6 +742,76 @@ pub struct RanDto {
     pub done: Vec<DoneDto>,
     /// Por que se ha parado, si no ha llegado al final.
     pub failed: Option<String>,
+}
+
+/// Un acople que se oye (spec 064).
+#[derive(Debug, Clone, Serialize)]
+pub struct HowlDto {
+    pub hz: f32,
+    pub db: f32,
+    pub growing: bool,
+    pub urgent: bool,
+}
+
+/// Lo que se oye en la senal que se escucha.
+#[derive(Debug, Clone, Serialize)]
+pub struct HeardDto {
+    pub id: String,
+    pub howls: Vec<HowlDto>,
+}
+
+impl HeardDto {
+    pub fn new(channel: ChannelId, howls: &[Howl]) -> Self {
+        Self {
+            id: strip_id(channel),
+            howls: howls
+                .iter()
+                .map(|h| HowlDto {
+                    hz: h.hz,
+                    db: h.level_db,
+                    growing: h.growing,
+                    urgent: h.urgent(),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Lo que ha pasado al pedir un corte.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CutDto {
+    Done {
+        id: String,
+        param: &'static str,
+        hz: f32,
+        before: f32,
+        after: f32,
+    },
+    Refused {
+        reason: &'static str,
+    },
+}
+
+impl From<CutOutcome> for CutDto {
+    fn from(outcome: CutOutcome) -> Self {
+        match outcome {
+            CutOutcome::Done(cut) => Self::Done {
+                id: strip_id(cut.channel),
+                param: param_id(cut.gain),
+                hz: cut.hz,
+                before: cut.before_db,
+                after: cut.after_db,
+            },
+            CutOutcome::Refused(why) => Self::Refused {
+                reason: match why {
+                    Refusal::AtLimit => "at_limit",
+                    Refusal::NoFreeBand => "no_free_band",
+                    Refusal::EqOff => "eq_off",
+                },
+            },
+        }
+    }
 }
 
 /// Grupo de canales (spec 061).

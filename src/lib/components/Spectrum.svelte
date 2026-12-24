@@ -4,6 +4,7 @@
   // 20 Hz a 20 kHz repartidas por igual en escala logaritmica.
   import { onMount, untrack } from "svelte";
   import { mixerClient } from "../mixer-client";
+  import { feedback } from "../stores/feedback.svelte";
   import { meters } from "../stores/meters.svelte";
 
   let { id }: { id: string } = $props();
@@ -11,15 +12,18 @@
   /** dB que queda al pie de la caja. */
   const FLOOR_DB = -80;
 
-  // La mesa analiza una sola senal: se le pide esta al ensenarla.
+  // La mesa analiza una sola senal: se le pide esta al ensenarla. Mientras se
+  // vigilan los acoples (spec 064) no se le quita.
   $effect(() => {
     const strip = id;
+    if (feedback.on) return;
     untrack(() => void mixerClient.setAnalyzer(strip).catch(() => {}));
   });
   onMount(() => meters.watch("rta"));
 
   const area = $derived.by(() => {
-    const levels = meters.reading("rta", "rta")?.levels;
+    const other = feedback.on && feedback.channel !== id;
+    const levels = other ? undefined : meters.reading("rta", "rta")?.levels;
     if (!levels || levels.length < 2) return "";
     const points = levels.map((db, i) => {
       const height = Math.min(1, Math.max(0, 1 - db / FLOOR_DB));

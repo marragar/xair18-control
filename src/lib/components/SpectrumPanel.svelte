@@ -1,5 +1,6 @@
 <script lang="ts">
   // Spec 075: el espectro junto a un filtro, con una linea en su frecuencia.
+  import { feedback } from "../stores/feedback.svelte";
   import { stripTitle } from "../strips";
   import { formatValue } from "../units";
   import Spectrum from "./Spectrum.svelte";
@@ -23,6 +24,9 @@
   );
 </script>
 
+{#if feedback.on && feedback.channel !== id}
+  <p class="muted-text">El analizador lo está usando el detector de acoples.</p>
+{/if}
 <div class="panel" role="img" aria-label={label}>
   <Spectrum {id} />
   {#if at !== null}

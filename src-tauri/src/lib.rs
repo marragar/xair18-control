@@ -19,6 +19,8 @@ use tauri::{Emitter, Manager};
 pub const MIXER_EVENT: &str = "mixer-event";
 /// Evento con cada lectura de medidores (spec 030).
 pub const METERS_EVENT: &str = "mixer-meters";
+/// Spec 064. Los acoples que se oyen.
+pub const FEEDBACK_EVENT: &str = "feedback";
 /// Ha cambiado algo de los musicos: avisos o permisos (spec 101).
 pub const MUSICIANS_EVENT: &str = "musicians-changed";
 
@@ -57,6 +59,9 @@ pub fn run() {
             commands::set_gain,
             commands::set_groups,
             commands::run_steps,
+            commands::listen_feedback,
+            commands::cut_feedback,
+            commands::restore_cut,
             commands::move_group,
             commands::set_group_mute,
             commands::set_group_solo,

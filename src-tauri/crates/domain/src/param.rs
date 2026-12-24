@@ -113,6 +113,11 @@ impl GeqBand {
     pub const fn number(self) -> u8 {
         self.0
     }
+
+    /// La mas aguda.
+    pub const fn last() -> Self {
+        Self(Self::COUNT)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

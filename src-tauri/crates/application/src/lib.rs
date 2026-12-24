@@ -7,6 +7,7 @@
 pub mod access;
 mod desk;
 mod error;
+mod feedback;
 pub mod fx;
 mod gain_assist;
 mod groups;
@@ -21,6 +22,7 @@ pub mod use_cases;
 pub use access::{Grant, MusicianMix, Nudge, StripLabel};
 pub use desk::{Applied, ApplyDesk, CompareDesk, DeskReading, ReadDesk};
 pub use error::AppError;
+pub use feedback::{Cut, CutOutcome, FeedbackCut, FeedbackWatch, Refusal};
 pub use fx::{FxRack, FxSendState, FxSends};
 pub use gain_assist::{Assisted, AssistedGain};
 pub use groups::{Group, GroupedMix, Groups, Leader, Linked};

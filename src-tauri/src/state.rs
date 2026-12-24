@@ -10,19 +10,19 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
     AnalyzeStrip, AppError, ApplyDesk, AssistedGain, Author, ClearSolos, CompareDesk,
-    DeleteSnapshot, DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams,
-    GetRecallScope, GetRoutes, GetSends, GetSnapshots, GetStrips, GroupedMix, Groups, Inserts,
-    Journal, Links, LoadSnapshot, Macros, MixerEvent, MusicianMix, NextMeters, NextMixerEvent,
-    Observed, PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName,
-    SetGain, SetParam, SetPhantom, SetRecallScope, SetRoute, SetSendTap, SetSolo, SetStereoLink,
-    TechnicianMix, ToggleMute, Touched, WatchMeters,
+    DeleteSnapshot, DiscoverMixers, FeedbackCut, FeedbackWatch, FindMixer, FxRack, FxSends,
+    GetCurrentSnapshot, GetParams, GetRecallScope, GetRoutes, GetSends, GetSnapshots, GetStrips,
+    GroupedMix, Groups, Inserts, Journal, Links, LoadSnapshot, Macros, MixerEvent, MusicianMix,
+    NextMeters, NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot, SaveSnapshot,
+    SetChannelColor, SetChannelName, SetGain, SetParam, SetPhantom, SetRecallScope, SetRoute,
+    SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute, Touched, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
-use crate::dto::{MetersDto, MixerEventDto};
+use crate::dto::{HeardDto, MetersDto, MixerEventDto};
 use crate::hub::{Hub, HubMessage, BULK, DESKTOP, LINKED, MESA};
 use crate::server::{Assets, Book, MixerSource, Server};
-use crate::{METERS_EVENT, MIXER_EVENT};
+use crate::{FEEDBACK_EVENT, METERS_EVENT, MIXER_EVENT};
 
 /// El registro de cambios (spec 086). Dura mas que la conexion con la mesa.
 #[derive(Clone, Default)]
@@ -171,6 +171,8 @@ pub struct Session {
     pub mix: MusicianMix<Desk>,
     pub watch_meters: WatchMeters<OscMixer>,
     pub analyze_strip: AnalyzeStrip<OscMixer>,
+    pub feedback_watch: Arc<FeedbackWatch<OscMixer>>,
+    pub feedback_cut: FeedbackCut<Desk>,
     pub get_params: GetParams<Desk>,
     pub set_param: SetParam<Desk>,
     pub get_snapshots: GetSnapshots<Desk>,
@@ -217,11 +219,19 @@ impl Session {
             NextMixerEvent::new(Arc::clone(&mixer)),
             hub.clone(),
         ));
-        let meters = tokio::spawn(forward_meters(app, NextMeters::new(Arc::clone(&mixer))));
+        let feedback_watch = Arc::new(FeedbackWatch::new(Arc::clone(&mixer)));
+        let meters = tokio::spawn(forward_meters(
+            app,
+            NextMeters::new(Arc::clone(&mixer)),
+            Arc::clone(&feedback_watch),
+        ));
         let scenes = tokio::spawn(reload_after_scene(hub.clone()));
         Ok(Self {
             watch_meters: WatchMeters::new(Arc::clone(&mixer)),
             analyze_strip: AnalyzeStrip::new(Arc::clone(&mixer)),
+            feedback_watch,
+            // Puede cortar sola: la ventana tiene que enterarse.
+            feedback_cut: FeedbackCut::new(Arc::clone(&follow)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
             macros: Macros::new(
@@ -292,11 +302,18 @@ async fn forward_events(next: NextMixerEvent<OscMixer>, hub: Hub) {
     }
 }
 
-async fn forward_meters(app: AppHandle, next: NextMeters<OscMixer>) {
+async fn forward_meters(
+    app: AppHandle,
+    next: NextMeters<OscMixer>,
+    feedback: Arc<FeedbackWatch<OscMixer>>,
+) {
     loop {
         match next.execute().await {
             Ok(frame) => {
                 let _ = app.emit(METERS_EVENT, MetersDto::from(&frame));
+                if let Some((channel, howls)) = feedback.hear(&frame) {
+                    let _ = app.emit(FEEDBACK_EVENT, HeardDto::new(channel, &howls));
+                }
             }
             Err(AppError::Port(PortError::NotConnected)) => break,
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
