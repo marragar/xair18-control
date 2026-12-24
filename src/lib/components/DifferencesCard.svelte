@@ -149,7 +149,7 @@
     </ul>
   {/if}
   <p class="muted-text">
-    No se comparan los efectos, el routing ni el procesado de buses y principal.
+    No se comparan los efectos ni el routing.
   </p>
 </div>
 

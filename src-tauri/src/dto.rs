@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use xair_application::{
-    Applied, ChannelSnapshot, FxSendState, Link, LinkMode, MixSource, MixerEvent, Nudge, SendState,
-    Snapshot, StripLabel,
+    Applied, Author, ChannelSnapshot, FxSendState, Link, LinkMode, MixSource, MixerEvent, Nudge,
+    Record, SendState, Snapshot, StripLabel, Touched,
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
@@ -329,6 +329,75 @@ pub struct ScopeResultDto {
 pub struct CopiesDto {
     pub folder: String,
     pub files: Vec<CopyFile>,
+    /// Las automaticas (spec 086).
+    pub auto: Vec<CopyFile>,
+}
+
+/// Una linea del registro (spec 086).
+#[derive(Debug, Clone, Serialize)]
+pub struct RecordDto {
+    pub at: u64,
+    /// `app`, `phone` u `other`.
+    pub author: &'static str,
+    /// La escucha del movil.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<u8>,
+    pub what: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Segun `what`: bus, efecto, escena o cuantas tiras.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<usize>,
+}
+
+impl From<&Record> for RecordDto {
+    fn from(record: &Record) -> Self {
+        let (author, phone) = match record.author {
+            Author::App => ("app", None),
+            Author::Phone(bus) => ("phone", Some(bus.number())),
+            Author::Other => ("other", None),
+        };
+        let strip = |what, channel| (what, Some(channel), None);
+        let numbered = |what, channel, n: u8| (what, Some(channel), Some(usize::from(n)));
+        let (what, channel, number) = match record.touched {
+            Touched::Fader(c) => strip("fader", c),
+            Touched::Mute(c) => strip("mute", c),
+            Touched::Name(c) => strip("name", c),
+            Touched::Color(c) => strip("color", c),
+            Touched::Pan(c) => strip("pan", c),
+            Touched::Gain(c) => strip("gain", c),
+            Touched::Phantom(c) => strip("phantom", c),
+            Touched::Link(c) => strip("link", c),
+            Touched::Insert(c) => strip("insert", c),
+            Touched::Send(c, bus) => numbered("send", c, bus.number()),
+            Touched::SendTap(c, bus) => numbered("tap", c, bus.number()),
+            Touched::FxSend(c, fx) => numbered("fxsend", c, fx.number()),
+            Touched::Block(c, block) => strip(block_name(block), c),
+            Touched::Fx(fx) => ("fx", None, Some(usize::from(fx.number()))),
+            Touched::SceneLoaded(id) => ("sceneload", None, Some(usize::from(id.number()))),
+            Touched::SceneSaved(id) => ("scenesave", None, Some(usize::from(id.number()))),
+            Touched::CopyRestored => ("copy", None, None),
+            Touched::Returned(strips) => ("returned", None, Some(strips)),
+        };
+        Self {
+            at: record.at,
+            author,
+            phone,
+            what,
+            id: channel.map(strip_id),
+            number,
+        }
+    }
+}
+
+fn block_name(block: ParamBlock) -> &'static str {
+    match block {
+        ParamBlock::Preamp => "preamp",
+        ParamBlock::Gate => "gate",
+        ParamBlock::Comp => "comp",
+        ParamBlock::Eq => "eq",
+        ParamBlock::Geq => "geq",
+    }
 }
 
 /// Lo que conviene saber de una copia antes de ponerla.

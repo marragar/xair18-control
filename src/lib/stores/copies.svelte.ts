@@ -1,9 +1,14 @@
-// Copias de la mesa en archivos de este dispositivo (spec 046).
+// Copias de la mesa en archivos de este dispositivo (spec 046), y las que se
+// guardan solas (spec 086).
 
 import { errorMessage, mixerClient } from "../mixer-client";
 import type { Copies, CopySummary } from "../types";
 import { mixer } from "./mixer.svelte";
 import { scenes } from "./scenes.svelte";
+import { settings } from "./settings.svelte";
+
+/** Lo que se deja a la app para leer lo suyo antes de la primera copia. */
+const FIRST_AUTO_MS = 20_000;
 
 interface Opened extends CopySummary {
   name: string;
@@ -19,6 +24,41 @@ class CopiesStore {
   result = $state("");
   /** Por que no vale el archivo elegido. */
   problem = $state("");
+  /** Por que no se ha podido guardar la ultima automatica. */
+  autoProblem = $state("");
+  #copying = false;
+
+  /** Guarda una copia cada `minutes`. Devuelve como pararlo. */
+  every(minutes: number): () => void {
+    const first = setTimeout(() => void this.auto(), FIRST_AUTO_MS);
+    const rest = setInterval(() => void this.auto(), minutes * 60_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(rest);
+    };
+  }
+
+  /** No bloquea la pantalla: en directo no se puede parar unos segundos. */
+  async auto(): Promise<void> {
+    // Un movil bloqueado para un musico no guarda la mesa.
+    if (this.#copying || scenes.busy !== null || settings.values.lockedBus > 0) return;
+    this.#copying = true;
+    const session = mixer.connected;
+    const rewrites = scenes.rewrites;
+    try {
+      const content = await mixerClient.readCopy();
+      // Mitad de una escena y mitad de otra no sirve de nada.
+      const mixed = scenes.busy !== null || scenes.rewrites !== rewrites;
+      if (mixed || mixer.connected !== session) return;
+      const saved = await mixerClient.saveAutoCopy(content);
+      this.autoProblem = "";
+      if (saved && this.list) await this.loadList();
+    } catch (e) {
+      this.autoProblem = `No se ha podido guardar la copia automática: ${errorMessage(e)}`;
+    } finally {
+      this.#copying = false;
+    }
+  }
 
   async loadList(): Promise<void> {
     try {
@@ -52,8 +92,9 @@ class CopiesStore {
     return saved;
   }
 
-  async open(name: string): Promise<void> {
-    await this.#check(name, () => mixerClient.openCopy(name));
+  /** `label`: como se la llama en pantalla. */
+  async open(name: string, auto = false, label = name): Promise<void> {
+    await this.#check(label, () => mixerClient.openCopy(name, auto));
   }
 
   async openFile(file: File): Promise<void> {

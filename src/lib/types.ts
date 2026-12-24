@@ -66,6 +66,19 @@ export interface Setting {
   max: number;
 }
 
+/** Una linea del registro de cambios (spec 086). */
+export interface JournalRecord {
+  /** Milisegundos desde 1970. */
+  at: number;
+  author: "app" | "phone" | "other";
+  /** La escucha del movil. */
+  phone?: number;
+  what: string;
+  id?: string;
+  /** Segun `what`: bus, efecto, escena o cuantas tiras. */
+  number?: number;
+}
+
 /** Un hueco de escena de la mesa (spec 043). Sin nombre = vacio. */
 export interface Scene {
   number: number;
@@ -103,6 +116,8 @@ export interface ScopeResult {
 export interface Copies {
   folder: string;
   files: { name: string; modified: number }[];
+  /** Las automaticas (spec 086). */
+  auto: { name: string; modified: number }[];
 }
 
 /** Lo que conviene saber de una copia antes de ponerla. */

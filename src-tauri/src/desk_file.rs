@@ -17,6 +17,9 @@ use crate::dto::{param_id, parse_param, parse_strip, strip_id};
 const FORMAT: &str = "xair-control";
 const VERSION: u32 = 1;
 const EXTENSION: &str = "json";
+/// Automaticas que se conservan: cuatro horas cada 5 minutos (spec 086).
+const KEEP_AUTO: usize = 48;
+const AUTO_PREFIX: &str = "auto-";
 const MAX_NAME: usize = 60;
 /// Una copia ocupa unos 60 KB. Mas de esto no es una copia.
 const MAX_BYTES: u64 = 1_000_000;
@@ -203,6 +206,38 @@ impl CopyFolder {
         &self.0
     }
 
+    /// La carpeta de las automaticas (spec 086).
+    pub fn auto(&self) -> Self {
+        Self(self.0.join("automaticas"))
+    }
+
+    /// Guarda una automatica, si no es igual que la ultima, y borra las que
+    /// sobran. Devuelve si se ha guardado. `at`: milisegundos desde 1970.
+    pub fn write_auto(&self, content: &str, at: u64) -> Result<bool, String> {
+        // El nombre lleva la hora: ordenadas por nombre, la mas nueva primero.
+        let mut names: Vec<_> = self
+            .list()?
+            .into_iter()
+            .map(|file| file.name)
+            .filter(|name| {
+                name.strip_prefix(AUTO_PREFIX)
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            })
+            .collect();
+        names.sort_unstable_by(|a, b| b.cmp(a));
+        let same = names
+            .first()
+            .is_some_and(|last| self.read(last).is_ok_and(|old| old == content));
+        if same {
+            return Ok(false);
+        }
+        self.write(&format!("{AUTO_PREFIX}{at:013}"), content)?;
+        for old in names.iter().skip(KEEP_AUTO - 1) {
+            fs::remove_file(self.file(old)?).map_err(text)?;
+        }
+        Ok(true)
+    }
+
     /// La mas nueva primero.
     pub fn list(&self) -> Result<Vec<CopyFile>, String> {
         let entries = match fs::read_dir(&self.0) {
@@ -376,6 +411,25 @@ mod tests {
         assert!(folder.check_new("Ensayo", true).is_ok());
         assert!(folder.check_new("Otro", false).is_ok());
         fs::remove_dir_all(folder.path()).unwrap();
+    }
+
+    #[test]
+    fn automatic_copies_are_not_repeated_and_old_ones_go() {
+        let base = folder("automaticas");
+        base.write("Ensayo", "a mano").unwrap();
+        let auto = base.auto();
+        assert_eq!(auto.write_auto("uno", 1), Ok(true));
+        assert_eq!(auto.write_auto("uno", 2), Ok(false));
+        for at in 3..100 {
+            assert_eq!(auto.write_auto(&at.to_string(), at), Ok(true));
+        }
+        let names: Vec<_> = auto.list().unwrap().into_iter().map(|c| c.name).collect();
+        assert_eq!(names.len(), KEEP_AUTO);
+        assert!(names.contains(&"auto-0000000000099".to_owned()));
+        assert!(!names.contains(&"auto-0000000000001".to_owned()));
+        // Las hechas a mano no cuentan ni se tocan.
+        assert_eq!(base.list().unwrap().len(), 1);
+        fs::remove_dir_all(base.path()).unwrap();
     }
 
     #[test]

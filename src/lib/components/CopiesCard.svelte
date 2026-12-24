@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { copies } from "../stores/copies.svelte";
   import { scenes } from "../stores/scenes.svelte";
-  import { settings } from "../stores/settings.svelte";
+  import { CHOICES, settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
 
   const MAX_NAME = 60;
@@ -12,9 +12,19 @@
   let name = $state("");
   let replacing = $state(false);
   let picker: HTMLInputElement;
+  /** Cuantas se ven sin pedir mas: las automaticas se acumulan. */
+  const SHOWN = 6;
+  let all = $state(false);
 
   const trimmed = $derived(name.trim());
   const busy = $derived(scenes.busy !== null);
+  /** A mano y automaticas, la mas nueva arriba. */
+  const files = $derived(
+    [
+      ...(copies.list?.files.map((f) => ({ ...f, auto: false })) ?? []),
+      ...(copies.list?.auto.map((f) => ({ ...f, auto: true })) ?? []),
+    ].sort((a, b) => b.modified - a.modified),
+  );
 
   onMount(() => void copies.loadList());
 
@@ -39,8 +49,20 @@
   <h2>Copias en este dispositivo</h2>
   <p class="muted-text">
     Guardan en un archivo las tiras, los envíos, el previo, el gate, el compresor y el EQ. No guardan
-    los efectos, el routing ni el procesado de buses y principal.
+    los efectos ni el routing.
   </p>
+
+  <div class="every">
+    <span>Guardar sola cada</span>
+    <div class="segmented" role="group" aria-label="Guardar sola cada">
+      {#each CHOICES.autoCopy as [value, text] (value)}
+        <button aria-pressed={settings.values.autoCopy === value} onclick={() => settings.set("autoCopy", value)}>
+          {text}
+        </button>
+      {/each}
+    </div>
+  </div>
+  {#if copies.autoProblem}<p class="problem" role="alert">{copies.autoProblem}</p>{/if}
 
   <form
     onsubmit={(e) => {
@@ -96,19 +118,26 @@
   </p>
   {#if copies.problem}<p class="problem" role="alert">{copies.problem}</p>{/if}
 
-  {#if copies.list?.files.length}
+  {#if files.length}
     <ul>
-      {#each copies.list.files as file (file.name)}
+      {#each all ? files : files.slice(0, SHOWN) as file (`${file.auto}:${file.name}`)}
+        {@const when = file.modified ? date.format(file.modified) : ""}
         <li>
-          <button disabled={busy} onclick={() => copies.open(file.name)}>
-            <span class="name">{file.name}</span>
-            {#if file.modified}
-              <span class="muted-text">{date.format(file.modified)}</span>
-            {/if}
+          <button
+            disabled={busy}
+            onclick={() => copies.open(file.name, file.auto, file.auto ? `Automática, ${when}` : file.name)}
+          >
+            <span class="name">{file.auto ? "Automática" : file.name}</span>
+            {#if when}<span class="muted-text">{when}</span>{/if}
           </button>
         </li>
       {/each}
     </ul>
+    {#if files.length > SHOWN}
+      <button aria-expanded={all} onclick={() => (all = !all)}>
+        {all ? "Ver menos" : `Ver todas (${files.length})`}
+      </button>
+    {/if}
   {:else if copies.list}
     <p class="muted-text">Todavía no hay ninguna.</p>
   {/if}
@@ -149,6 +178,16 @@
   }
   .ask button:not(.danger) {
     background: var(--p3);
+  }
+  .every {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .every .segmented {
+    flex: 1 1 260px;
+    max-width: 360px;
   }
   .status:empty {
     display: none;

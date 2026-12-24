@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Registro de cambios** (spec 086): ventana que se da por parte de una escena cargada desde otra app, sin medir ([escenas](/protocol/snapshots.md)).
 * **Alcance de las escenas** (spec 045): que indice de las 59 marcas es cada bloque, del documento oficial y sin probar ([escenas](/protocol/snapshots.md)).
 * **Espectro** (spec 075): la app elige la senal con `/-stat/rta/source` y pinta `/meters/4`; la numeracion a partir de los retornos es una suposicion ([medidores](/protocol/meters.md)).
 * **Buses y LR** (spec 026): la app usa las 6 bandas, `eq/mode`, las 31 bandas de `geq` y `dyn`, sin probar con la mesa ([procesado](/protocol/channel-processing.md)).

@@ -1,10 +1,12 @@
 <script lang="ts">
   // "Herramientas", una a la vez: copiar escuchas (spec 060), lista del concierto
-  // (spec 081), tempo para el delay (spec 082) y que ha cambiado desde la escena
-  // (spec 085).
+  // (spec 081), tempo para el delay (spec 082), que ha cambiado desde la escena
+  // (spec 085) y copias y registro (spec 086).
   import ConcertList from "./ConcertList.svelte";
+  import CopiesCard from "./CopiesCard.svelte";
   import CopyMixes from "./CopyMixes.svelte";
   import DifferencesCard from "./DifferencesCard.svelte";
+  import JournalCard from "./JournalCard.svelte";
   import TempoCard from "./TempoCard.svelte";
   import { nav, type ToolId } from "../stores/nav.svelte";
 
@@ -17,7 +19,13 @@
         { id: "tempo", label: "Tempo para el delay" },
       ],
     },
-    { title: "Antes y después", tools: [{ id: "differences", label: "Qué ha cambiado" }] },
+    {
+      title: "Antes y después",
+      tools: [
+        { id: "differences", label: "Qué ha cambiado" },
+        { id: "copies", label: "Copias y registro" },
+      ],
+    },
   ];
 </script>
 
@@ -42,8 +50,11 @@
       <ConcertList />
     {:else if nav.tool === "tempo"}
       <TempoCard />
-    {:else}
+    {:else if nav.tool === "differences"}
       <DifferencesCard />
+    {:else}
+      <CopiesCard />
+      <JournalCard />
     {/if}
   </div>
 </section>

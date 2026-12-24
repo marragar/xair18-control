@@ -1,9 +1,7 @@
 <script lang="ts">
   // Specs 043 y 044: las escenas que guarda la mesa.
   import { onMount } from "svelte";
-  import CopiesCard from "./CopiesCard.svelte";
   import ScopeCard from "./ScopeCard.svelte";
-  import { nav } from "../stores/nav.svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { settings } from "../stores/settings.svelte";
 
@@ -56,15 +54,7 @@
   }
 </script>
 
-<section class={["scenes", nav.scenesPlace]}>
-  <div class="tabs" role="group" aria-label="Dónde están las escenas">
-    <button aria-pressed={nav.scenesPlace === "mixer"} onclick={() => (nav.scenesPlace = "mixer")}>
-      En la mesa
-    </button>
-    <button aria-pressed={nav.scenesPlace === "device"} onclick={() => (nav.scenesPlace = "device")}>
-      En este dispositivo
-    </button>
-  </div>
+<section class="scenes">
   <div class="side">
     {#if scene}
       <div class="card detail">
@@ -149,7 +139,6 @@
         <ScopeCard number={scene.number} />
       {/key}
     {/if}
-    <CopiesCard />
   </div>
 
   <div class="card list">
@@ -191,9 +180,6 @@
     grid-template-rows: minmax(0, 1fr);
     gap: 10px;
     min-height: 0;
-  }
-  .tabs {
-    display: none;
   }
   /* Cada columna se desplaza sola: el detalle no se pierde al bajar por la lista. */
   .side {
@@ -285,22 +271,6 @@
     }
     .side {
       display: contents;
-    }
-    .tabs {
-      display: flex;
-      gap: 6px;
-    }
-    .tabs button {
-      flex: 1;
-    }
-    .tabs button[aria-pressed="true"] {
-      background: var(--ac);
-      color: var(--ink);
-    }
-    .mixer :global(.copies),
-    .device .detail,
-    .device .list {
-      display: none;
     }
     .detail {
       position: sticky;
