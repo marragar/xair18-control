@@ -77,6 +77,9 @@
       </label>
       <output class="mono" aria-label="Ganancia actual">{text(gain)}</output>
     </div>
+    {#if settings.values.gainAssist}
+      <p class="muted-text">GainAssist activado: la mezcla se compensa al moverla.</p>
+    {/if}
     <div class="steps" role="group" aria-label="Cambiar la ganancia">
       {#each STEPS as step (step)}
         <button

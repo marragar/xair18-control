@@ -112,6 +112,14 @@ impl SendTap {
     pub fn index(self) -> u8 {
         self as u8
     }
+
+    /// Si la senal sale antes del fader. Un envio de grupo sigue al fader.
+    pub const fn before_fader(self) -> bool {
+        matches!(
+            self,
+            Self::Input | Self::PreEq | Self::PostEq | Self::PreFader
+        )
+    }
 }
 
 #[cfg(test)]

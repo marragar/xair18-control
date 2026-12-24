@@ -9,7 +9,7 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AnalyzeStrip, AppError, ApplyDesk, Author, ClearSolos, CompareDesk, DeleteSnapshot,
+    AnalyzeStrip, AppError, ApplyDesk, AssistedGain, Author, ClearSolos, CompareDesk, DeleteSnapshot,
     DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetRecallScope,
     GetRoutes, GetSends, GetSnapshots, GetStrips, Inserts, Journal, Links, LoadSnapshot,
     MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed, PortError, ReadDesk,
@@ -151,6 +151,8 @@ pub struct Session {
     pub set_color: SetChannelColor<Desk>,
     pub set_pan: SetChannelPan<Desk>,
     pub set_gain: SetGain<Desk>,
+    /// La ganancia con GainAssist (spec 059).
+    pub assisted_gain: AssistedGain<Desk>,
     pub set_phantom: SetPhantom<Desk>,
     pub set_solo: SetSolo<Desk>,
     pub clear_solos: ClearSolos<Desk>,
@@ -229,6 +231,8 @@ impl Session {
             set_solo: SetSolo::new(Arc::clone(&desk)),
             clear_solos: ClearSolos::new(Arc::clone(&desk)),
             set_gain: SetGain::new(Arc::clone(&desk)),
+            // Lo compensado tambien lo tiene que pintar la ventana.
+            assisted_gain: AssistedGain::new(Arc::clone(&desk), hub.observe(Arc::clone(&mixer), LINKED)),
             set_phantom: SetPhantom::new(Arc::clone(&desk)),
             get_sends: GetSends::new(Arc::clone(&desk)),
             set_send_tap: SetSendTap::new(Arc::clone(&desk)),

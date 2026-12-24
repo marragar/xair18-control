@@ -30,6 +30,13 @@ export interface ChannelState {
 }
 
 /** Envio de una tira a un bus. */
+/** La ganancia enviada (spec 059). */
+export interface SentGain {
+  db: number;
+  /** GainAssist no ha podido compensarlo todo. */
+  short: boolean;
+}
+
 export interface SendState {
   id: string;
   /** 1..6. */

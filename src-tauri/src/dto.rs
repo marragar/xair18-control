@@ -113,6 +113,14 @@ impl ChannelStateDto {
     }
 }
 
+/// La ganancia que se ha enviado (spec 059).
+#[derive(Debug, Clone, Serialize)]
+pub struct SentGainDto {
+    pub db: f32,
+    /// GainAssist no ha podido compensarlo todo.
+    pub short: bool,
+}
+
 /// Envio de una tira a un bus.
 #[derive(Debug, Clone, Serialize)]
 pub struct SendDto {

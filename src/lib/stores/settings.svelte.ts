@@ -20,6 +20,8 @@ export interface Settings {
   fineKeys: boolean;
   doubleTapZero: boolean;
   confirmPhantom: boolean;
+  /** Compensar la mezcla al cambiar la ganancia (spec 059). */
+  gainAssist: boolean;
   /** Preguntar antes de cargar una escena (spec 043). */
   confirmScene: boolean;
   /** Cada cuantos minutos se guarda sola una copia (spec 086); 0 = nunca. */
@@ -62,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fineKeys: false,
   doubleTapZero: true,
   confirmPhantom: true,
+  gainAssist: false,
   confirmScene: true,
   autoCopy: 5,
   useShortcuts: true,

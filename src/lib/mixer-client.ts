@@ -36,6 +36,7 @@ import type {
   ServerInfo,
   Setting,
   UpdateStatus,
+  SentGain,
 } from "./types";
 
 export { Denied, type Hello } from "./remote";
@@ -97,8 +98,8 @@ export const mixerClient = {
   },
 
   /** Devuelve la ganancia enviada, redondeada al paso de la mesa. */
-  setGain(id: string, db: number): Promise<number> {
-    return invoke("set_gain", { id, db });
+  setGain(id: string, db: number, assist: boolean): Promise<SentGain> {
+    return invoke("set_gain", { id, db, assist });
   },
 
   setPhantom(id: string, on: boolean): Promise<void> {
