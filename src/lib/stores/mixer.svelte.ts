@@ -19,6 +19,7 @@ import { settings } from "./settings.svelte";
 /** Controles que se arrastran. */
 type Control = "fader" | "pan" | "send" | "fxsend" | "fxparam";
 
+const SHORT_ASSIST = "GainAssist no ha podido compensarlo todo: hay un nivel o un umbral al tope.";
 const LOCKED = "Modo concierto: eso está bloqueado. Sal del modo para cambiarlo.";
 const NOTICE_MS = 3500;
 
@@ -505,11 +506,12 @@ class MixerStore {
     ch.gain = value;
     void this.#latest(`gain:${id}`, async () => {
       try {
-        const sent = await mixerClient.setGain(id, value);
+        const sent = await mixerClient.setGain(id, value, settings.values.gainAssist);
         if (ch.gain === value) {
-          ch.gain = sent;
-          history.settle(`gain:${id}`, sent);
+          ch.gain = sent.db;
+          history.settle(`gain:${id}`, sent.db);
         }
+        if (sent.short) this.#warn(SHORT_ASSIST);
       } catch (e) {
         ch.gain = before;
         history.drop(`gain:${id}`);

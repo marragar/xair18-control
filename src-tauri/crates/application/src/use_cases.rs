@@ -122,7 +122,10 @@ pub(crate) async fn uses_own_preamp<M: MixerPort>(
     Ok(mixer.get_input_source(channel).await? == number - 1)
 }
 
-async fn require_own_preamp<M: MixerPort>(mixer: &M, channel: ChannelId) -> Result<(), AppError> {
+pub(crate) async fn require_own_preamp<M: MixerPort>(
+    mixer: &M,
+    channel: ChannelId,
+) -> Result<(), AppError> {
     if uses_own_preamp(mixer, channel).await? {
         Ok(())
     } else {

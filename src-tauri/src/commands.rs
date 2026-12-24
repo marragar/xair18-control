@@ -19,7 +19,7 @@ use crate::dto::{
     finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
     parse_scope_item, parse_scope_preset, parse_source, parse_strip, strip_id, AppliedDto,
     ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto, FxParamDto,
-    FxSendDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
+    FxSendDto, SentGainDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
     RecallScopeDto, RecordDto, RouteDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
@@ -173,13 +173,35 @@ pub async fn clear_solos(state: State<'_, AppState>) -> CmdResult<()> {
     session.clear_solos.execute().await.map_err(msg)
 }
 
-/// Spec 015. Devuelve la ganancia enviada, redondeada al paso de la mesa.
+/// Specs 015 y 059. Devuelve la ganancia enviada, redondeada al paso de la mesa.
+/// Con `assist`, mueve lo que depende de ella para que la mezcla suene igual.
 #[tauri::command]
-pub async fn set_gain(state: State<'_, AppState>, id: String, db: f32) -> CmdResult<f32> {
+pub async fn set_gain(
+    state: State<'_, AppState>,
+    id: String,
+    db: f32,
+    assist: bool,
+) -> CmdResult<SentGainDto> {
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
-    let gain = session.set_gain.execute(channel, db).await.map_err(msg)?;
-    Ok(gain.db())
+    if !assist {
+        let gain = session.set_gain.execute(channel, db).await.map_err(msg)?;
+        return Ok(SentGainDto {
+            db: gain.db(),
+            short: false,
+        });
+    }
+    // Que no se crucen con un fader o un envio que se este moviendo.
+    let _faders = session.technician.lock().await;
+    let sent = session
+        .assisted_gain
+        .execute(channel, db)
+        .await
+        .map_err(msg)?;
+    Ok(SentGainDto {
+        db: sent.gain.db(),
+        short: sent.short,
+    })
 }
 
 /// Spec 015.
