@@ -5,8 +5,8 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, EffectType, Fader, Gain, MixerInfo, Mute, Pan, ParamValue, SendTap,
-    CHANNEL_NAME_MAX_CHARS,
+    ChannelColor, ChannelName, EffectType, Fader, Gain, InsertSlot, MixerInfo, Mute, Pan,
+    ParamValue, SendTap, CHANNEL_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -209,6 +209,20 @@ pub(crate) fn parse_param(msg: &OscMessage) -> Result<ParamValue, PortError> {
     })
 }
 
+/// El hueco de `.../insert/sel`: un entero.
+pub(crate) fn parse_slot(msg: &OscMessage) -> Result<InsertSlot, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(i)) => u8::try_from(*i).ok().and_then(|i| InsertSlot::new(i).ok()),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected insert slot on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
@@ -253,6 +267,17 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         return parse_effect(msg)
             .ok()
             .map(|effect| MixerEvent::FxTypeChanged { fx, effect });
+    }
+    if let Some((channel, param)) = address::parse_insert(&msg.addr) {
+        return match param {
+            "sel" => parse_slot(msg)
+                .ok()
+                .map(|slot| MixerEvent::InsertSlotChanged { channel, slot }),
+            "on" => parse_switch(msg)
+                .ok()
+                .map(|on| MixerEvent::InsertOnChanged { channel, on }),
+            _ => None,
+        };
     }
     if let Some((fx, param)) = address::parse_effect_param(&msg.addr) {
         return parse_param(msg)

@@ -5,6 +5,7 @@ import type {
   ChannelState,
   FxSendState,
   MixerEvent,
+  InsertState,
   MixerInfo,
   ParamValue,
   Nudge,
@@ -35,6 +36,9 @@ class MixerStore {
   effects = $state<Record<number, number>>({});
   /** Parametros leidos de cada procesador, por numero (spec 037). */
   fxParams = $state<Record<number, Record<number, ParamValue>>>({});
+
+  /** El insert de cada tira que tiene, ya leido (spec 029). */
+  inserts = $state<Record<string, InsertState>>({});
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
@@ -69,6 +73,7 @@ class MixerStore {
     this.fxSends = {};
     this.effects = {};
     this.fxParams = {};
+    this.inserts = {};
   }
 
   strip(id: string): ChannelState | undefined {
@@ -177,6 +182,44 @@ class MixerStore {
     if (!params) return;
     params[param] = value;
     void this.#latest(`fxparam:${fx}:${param}`, () => mixerClient.setEffectParam(fx, param, value));
+  }
+
+  async loadInserts(): Promise<void> {
+    const session = this.connected;
+    try {
+      const inserts = await mixerClient.getInserts();
+      if (this.connected !== session) return;
+      for (const insert of inserts) this.inserts[insert.id] = insert;
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
+  async setInsertSlot(id: string, slot: number): Promise<void> {
+    await this.#setInsert(id, "slot", slot, () => mixerClient.setInsertSlot(id, slot));
+  }
+
+  async setInsertOn(id: string, on: boolean): Promise<void> {
+    await this.#setInsert(id, "on", on, () => mixerClient.setInsertOn(id, on));
+  }
+
+  async #setInsert<K extends "slot" | "on">(
+    id: string,
+    key: K,
+    value: InsertState[K],
+    write: () => Promise<void>,
+  ): Promise<void> {
+    if (this.#locked()) return;
+    const insert = this.inserts[id];
+    if (!insert) return;
+    const before = insert[key];
+    insert[key] = value;
+    try {
+      await write();
+    } catch (e) {
+      insert[key] = before;
+      this.error = errorMessage(e);
+    }
   }
 
   async loadChannelSends(id: string): Promise<void> {
@@ -421,6 +464,16 @@ class MixerStore {
     if (event.kind === "tap") {
       const send = this.send(event.id, event.bus);
       if (send) send.tap = event.tap;
+      return;
+    }
+    if (event.kind === "insertslot") {
+      const insert = this.inserts[event.id];
+      if (insert) insert.slot = event.slot;
+      return;
+    }
+    if (event.kind === "inserton") {
+      const insert = this.inserts[event.id];
+      if (insert) insert.on = event.on;
       return;
     }
     if (event.kind === "fxtype") {

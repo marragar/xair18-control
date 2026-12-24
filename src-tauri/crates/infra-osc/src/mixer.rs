@@ -18,8 +18,8 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, MixerInfo,
-    Mute, Pan, ParamValue, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, MixerInfo, Mute, Pan, ParamValue, SendTap,
 };
 
 use crate::address::{self, ChannelParam};
@@ -399,6 +399,24 @@ impl MixerPort for OscMixer {
 
     async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
         codec::parse_param(&self.query(&address::effect_param(fx, param)).await?)
+    }
+
+    async fn set_insert_slot(&self, channel: ChannelId, slot: InsertSlot) -> Result<(), PortError> {
+        let arg = OscType::Int(slot.index().into());
+        self.send(&address::insert(channel, "sel"), vec![arg]).await
+    }
+
+    async fn get_insert_slot(&self, channel: ChannelId) -> Result<InsertSlot, PortError> {
+        codec::parse_slot(&self.query(&address::insert(channel, "sel")).await?)
+    }
+
+    async fn set_insert_on(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let arg = OscType::Int(on.into());
+        self.send(&address::insert(channel, "on"), vec![arg]).await
+    }
+
+    async fn get_insert_on(&self, channel: ChannelId) -> Result<bool, PortError> {
+        codec::parse_switch(&self.query(&address::insert(channel, "on")).await?)
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

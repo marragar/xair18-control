@@ -16,8 +16,8 @@ use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
     finite_db, parse_bus, parse_source, parse_strip, strip_id, ChannelStateDto, DeviceDto,
-    EffectDto, FxParamDto, FxSendDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto,
-    ParamValueDto, SendDto, ServerDto,
+    EffectDto, FxParamDto, FxSendDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto,
+    NudgeDto, ParamValueDto, SendDto, ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -381,6 +381,37 @@ pub async fn set_effect_param(
         .set_param(fx, param, value.into())
         .await
         .map_err(msg)
+}
+
+/// Spec 029. El insert de cada tira que tiene.
+#[tauri::command]
+pub async fn get_inserts(state: State<'_, AppState>) -> CmdResult<Vec<InsertDto>> {
+    let session = state.session().await?;
+    let inserts = session.inserts.all().await.map_err(msg)?;
+    Ok(inserts
+        .into_iter()
+        .map(|insert| InsertDto {
+            id: strip_id(insert.channel),
+            slot: insert.slot.index(),
+            on: insert.on,
+        })
+        .collect())
+}
+
+/// Spec 029.
+#[tauri::command]
+pub async fn set_insert_slot(state: State<'_, AppState>, id: String, slot: u8) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.inserts.assign(channel, slot).await.map_err(msg)
+}
+
+/// Spec 029.
+#[tauri::command]
+pub async fn set_insert_on(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session.inserts.set_on(channel, on).await.map_err(msg)
 }
 
 async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {

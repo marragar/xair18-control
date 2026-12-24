@@ -56,6 +56,29 @@ impl FxId {
     }
 }
 
+/// Que hueco de efecto lleva insertado una tira (spec 029): 0 ninguno y, en
+/// canales y buses, 1..8 = FX1 A, FX1 B ... FX4 B; en el master, 1..4 = FX 1..4
+/// entero. Cuantos admite cada tira lo dice [`ChannelId::insert_slots`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct InsertSlot(u8);
+
+impl InsertSlot {
+    pub const NONE: Self = Self(0);
+    pub const MAX: u8 = 2 * FX_RETURNS;
+
+    pub fn new(index: u8) -> Result<Self, DomainError> {
+        if index <= Self::MAX {
+            Ok(Self(index))
+        } else {
+            Err(DomainError::InsertSlotOutOfRange(index))
+        }
+    }
+
+    pub const fn index(self) -> u8 {
+        self.0
+    }
+}
+
 /// De que punto del canal sale la senal de un envio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SendTap {
@@ -108,6 +131,16 @@ mod tests {
         assert!(FxId::new(4).is_ok());
         assert!(FxId::new(5).is_err());
         assert_eq!(FxId::all().count(), 4);
+    }
+
+    #[test]
+    fn insert_slot_is_validated() {
+        assert_eq!(InsertSlot::new(0).unwrap(), InsertSlot::NONE);
+        assert!(InsertSlot::new(8).is_ok());
+        assert!(InsertSlot::new(9).is_err());
+        assert_eq!(ChannelId::input(1).unwrap().insert_slots(), 8);
+        assert_eq!(ChannelId::main().insert_slots(), 4);
+        assert_eq!(ChannelId::aux_return().insert_slots(), 0);
     }
 
     #[test]
