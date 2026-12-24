@@ -1,4 +1,4 @@
-# ADR 0007: Que se puede tocar de un efecto en modo concierto
+# ADR 0009: Que se puede tocar de un efecto en modo concierto
 
 - Estado: pendiente (decidir al probar con la mesa real)
 - Fecha: 2026-12-24
