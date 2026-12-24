@@ -156,12 +156,37 @@ button.danger:hover:not(:disabled) {
   font-weight: 600;
 }
 
-/* En el movil, como en la maqueta, los controles miden 44 px. */
-@media (max-width: 699.98px) {
+/* En el movil, como en la maqueta, y siempre que se use el dedo, los controles
+   miden 44 px (specs 067 y 053). */
+@media (max-width: 699.98px), (pointer: coarse) {
   button,
   .field,
   .segmented button {
     min-height: 44px;
+  }
+
+  button {
+    min-width: 44px;
+  }
+}
+
+/* Con el dedo, mantener pulsado no selecciona ni abre menus, y dos toques
+   seguidos no amplian (spec 053). */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  button {
+    touch-action: manipulation;
   }
 }
 

@@ -160,6 +160,11 @@
     grid-column: 1 / -1;
     height: 36px;
   }
+  @media (max-width: 699.98px), (pointer: coarse) {
+    .row .level {
+      height: 44px;
+    }
+  }
   .name {
     display: flex;
     align-items: center;

@@ -192,4 +192,9 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  @media (max-width: 699.98px), (pointer: coarse) {
+    input[type="range"] {
+      min-height: 44px;
+    }
+  }
 </style>

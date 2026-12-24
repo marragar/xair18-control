@@ -188,6 +188,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  @media screen and (pointer: coarse), screen and (max-width: 699.98px) {
+    .inputs li input {
+      min-height: 44px;
+    }
+  }
   .swatch {
     display: grid;
     place-items: center;

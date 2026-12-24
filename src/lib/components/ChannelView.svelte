@@ -285,6 +285,15 @@
   .single {
     grid-template-columns: minmax(0, 1fr);
   }
+  @media (max-width: 699.98px), (pointer: coarse) {
+    .colors {
+      grid-template-columns: repeat(8, 44px);
+    }
+    .color {
+      width: 44px;
+      height: 44px;
+    }
+  }
   @media (max-width: 699.98px) {
     .who {
       flex: 1 0 100%;
@@ -305,10 +314,6 @@
     }
     .colors {
       grid-template-columns: repeat(4, 44px);
-    }
-    .color {
-      width: 44px;
-      height: 44px;
     }
   }
 </style>
