@@ -327,6 +327,7 @@ const ROUTING_PREFIX: &str = "/routing/";
 pub(crate) fn route(output: Output) -> String {
     match output.kind() {
         OutputKind::Aux => format!("{ROUTING_PREFIX}aux/{:02}/src", output.number()),
+        OutputKind::P16 => format!("{ROUTING_PREFIX}p16/{:02}/src", output.number()),
         // Sin `/src`: es la que contesto la mesa real.
         OutputKind::Main => format!("{ROUTING_PREFIX}main/{:02}", output.number()),
     }
@@ -466,6 +467,9 @@ mod tests {
         assert_eq!(route(aux), "/routing/aux/03/src");
         assert_eq!(route(main), "/routing/main/01");
         assert_eq!(parse_route("/routing/aux/03/src"), Some(aux));
+        let p16 = Output::new(OutputKind::P16, 16).unwrap();
+        assert_eq!(route(p16), "/routing/p16/16/src");
+        assert_eq!(parse_route("/routing/p16/16/src"), Some(p16));
         assert_eq!(parse_route("/routing/aux/07/src"), None);
         assert_eq!(parse_route("/routing/aux/03/pos"), None);
     }

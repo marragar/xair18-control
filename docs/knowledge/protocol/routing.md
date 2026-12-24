@@ -78,8 +78,8 @@ De la misma herramienta: `/routing/p16/NN/src` usa la tabla de las aux, y la
 principal (`main/01`) y los auriculares (`main/02`) eligen entre `0` LR, `1`
 monitor y `2`..`10` los pares USB 1-2 a 17-18.
 
-La app lee y escribe `aux/NN/src` y `main/01` (spec 055), sin probar la
-escritura. Para la principal usa la direccion que contesto en la mesa
+La app lee y escribe `aux/NN/src` y `main/01` (spec 055) y `p16/NN/src` (spec
+056), sin probar la escritura. Para la principal usa la direccion que contesto en la mesa
 (`/routing/main/01`); `XAirSetScene` escribe `/routing/main/01/src`.
 
 ## Enlaces estereo

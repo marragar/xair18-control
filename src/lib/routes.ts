@@ -9,7 +9,8 @@ export interface SourceGroup {
 }
 
 export function outputName(kind: OutputKind, number: number): string {
-  return kind === "main" ? "Principal (LR)" : `Aux ${number}`;
+  if (kind === "main") return "Principal (LR)";
+  return kind === "aux" ? `Aux ${number}` : `Ultranet ${number}`;
 }
 
 function group(title: string, first: number, labels: string[]): SourceGroup {
