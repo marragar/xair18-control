@@ -124,8 +124,12 @@ sus comentarios (algunos marcados "2x" son dobles: dos juegos independientes).
 Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
 parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
 unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
-`min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: Hall (0)
-y Stereo delay (10). El resto se ensena en crudo.
+`min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: las
+reverbs (0 a 9) y Stereo delay (10). El resto se ensena en crudo.
+
+En «Vintage reverb» (modulacion) y «Vintage room» (tamano, primeras reflexiones
+y reflexiones izquierda y derecha) los comentarios de Maillot dan un rango y su
+codigo otro (por ejemplo 0..10 y 0..100). La app sigue el codigo.
 
 ## Pendiente de verificar con la mesa
 

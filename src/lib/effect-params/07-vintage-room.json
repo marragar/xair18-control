@@ -1,0 +1,18 @@
+{
+  "type": 7,
+  "params": [
+    { "name": "Retardo de la reverb", "kind": "linear", "min": 0, "max": 200, "unit": "ms" },
+    { "name": "Decay", "kind": "log", "min": 0.1, "max": 20, "unit": "s", "decimals": 2 },
+    { "name": "Tamaño", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Densidad", "kind": "linear", "min": 1, "max": 30 },
+    { "name": "Primeras reflexiones", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Nivel", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Multiplicador de graves", "kind": "log", "min": 0.1, "max": 10, "unit": "x", "decimals": 2 },
+    { "name": "Multiplicador de agudos", "kind": "log", "min": 0.1, "max": 10, "unit": "x", "decimals": 2 },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Reflexión izquierda", "kind": "linear", "min": 0, "max": 200 },
+    { "name": "Reflexión derecha", "kind": "linear", "min": 0, "max": 200 },
+    { "name": "Congelar", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}
