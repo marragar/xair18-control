@@ -15,9 +15,15 @@ codigo de Windows y Apple son de pago.
   `main`, con `tauri-action`.
 - Sin certificados de pago. En macOS se firma "ad-hoc".
 - Se publica a mano: el workflow solo deja borradores.
+- La app se actualiza con el plugin `updater` de Tauri contra el `latest.json`
+  de la ultima release, firmado con una clave propia (spec 132). Pregunta
+  antes de instalar.
 
 ## Consecuencias
 
 - Windows avisa de "editor desconocido" y macOS obliga a permitir la app a mano.
 - macOS se compila pero nadie puede probarlo (ADR 0005).
+- La clave privada de firma vive en los secretos del repo y en una copia fuera
+  de el. Si se pierde, las apps instaladas no se pueden actualizar solas.
+- La app hace una peticion a GitHub al abrirse.
 - Como publicar: [publicar-version.md](../publicar-version.md).

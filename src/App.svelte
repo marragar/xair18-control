@@ -4,6 +4,7 @@
   import DiscoveryView from "./lib/components/DiscoveryView.svelte";
   import LockedView from "./lib/components/LockedView.svelte";
   import RemoteView from "./lib/components/RemoteView.svelte";
+  import UpdateBanner from "./lib/components/UpdateBanner.svelte";
   import { mixerClient } from "./lib/mixer-client";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
@@ -11,12 +12,14 @@
   import { server } from "./lib/stores/server.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
   import { settings } from "./lib/stores/settings.svelte";
+  import { update } from "./lib/stores/update.svelte";
 
   onMount(() => {
     if (mixerClient.remote) return;
     void server.watch();
     void links.restore();
     void reconnectLast();
+    void update.check(true);
   });
 
   function unlock(): void {
@@ -36,10 +39,13 @@
       locked={links.of(settings.values.lockedBus)?.mode === "exact"}
       onexit={unlock}
     />
-  {:else if mixer.connected && !nav.showConnection}
-    <AppShell />
   {:else}
-    <DiscoveryView />
+    <UpdateBanner />
+    {#if mixer.connected && !nav.showConnection}
+      <AppShell />
+    {:else}
+      <DiscoveryView />
+    {/if}
   {/if}
 </div>
 

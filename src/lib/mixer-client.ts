@@ -19,6 +19,7 @@ import type {
   Problem,
   SendState,
   ServerInfo,
+  UpdateStatus,
 } from "./types";
 
 export { Denied, type Hello } from "./remote";
@@ -182,6 +183,15 @@ export const mixerClient = {
   /** Enlaza o suelta la pareja estereo de una entrada o un bus. */
   setStereoLink(id: string, linked: boolean): Promise<void> {
     return invoke("set_stereo_link", { id, linked });
+  },
+
+  // Spec 132: solo en el ordenador; el movil no actualiza nada.
+  checkUpdate(): Promise<UpdateStatus> {
+    return invoke("check_update");
+  },
+
+  installUpdate(): Promise<void> {
+    return invoke("install_update");
   },
 
   serverStart(): Promise<ServerInfo> {
