@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Surround** (spec 066): la app escribe el paneo de envio en el bus impar de una pareja enlazada y el mismo nivel en los dos, sin probar ([procesado](/protocol/channel-processing.md)).
 * **Envios USB** (spec 057): la app lee y escribe `usb/NN/src`, sin probar ([routing](/protocol/routing.md)).
 * **Ultranet** (spec 056): la app lee y escribe `p16/NN/src`, sin probar ([routing](/protocol/routing.md)).
 * **Salidas** (spec 055): tabla de senales de la principal y de Ultranet, y la app lee y escribe las aux y la principal, sin probar ([routing](/protocol/routing.md)).

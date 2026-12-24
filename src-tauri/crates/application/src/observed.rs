@@ -172,6 +172,20 @@ impl<M: MixerPort> MixerPort for Observed<M> {
         self.inner.get_send_level(channel, bus).await
     }
 
+    // Nadie mas lo ensena: no hay aviso que dar.
+    async fn set_send_pan(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        pan: Pan,
+    ) -> Result<(), PortError> {
+        self.inner.set_send_pan(channel, bus, pan).await
+    }
+
+    async fn get_send_pan(&self, channel: ChannelId, bus: BusId) -> Result<Pan, PortError> {
+        self.inner.get_send_pan(channel, bus).await
+    }
+
     async fn set_send_tap(
         &self,
         channel: ChannelId,

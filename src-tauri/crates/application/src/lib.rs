@@ -18,6 +18,7 @@ pub mod mixes;
 pub mod observed;
 pub mod ports;
 pub mod room;
+mod surround;
 mod use_cases;
 
 pub use access::{Grant, MusicianMix, Nudge, StripLabel};
@@ -34,6 +35,7 @@ pub use mixes::{Link, LinkMode, Links, MixSource, TechnicianMix};
 pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use room::{MasterEq, RoomEq};
+pub use surround::{Speakers, Surround, SurroundState};
 pub use use_cases::{
     AnalyzeStrip, ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer,
     GetChannelState, GetCurrentSnapshot, GetParams, GetRecallScope, GetRoutes, GetSends,

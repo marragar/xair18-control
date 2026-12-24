@@ -6,6 +6,8 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
+  BusLevel,
+  Surround,
   JournalRecord,
   RecallScope,
   ScopeItemId,
@@ -161,6 +163,23 @@ export const mixerClient = {
 
   getChannelSends(id: string): Promise<SendState[]> {
     return invoke("get_channel_sends", { id });
+  },
+
+  /** Spec 066. `front` y `rear` son el bus impar de cada pareja. */
+  getSurround(id: string, front: number, rear: number): Promise<Surround> {
+    return invoke("get_surround", { id, front, rear });
+  },
+
+  placeSurround(
+    id: string,
+    front: number,
+    rear: number,
+    x: number,
+    depth: number,
+    levelDb: number,
+    gesture: number,
+  ): Promise<BusLevel[]> {
+    return invoke("place_surround", { id, front, rear, x, depth, levelDb, gesture });
   },
 
   getBusSends(bus: number): Promise<SendState[]> {

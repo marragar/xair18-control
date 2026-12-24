@@ -432,6 +432,22 @@ impl MixerPort for OscMixer {
         codec::parse_fader(&reply)
     }
 
+    async fn set_send_pan(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        pan: Pan,
+    ) -> Result<(), PortError> {
+        let arg = OscType::Float(pan.value());
+        self.send(&address::send(channel, bus, "pan"), vec![arg])
+            .await
+    }
+
+    async fn get_send_pan(&self, channel: ChannelId, bus: BusId) -> Result<Pan, PortError> {
+        let reply = self.query(&address::send(channel, bus, "pan")).await?;
+        codec::parse_pan(&reply)
+    }
+
     async fn set_send_tap(
         &self,
         channel: ChannelId,

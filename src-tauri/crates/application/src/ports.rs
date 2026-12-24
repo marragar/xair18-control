@@ -264,6 +264,20 @@ pub trait MixerPort: Send + Sync {
         bus: BusId,
     ) -> impl Future<Output = Result<Fader, PortError>> + Send;
 
+    /// Paneo del envio a una pareja de buses enlazados, en su bus impar (spec 066).
+    fn set_send_pan(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        pan: Pan,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_send_pan(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+    ) -> impl Future<Output = Result<Pan, PortError>> + Send;
+
     fn set_send_tap(
         &self,
         channel: ChannelId,

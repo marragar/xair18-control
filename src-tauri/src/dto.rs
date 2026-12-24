@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use xair_application::{
     Applied, Author, ChannelSnapshot, CutOutcome, FxSendState, Group, Level, Link, LinkMode,
     Linked, MasterEq, MixSource, MixerEvent, Nudge, Record, Refusal, SendState, Snapshot, Step,
-    StripLabel, Touched,
+    StripLabel, SurroundState, Touched,
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
@@ -590,6 +590,39 @@ impl From<Setting> for SettingDto {
 #[derive(Debug, Clone, Serialize)]
 pub struct LevelDto {
     pub id: String,
+    pub level: f32,
+    pub db: Option<f32>,
+}
+
+/// Spec 066: donde esta un canal entre las cuatro cajas.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurroundDto {
+    /// Izquierda / derecha, `0.0..=1.0`.
+    pub x: f32,
+    /// Cuanto esta delante, `0.0..=1.0`; `null` si el canal no manda nada.
+    pub front: Option<f32>,
+    pub level_db: Option<f32>,
+    pub front_linked: bool,
+    pub rear_linked: bool,
+}
+
+impl From<SurroundState> for SurroundDto {
+    fn from(state: SurroundState) -> Self {
+        Self {
+            x: state.x.value(),
+            front: state.depth.map(|d| d.front),
+            level_db: state.depth.map(|d| d.level_db),
+            front_linked: state.front_linked,
+            rear_linked: state.rear_linked,
+        }
+    }
+}
+
+/// Como ha quedado un envio.
+#[derive(Debug, Clone, Serialize)]
+pub struct BusLevelDto {
+    pub bus: u8,
     pub level: f32,
     pub db: Option<f32>,
 }

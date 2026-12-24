@@ -22,6 +22,7 @@ mod routing;
 mod scope;
 mod send;
 mod snapshot;
+mod surround;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
@@ -42,3 +43,4 @@ pub use routing::{Output, OutputKind, Route};
 pub use scope::{Coverage, RecallScope, ScopeItem, ScopePreset, SCOPE_FLAGS};
 pub use send::{BusId, FxId, InsertSlot, SendTap};
 pub use snapshot::{SnapshotId, SnapshotName, SNAPSHOTS, SNAPSHOT_NAME_MAX_CHARS};
+pub use surround::Depth;

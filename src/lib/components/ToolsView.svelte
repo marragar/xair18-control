@@ -11,6 +11,7 @@
   import GainAssistCard from "./GainAssistCard.svelte";
   import JournalCard from "./JournalCard.svelte";
   import MacrosCard from "./MacrosCard.svelte";
+  import SurroundCard from "./SurroundCard.svelte";
   import TempoCard from "./TempoCard.svelte";
   import { nav, type ToolId } from "../stores/nav.svelte";
 
@@ -27,6 +28,7 @@
       tools: [
         { id: "copy", label: "Copiar y enlazar escuchas" },
         { id: "gainassist", label: "GainAssist" },
+        { id: "surround", label: "Panorama surround" },
       ],
     },
     {
@@ -70,6 +72,8 @@
       <CopyMixes />
     {:else if nav.tool === "gainassist"}
       <GainAssistCard />
+    {:else if nav.tool === "surround"}
+      <SurroundCard />
     {:else if nav.tool === "concert"}
       <ConcertList />
     {:else if nav.tool === "macros"}

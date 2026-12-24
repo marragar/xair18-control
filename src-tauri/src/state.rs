@@ -15,7 +15,8 @@ use xair_application::{
     GroupedMix, Groups, Inserts, Journal, Links, LoadSnapshot, Macros, MixerEvent, MusicianMix,
     NextMeters, NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot, RoomEq,
     SaveSnapshot, SetChannelColor, SetChannelName, SetGain, SetParam, SetPhantom, SetRecallScope,
-    SetRoute, SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute, Touched, WatchMeters,
+    SetRoute, SetSendTap, SetSolo, SetStereoLink, Surround, TechnicianMix, ToggleMute, Touched,
+    WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -156,6 +157,7 @@ pub struct Session {
     /// La ganancia con GainAssist (spec 059).
     pub assisted_gain: AssistedGain<Desk>,
     pub macros: Macros<Desk>,
+    pub surround: Surround<Desk>,
     pub set_phantom: SetPhantom<Desk>,
     pub set_solo: SetSolo<Desk>,
     pub clear_solos: ClearSolos<Desk>,
@@ -257,6 +259,7 @@ impl Session {
             assisted_gain: AssistedGain::new(Arc::clone(&desk), follow),
             set_phantom: SetPhantom::new(Arc::clone(&desk)),
             get_sends: GetSends::new(Arc::clone(&desk)),
+            surround: Surround::new(Arc::clone(&desk)),
             set_send_tap: SetSendTap::new(Arc::clone(&desk)),
             fx_sends: FxSends::new(Arc::clone(&desk)),
             inserts: Inserts::new(Arc::clone(&desk)),

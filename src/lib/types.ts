@@ -360,3 +360,20 @@ export interface Route {
   number: number;
   source: number;
 }
+
+/** Spec 066: donde esta un canal entre las cuatro cajas. */
+export interface Surround {
+  /** Izquierda / derecha, 0..1. */
+  x: number;
+  /** Cuanto esta delante, 0..1; null si no manda nada a esos buses. */
+  front: number | null;
+  levelDb: number | null;
+  frontLinked: boolean;
+  rearLinked: boolean;
+}
+
+export interface BusLevel {
+  bus: number;
+  level: number;
+  db: number | null;
+}
