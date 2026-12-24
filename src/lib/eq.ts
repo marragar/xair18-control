@@ -10,6 +10,16 @@ export const EQ_TYPES = [
   "Corte de agudos",
 ];
 
+/** Que ecualizador actua en un bus o en el principal (spec 026). */
+export const EQ_MODES = ["Paramétrico", "Gráfico", "True EQ"];
+
+/** Las 31 bandas del grafico, en Hz. */
+export const GEQ_LABELS = [
+  "20", "25", "31", "40", "50", "63", "80", "100", "125", "160", "200", "250", "315", "400",
+  "500", "630", "800", "1k", "1k2", "1k6", "2k", "2k5", "3k1", "4k", "5k", "6k3", "8k", "10k",
+  "12k", "16k", "20k",
+];
+
 const LOW_CUT = 0;
 const LOW_SHELF = 1;
 const HIGH_SHELF = 4;

@@ -69,6 +69,19 @@ las salidas), pero sin probar uno a uno:
 - `eq/N/type`: 0 LCut, 1 LShv, 2 PEQ, 3 VEQ, 4 HShv, 5 HCut.
 - `config/insrc`: 0..15 entradas 1..16, 16 apagado. `config/rtnsrc`: 0..17 USB 1..18.
 
+## Buses y LR: EQ y compresor
+
+`/bus/1..6` y `/lr` (la app, spec 026), **sin probar con la mesa**:
+
+- `eq/mode`: 0 PEQ (las 6 bandas), 1 GEQ, 2 TEQ (True EQ). Solo actua uno.
+- `eq/1..6/{type,f,g,q}`: como en las entradas.
+- `geq/{20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
+  800, 1k, 1k25, 1k6, 2k, 2k5, 3k15, 4k, 5k, 6k3, 8k, 10k, 12k5, 16k, 20k}`:
+  lineal -15..+15 dB en pasos de 0,5.
+- `dyn/...`: como en las entradas; `/lr` no tiene `dyn/keysrc`.
+
+Fuente: `XAirSetSceneParse.c`[^xair-scene].
+
 ## Insert
 
 Canales y buses insertan un lado de un procesador: `sel` 0..8 = `OFF, FX1A,

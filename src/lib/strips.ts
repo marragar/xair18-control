@@ -107,6 +107,16 @@ export function hasComp(id: string): boolean {
   return stripBlocks(id).includes("comp");
 }
 
+/** Buses y principal tienen seis bandas y ecualizador grafico (spec 026). */
+export function hasGeq(id: string): boolean {
+  return id === "lr" || id.startsWith("bus");
+}
+
+/** Los numeros de las bandas del EQ parametrico de la tira. */
+export function eqBands(id: string): number[] {
+  return hasGeq(id) ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4];
+}
+
 /** Aux in, retornos y master tienen izquierda y derecha. */
 export function isStereo(id: string): boolean {
   return id === "aux" || id === "lr" || id.startsWith("fx");

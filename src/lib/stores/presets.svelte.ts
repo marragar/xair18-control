@@ -1,6 +1,6 @@
 // Presets propios, guardados en el dispositivo, y como se aplican (spec 074).
 
-import { blockOf, inPresets, PRESET_BLOCKS, type Preset } from "../presets";
+import { blockOf, inPresets, PRESET_BLOCKS, type Preset, type PresetBlock } from "../presets";
 import { stripTitle } from "../strips";
 import type { ParamBlock } from "../types";
 import { mixer } from "./mixer.svelte";
@@ -73,6 +73,6 @@ class PresetsStore {
 export const presets = new PresetsStore();
 
 /** Que bloques lleva un preset. */
-export function presetBlocks(preset: Preset): ParamBlock[] {
+export function presetBlocks(preset: Preset): PresetBlock[] {
   return PRESET_BLOCKS.filter((b) => Object.keys(preset.values).some((p) => blockOf(p) === b));
 }

@@ -49,20 +49,14 @@
     <PreampCard {channel} />
   {:else if id === "gate"}
     <GateCard {channel} />
-  {:else if id === "comp" && channel.id.startsWith("ch")}
+  {:else if id === "comp"}
     <CompCard {channel} />
-  {:else if id === "eq" && hasSends(channel.id)}
-    <!-- Las tiras con envios son las que tienen el EQ de 4 bandas. -->
+  {:else if id === "eq"}
     <EqCard {channel} />
   {:else if id === "insert"}
     <InsertCard {channel} />
   {:else if id === "sends"}
     <SendsCard {channel} />
-  {:else}
-    <div class="card pending">
-      <h2>{BLOCK_TITLES[id]}</h2>
-      <p class="muted-text">Todavía no disponible.</p>
-    </div>
   {/if}
 {/snippet}
 
@@ -290,10 +284,6 @@
   }
   .single {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .pending {
-    display: grid;
-    gap: 6px;
   }
   @media (max-width: 699.98px) {
     .who {

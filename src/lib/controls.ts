@@ -10,7 +10,7 @@ import {
   KEY_FILTERS,
   keyOptions,
 } from "./dynamics";
-import { EQ_TYPES } from "./eq";
+import { EQ_MODES, EQ_TYPES, GEQ_LABELS } from "./eq";
 import { formatDb } from "./fader";
 import { panDescription } from "./pan";
 import { SEND_TAPS } from "./strips";
@@ -56,12 +56,14 @@ const PARAMS: Record<string, [string, Format]> = {
   "comp.auto": ["Compresor: tiempos automáticos", "switch"],
   "comp.mix": ["Compresor: mezcla", "%"],
   "eq.on": ["EQ", "switch"],
+  "eq.mode": ["EQ: cuál actúa", EQ_MODES],
 };
 
 function paramInfo(param: string): [string, Format] {
   const known = PARAMS[param];
   if (known) return known;
   const [block, ...rest] = param.split(".");
+  if (block === "geq") return [`EQ gráfico, ${GEQ_LABELS[Number(rest[0]) - 1]} Hz`, "+dB"];
   if (block === "eq") {
     const [label, format] = EQ_BAND[rest[1]] ?? [rest[1], ""];
     return [`EQ, banda ${rest[0]}: ${label}`, format];

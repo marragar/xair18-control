@@ -1,24 +1,31 @@
 <script lang="ts">
-  // Spec 025: EQ de 4 bandas de una tira.
+  // Specs 025 y 026: EQ de una tira. 4 bandas en entradas y retornos; en buses y
+  // principal, 6 o el ecualizador grafico.
   import { onMount } from "svelte";
-  import { EQ_TYPES, isCut, usesQ, type EqBand } from "../eq";
+  import { EQ_MODES, EQ_TYPES, GEQ_LABELS, isCut, usesQ, type EqBand } from "../eq";
   import { history } from "../stores/history.svelte";
   import { params } from "../stores/params.svelte";
   import { settings } from "../stores/settings.svelte";
-  import { stripTitle } from "../strips";
+  import { eqBands, hasGeq, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
   import EqCurve from "./EqCurve.svelte";
+  import GeqEditor from "./GeqEditor.svelte";
   import ParamSelect from "./ParamSelect.svelte";
   import ParamSlider from "./ParamSlider.svelte";
   import ParamSwitch from "./ParamSwitch.svelte";
 
   let { channel }: { channel: ChannelState } = $props();
   const id = $derived(channel.id);
-  const BANDS = [1, 2, 3, 4];
+  const BANDS = $derived(eqBands(id));
+  // La mesa usa solo uno de los dos: se ve el que actua.
+  const graphic = $derived(hasGeq(id) && !!params.get(id, "eq.mode")?.value);
   let selected = $state(0);
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
-  onMount(() => params.load(channel.id, "eq"));
+  onMount(() => {
+    params.load(channel.id, "eq");
+    if (hasGeq(channel.id)) params.load(channel.id, "geq");
+  });
 
   // Desde la posicion y no desde el valor: al arrastrar es la que va al dia.
   function band(n: number): EqBand | null {
@@ -40,58 +47,73 @@
   const ready = $derived(bands.length === BANDS.length);
 
   function flatten(): void {
+    if (graphic) {
+      // Son 31: se comprueba que llegan todos.
+      const flat = Object.fromEntries(GEQ_LABELS.map((_, i) => [`geq.${i + 1}`, 0]));
+      void params.apply(id, flat, `dejar plano el EQ gráfico del ${stripTitle(id)}`);
+      return;
+    }
     history.group(`flat:${id}`, `dejar plano el EQ del ${stripTitle(id)}`, () => {
       for (const n of BANDS) params.set(id, `eq.${n}.gain`, 0);
     });
   }
 </script>
 
-<div class="card eq">
+<div class={["card", "eq", { six: hasGeq(id) }]}>
   <div class="title">
     <h2>EQ</h2>
-    <button disabled={!ready || settings.values.concert} onclick={flatten}>Dejar plano</button>
+    <button disabled={(!graphic && !ready) || settings.values.concert} onclick={flatten}>
+      Dejar plano
+    </button>
     <ParamSwitch {id} param="eq.on" label="EQ" brief />
   </div>
-  {#if ready}
-    <EqCurve
-      {id}
-      {bands}
-      {selected}
-      on={!!params.get(id, "eq.on")?.value}
-      onselect={(index) => (selected = index)}
-    />
-    {#if bands.some((b) => isCut(b.type))}
-      <p class="muted-text">«Dejar plano» no quita los cortes: para eso, cambia el tipo.</p>
-    {/if}
+  {#if hasGeq(id)}
+    <ParamSelect {id} param="eq.mode" label="Ecualizador" options={EQ_MODES} segmented />
   {/if}
-  <div class="segmented pick" role="group" aria-label="Banda">
-    {#each BANDS as n, index (n)}
-      <button aria-pressed={index === selected} onclick={() => (selected = index)}>{n}</button>
-    {/each}
-  </div>
-  <div class="bands">
-    {#each BANDS as n, index (n)}
-      {@const type = read[index]?.type ?? 2}
-      <div
-        class={["band", { selected: index === selected }]}
-        role="group"
-        aria-label={`Banda ${n}`}
-      >
-        <h3>Banda {n}</h3>
-        <ParamSelect {id} param={`eq.${n}.type`} label="Tipo" options={EQ_TYPES} />
-        <ParamSlider {id} param={`eq.${n}.freq`} label="Frecuencia" unit="Hz" />
-        <ParamSlider
-          {id}
-          param={`eq.${n}.gain`}
-          label="Ganancia"
-          unit="+dB"
-          home={0.5}
-          disabled={isCut(type)}
-        />
-        <ParamSlider {id} param={`eq.${n}.q`} label="Q" unit="" disabled={!usesQ(type)} />
-      </div>
-    {/each}
-  </div>
+  {#if graphic}
+    <GeqEditor {id} />
+  {:else}
+    {#if ready}
+      <EqCurve
+        {id}
+        {bands}
+        {selected}
+        on={!!params.get(id, "eq.on")?.value}
+        onselect={(index) => (selected = index)}
+      />
+      {#if bands.some((b) => isCut(b.type))}
+        <p class="muted-text">«Dejar plano» no quita los cortes: para eso, cambia el tipo.</p>
+      {/if}
+    {/if}
+    <div class="segmented pick" role="group" aria-label="Banda">
+      {#each BANDS as n, index (n)}
+        <button aria-pressed={index === selected} onclick={() => (selected = index)}>{n}</button>
+      {/each}
+    </div>
+    <div class="bands">
+      {#each BANDS as n, index (n)}
+        {@const type = read[index]?.type ?? 2}
+        <div
+          class={["band", { selected: index === selected }]}
+          role="group"
+          aria-label={`Banda ${n}`}
+        >
+          <h3>Banda {n}</h3>
+          <ParamSelect {id} param={`eq.${n}.type`} label="Tipo" options={EQ_TYPES} />
+          <ParamSlider {id} param={`eq.${n}.freq`} label="Frecuencia" unit="Hz" />
+          <ParamSlider
+            {id}
+            param={`eq.${n}.gain`}
+            label="Ganancia"
+            unit="+dB"
+            home={0.5}
+            disabled={isCut(type)}
+          />
+          <ParamSlider {id} param={`eq.${n}.q`} label="Q" unit="" disabled={!usesQ(type)} />
+        </div>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -141,6 +163,14 @@
     }
     h3 {
       display: block;
+    }
+    .six .bands {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 1100px) {
+    .six .bands {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
 </style>

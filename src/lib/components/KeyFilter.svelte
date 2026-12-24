@@ -16,7 +16,10 @@
 <details>
   <summary>Lo que oye {what} para decidir</summary>
   <div class="key">
-    <ParamSelect {id} param="{block}.key" label="Escucha" {options} />
+    <!-- El compresor del principal no puede escuchar otra tira (spec 026). -->
+    {#if id !== "lr"}
+      <ParamSelect {id} param="{block}.key" label="Escucha" {options} />
+    {/if}
     <ParamSwitch {id} param="{block}.filter.on" label="Filtro" />
     <ParamSelect {id} param="{block}.filter.type" label="Tipo de filtro" options={KEY_FILTERS} />
     <ParamSlider

@@ -1,13 +1,13 @@
 <script lang="ts">
   // Spec 074: presets y "Antes / Ahora" del procesado de una tira.
-  import { FACTORY_PRESETS, PRESET_BLOCKS, type Preset } from "../presets";
+  import { FACTORY_PRESETS, PRESET_BLOCKS, type Preset, type PresetBlock } from "../presets";
   import { compare } from "../stores/compare.svelte";
   import { presetBlocks, presets } from "../stores/presets.svelte";
   import { settings } from "../stores/settings.svelte";
   import { symbolOf } from "../stores/symbols";
   import { BLOCK_TITLES, stripBlocks, type BlockId } from "../strips";
   import { SYMBOLS } from "../symbols";
-  import type { ChannelState, ParamBlock } from "../types";
+  import type { ChannelState } from "../types";
   import Icon from "./Icon.svelte";
 
   let { channel, block }: { channel: ChannelState; /** Pestana abierta. */ block: BlockId } =
@@ -22,7 +22,7 @@
 
   const all = $derived(PRESET_BLOCKS.filter((b) => stripBlocks(channel.id).includes(b)));
   const single = $derived(all.find((b) => b === block));
-  const scope = $derived<ParamBlock[]>(single && !whole ? [single] : all);
+  const scope = $derived<PresetBlock[]>(single && !whole ? [single] : all);
   const fits = (preset: Preset) => presetBlocks(preset).some((b) => scope.includes(b));
 
   const symbol = $derived(symbolOf(channel));
