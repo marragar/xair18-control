@@ -1,29 +1,120 @@
 <script lang="ts">
-  // "Herramientas": copiar escuchas (spec 060), tempo para el delay (spec 082) y
-  // que ha cambiado desde la escena (spec 085).
+  // "Herramientas", una a la vez: copiar escuchas (spec 060), lista del concierto
+  // (spec 081), tempo para el delay (spec 082) y que ha cambiado desde la escena
+  // (spec 085).
+  import ConcertList from "./ConcertList.svelte";
   import CopyMixes from "./CopyMixes.svelte";
   import DifferencesCard from "./DifferencesCard.svelte";
   import TempoCard from "./TempoCard.svelte";
+  import { nav, type ToolId } from "../stores/nav.svelte";
+
+  const GROUPS: { title: string; tools: { id: ToolId; label: string }[] }[] = [
+    { title: "Escuchas y mezcla", tools: [{ id: "copy", label: "Copiar y enlazar escuchas" }] },
+    {
+      title: "Durante el concierto",
+      tools: [
+        { id: "concert", label: "Lista del concierto" },
+        { id: "tempo", label: "Tempo para el delay" },
+      ],
+    },
+    { title: "Antes y después", tools: [{ id: "differences", label: "Qué ha cambiado" }] },
+  ];
 </script>
 
-<section>
-  <CopyMixes />
-  <TempoCard />
-  <DifferencesCard />
-  <p class="muted-text">El resto de herramientas todavía no está disponible.</p>
+<section class="tools">
+  <nav class="card" aria-label="Herramientas">
+    {#each GROUPS as group (group.title)}
+      <div class="group">
+        <h2 class="muted-text">{group.title}</h2>
+        {#each group.tools as tool (tool.id)}
+          <button aria-current={nav.tool === tool.id ? "page" : undefined} onclick={() => (nav.tool = tool.id)}>
+            {tool.label}
+          </button>
+        {/each}
+      </div>
+    {/each}
+  </nav>
+
+  <div class="panel">
+    {#if nav.tool === "copy"}
+      <CopyMixes />
+    {:else if nav.tool === "concert"}
+      <ConcertList />
+    {:else if nav.tool === "tempo"}
+      <TempoCard />
+    {:else}
+      <DifferencesCard />
+    {/if}
+  </div>
 </section>
 
 <style>
-  section {
+  .tools {
     flex: 1;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 10px;
+    min-height: 0;
+  }
+  nav {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .group {
+    display: grid;
+    gap: 4px;
+  }
+  h2 {
+    font-weight: 600;
+  }
+  nav button {
+    min-height: 44px;
+    text-align: left;
+  }
+  nav button[aria-current] {
+    background: var(--ac);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .panel {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-height: 0;
     max-width: 900px;
     overflow-y: auto;
   }
-  section > :global(*) {
+  .panel > :global(*) {
     flex: none;
+  }
+  @media (max-width: 699.98px) {
+    .tools {
+      display: flex;
+      flex-direction: column;
+    }
+    /* En una fila que se desplaza, para no llenar la pantalla con el menu. */
+    nav {
+      display: flex;
+      flex: none;
+      gap: 4px;
+      padding: 6px;
+      overflow-x: auto;
+    }
+    .group {
+      display: contents;
+    }
+    h2 {
+      display: none;
+    }
+    nav button {
+      flex: none;
+      white-space: nowrap;
+    }
+    .panel {
+      flex: 1;
+      min-height: 0;
+    }
   }
 </style>

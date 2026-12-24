@@ -3,6 +3,8 @@
 import type { SectionId } from "../sections";
 import type { BlockId, LayerId, SendTarget } from "../strips";
 
+export type ToolId = "copy" | "concert" | "tempo" | "differences";
+
 class NavStore {
   section = $state<SectionId>("mix");
   /** Pantalla de conexion abierta sin haber cortado la sesion (RF-8). */
@@ -21,6 +23,8 @@ class NavStore {
   monitorBus = $state(1);
   /** Que se ve en "Escenas" en pantallas estrechas; en las demas caben las dos cosas. */
   scenesPlace = $state<"mixer" | "device">("mixer");
+  /** Herramienta que se ve en "Herramientas". */
+  tool = $state<ToolId>("concert");
   /** Procesador que se ve en "Efectos" (spec 036). */
   processor = $state(1);
   /** Pulso y figura de "Tempo para el delay" (spec 082). */

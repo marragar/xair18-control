@@ -64,13 +64,21 @@ class ScenesStore {
     });
   }
 
-  /** Carga una escena y vuelve a leer la mesa. */
-  async load(number: number): Promise<void> {
-    await this.work("load", async () => {
-      await mixerClient.loadSnapshot(number);
-      await this.#changed(number);
-      this.#asked = performance.now();
-    });
+  /** Carga una escena y vuelve a leer la mesa. Devuelve si la mesa la ha
+   * cargado. `inConcert`: tambien en modo concierto (spec 081). */
+  async load(number: number, inConcert = false): Promise<boolean> {
+    let loaded = false;
+    await this.work(
+      "load",
+      async () => {
+        await mixerClient.loadSnapshot(number);
+        loaded = true;
+        await this.#changed(number);
+        this.#asked = performance.now();
+      },
+      inConcert,
+    );
+    return loaded;
   }
 
   /** Devuelve si la mesa lo ha confirmado. */
@@ -140,10 +148,10 @@ class ScenesStore {
   }
 
   /** Una cosa a la vez: lo que lee o cambia la mesa entera no se mezcla. */
-  async work(kind: Work, run: () => Promise<void>): Promise<void> {
+  async work(kind: Work, run: () => Promise<void>, inConcert = false): Promise<void> {
     if (this.busy) return;
     // En concierto se puede mirar y guardar en un archivo, no cambiar la mesa.
-    if (kind !== "list" && kind !== "backup" && mixer.locked()) return;
+    if (!inConcert && kind !== "list" && kind !== "backup" && mixer.locked()) return;
     this.busy = kind;
     try {
       await run();
