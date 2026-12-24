@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use xair_application::{FxRack, FxSends, MixerPort};
-use xair_domain::{ChannelId, Fader, FxId, SendTap};
+use xair_domain::{ChannelId, EffectType, Fader, FxId, FxParam, ParamValue, SendTap};
 use xair_infra_fake::FakeMixer;
 
 fn input(n: u8) -> ChannelId {
@@ -81,4 +81,67 @@ async fn loading_an_effect_changes_only_that_processor() {
         .map(|(_, effect)| effect.index())
         .collect();
     assert_eq!(loaded, [0, 10, 0, 0]);
+}
+
+#[tokio::test]
+async fn params_follow_the_loaded_effect() {
+    let mixer = Arc::new(FakeMixer::new());
+    let rack = FxRack::new(Arc::clone(&mixer));
+    // Sin cargar nada hay un Hall: 12 parametros.
+    assert_eq!(rack.params(fx(1)).await.unwrap().len(), 12);
+    rack.load(fx(1), 10).await.unwrap();
+    rack.load(fx(2), 27).await.unwrap();
+    assert_eq!(rack.params(fx(1)).await.unwrap().len(), 12);
+    assert_eq!(rack.params(fx(2)).await.unwrap().len(), 64);
+    assert_eq!(EffectType::new(33).unwrap().param_count(), 11);
+}
+
+#[tokio::test]
+async fn writing_a_param_touches_only_that_one() {
+    let mixer = Arc::new(FakeMixer::new());
+    let rack = FxRack::new(Arc::clone(&mixer));
+    rack.set_param(fx(3), 2, ParamValue::Level(0.25))
+        .await
+        .unwrap();
+    rack.set_param(fx(3), 4, ParamValue::Choice(2))
+        .await
+        .unwrap();
+    let params = rack.params(fx(3)).await.unwrap();
+    assert_eq!(params[0].1, ParamValue::Level(0.5));
+    assert_eq!(
+        params[1],
+        (FxParam::new(2).unwrap(), ParamValue::Level(0.25))
+    );
+    assert_eq!(params[3].1, ParamValue::Choice(2));
+    let other = mixer
+        .get_effect_param(fx(4), FxParam::new(2).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(other, ParamValue::Level(0.5));
+}
+
+#[tokio::test]
+async fn bad_params_are_rejected_and_loading_resets_them() {
+    let mixer = Arc::new(FakeMixer::new());
+    let rack = FxRack::new(Arc::clone(&mixer));
+    assert!(rack
+        .set_param(fx(1), 0, ParamValue::Choice(0))
+        .await
+        .is_err());
+    assert!(rack
+        .set_param(fx(1), 65, ParamValue::Choice(0))
+        .await
+        .is_err());
+    assert!(rack
+        .set_param(fx(1), 1, ParamValue::Level(1.5))
+        .await
+        .is_err());
+    rack.set_param(fx(1), 1, ParamValue::Level(1.0))
+        .await
+        .unwrap();
+    rack.load(fx(1), 5).await.unwrap();
+    assert_eq!(
+        rack.params(fx(1)).await.unwrap()[0].1,
+        ParamValue::Level(0.5)
+    );
 }

@@ -27,6 +27,10 @@ pub enum DomainError {
     SendTapOutOfRange(u8),
     /// Algoritmo de efecto que la mesa no tiene.
     EffectTypeOutOfRange(u8),
+    /// Parametro de efecto fuera de `1..=64`.
+    FxParamOutOfRange(u8),
+    /// Valor de mando fuera de `0.0..=1.0` o NaN.
+    ParamValueOutOfRange(f32),
 }
 
 impl fmt::Display for DomainError {
@@ -45,6 +49,10 @@ impl fmt::Display for DomainError {
             Self::InvalidPan(v) => write!(f, "pan value {v} out of range 0.0..=1.0"),
             Self::SendTapOutOfRange(t) => write!(f, "send tap {t} out of range 0..=5"),
             Self::EffectTypeOutOfRange(t) => write!(f, "effect type {t} out of range 0..=60"),
+            Self::FxParamOutOfRange(p) => write!(f, "effect parameter {p} out of range 1..=64"),
+            Self::ParamValueOutOfRange(v) => {
+                write!(f, "parameter value {v} out of range 0.0..=1.0")
+            }
             Self::InvalidGain(v) => write!(f, "preamp gain {v} dB out of range -12..=60"),
         }
     }

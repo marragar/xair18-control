@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, EffectType, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    ChannelColor, ChannelName, EffectType, Fader, Gain, MixerInfo, Mute, Pan, ParamValue, SendTap,
     CHANNEL_NAME_MAX_CHARS,
 };
 
@@ -180,7 +180,6 @@ pub(crate) fn parse_tap(msg: &OscMessage) -> Result<SendTap, PortError> {
     })
 }
 
-/// Traduce un mensaje entrante a evento de dominio, si lo es.
 /// El algoritmo de `/fx/N/type`: un entero.
 pub(crate) fn parse_effect(msg: &OscMessage) -> Result<EffectType, PortError> {
     match msg.args.first() {
@@ -195,6 +194,22 @@ pub(crate) fn parse_effect(msg: &OscMessage) -> Result<EffectType, PortError> {
     })
 }
 
+/// El valor de `/fx/N/par/NN`: un float 0..1 o el entero de una opcion.
+pub(crate) fn parse_param(msg: &OscMessage) -> Result<ParamValue, PortError> {
+    match msg.args.first() {
+        Some(OscType::Float(v)) => ParamValue::level(*v).ok(),
+        Some(OscType::Int(i)) => u8::try_from(*i).ok().map(ParamValue::Choice),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected effect parameter on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
+/// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
         return match param {
@@ -238,6 +253,11 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         return parse_effect(msg)
             .ok()
             .map(|effect| MixerEvent::FxTypeChanged { fx, effect });
+    }
+    if let Some((fx, param)) = address::parse_effect_param(&msg.addr) {
+        return parse_param(msg)
+            .ok()
+            .map(|value| MixerEvent::FxParamChanged { fx, param, value });
     }
     if let Some((channel, fx, param)) = address::parse_fx_send(&msg.addr) {
         return match param {

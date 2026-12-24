@@ -16,8 +16,8 @@ use xair_infra_osc::XAIR_PORT;
 
 use crate::dto::{
     finite_db, parse_bus, parse_source, parse_strip, strip_id, ChannelStateDto, DeviceDto,
-    EffectDto, FxSendDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, SendDto,
-    ServerDto,
+    EffectDto, FxParamDto, FxSendDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto,
+    ParamValueDto, SendDto, ServerDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{AppAssets, AppState, Session};
@@ -349,6 +349,38 @@ pub async fn set_effect(state: State<'_, AppState>, fx: u8, effect: u8) -> CmdRe
     let session = state.session().await?;
     let fx = FxId::new(fx).map_err(msg)?;
     session.fx_rack.load(fx, effect).await.map_err(msg)
+}
+
+/// Spec 037. Los parametros del algoritmo cargado.
+#[tauri::command]
+pub async fn get_effect_params(state: State<'_, AppState>, fx: u8) -> CmdResult<Vec<FxParamDto>> {
+    let session = state.session().await?;
+    let fx = FxId::new(fx).map_err(msg)?;
+    let params = session.fx_rack.params(fx).await.map_err(msg)?;
+    Ok(params
+        .into_iter()
+        .map(|(param, value)| FxParamDto {
+            param: param.number(),
+            value: value.into(),
+        })
+        .collect())
+}
+
+/// Spec 037.
+#[tauri::command]
+pub async fn set_effect_param(
+    state: State<'_, AppState>,
+    fx: u8,
+    param: u8,
+    value: ParamValueDto,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let fx = FxId::new(fx).map_err(msg)?;
+    session
+        .fx_rack
+        .set_param(fx, param, value.into())
+        .await
+        .map_err(msg)
 }
 
 async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {

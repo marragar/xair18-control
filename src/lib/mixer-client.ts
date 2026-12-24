@@ -8,10 +8,12 @@ import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
   ChannelState,
   EffectState,
+  FxParamState,
   FxSendState,
   Link,
   MixerEvent,
   MixerInfo,
+  ParamValue,
   Nudge,
   Problem,
   SendState,
@@ -154,6 +156,14 @@ export const mixerClient = {
   /** Carga un algoritmo (0..60) en un procesador. */
   setEffect(fx: number, effect: number): Promise<void> {
     return invoke("set_effect", { fx, effect });
+  },
+
+  getEffectParams(fx: number): Promise<FxParamState[]> {
+    return invoke("get_effect_params", { fx });
+  },
+
+  setEffectParam(fx: number, param: number, value: ParamValue): Promise<void> {
+    return invoke("set_effect_param", { fx, param, value });
   },
 
   serverStart(): Promise<ServerInfo> {

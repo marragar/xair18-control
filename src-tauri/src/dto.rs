@@ -8,7 +8,7 @@ use xair_application::{
     ChannelSnapshot, FxSendState, Link, LinkMode, MixSource, MixerEvent, Nudge, SendState,
     StripLabel,
 };
-use xair_domain::{BusId, ChannelId, ChannelKind, Fader, MixerInfo, Pan};
+use xair_domain::{BusId, ChannelId, ChannelKind, Fader, MixerInfo, Pan, ParamValue};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct MixerInfoDto {
@@ -324,6 +324,11 @@ pub enum MixerEventDto {
         fx: u8,
         effect: u8,
     },
+    FxParam {
+        fx: u8,
+        param: u8,
+        value: ParamValueDto,
+    },
 }
 
 impl MixerEventDto {
@@ -392,6 +397,11 @@ impl MixerEventDto {
                 fx: fx.number(),
                 tap: tap.index(),
             },
+            MixerEvent::FxParamChanged { fx, param, value } => Self::FxParam {
+                fx: fx.number(),
+                param: param.number(),
+                value: value.into(),
+            },
             MixerEvent::FxTypeChanged { fx, effect } => Self::FxType {
                 fx: fx.number(),
                 effect: effect.index(),
@@ -430,6 +440,42 @@ pub struct EffectDto {
     pub fx: u8,
     /// Algoritmo, `0..=60`.
     pub effect: u8,
+}
+
+/// El valor de un parametro de efecto (spec 037).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(tag = "type", content = "value", rename_all = "lowercase")]
+pub enum ParamValueDto {
+    /// Recorrido de un mando, 0..1.
+    Level(f32),
+    /// Opcion de una lista o de un interruptor.
+    Choice(u8),
+}
+
+impl From<ParamValue> for ParamValueDto {
+    fn from(value: ParamValue) -> Self {
+        match value {
+            ParamValue::Level(level) => Self::Level(level),
+            ParamValue::Choice(choice) => Self::Choice(choice),
+        }
+    }
+}
+
+impl From<ParamValueDto> for ParamValue {
+    /// El rango se comprueba en el caso de uso.
+    fn from(value: ParamValueDto) -> Self {
+        match value {
+            ParamValueDto::Level(level) => Self::Level(level),
+            ParamValueDto::Choice(choice) => Self::Choice(choice),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FxParamDto {
+    /// `1..=64`.
+    pub param: u8,
+    pub value: ParamValueDto,
 }
 
 /// JSON no tiene -inf: se manda `null`.

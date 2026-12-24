@@ -18,8 +18,8 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, Gain, MixerInfo, Mute,
-    Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, MixerInfo,
+    Mute, Pan, ParamValue, SendTap,
 };
 
 use crate::address::{self, ChannelParam};
@@ -381,6 +381,24 @@ impl MixerPort for OscMixer {
 
     async fn get_effect_type(&self, fx: FxId) -> Result<EffectType, PortError> {
         codec::parse_effect(&self.query(&address::effect_type(fx)).await?)
+    }
+
+    async fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> Result<(), PortError> {
+        let arg = match value {
+            ParamValue::Level(level) => OscType::Float(level),
+            ParamValue::Choice(choice) => OscType::Int(choice.into()),
+        };
+        self.send(&address::effect_param(fx, param), vec![arg])
+            .await
+    }
+
+    async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
+        codec::parse_param(&self.query(&address::effect_param(fx, param)).await?)
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {
