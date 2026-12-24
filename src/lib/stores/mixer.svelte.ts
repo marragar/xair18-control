@@ -176,6 +176,23 @@ class MixerStore {
     }
   }
 
+  /**
+   * Spec 082. Poner el delay al tempo es cosa del directo: tambien vale en modo
+   * concierto. Devuelve si se ha mandado.
+   */
+  async setDelayTime(fx: number, param: number, level: number): Promise<boolean> {
+    const value: ParamValue = { type: "level", value: level };
+    try {
+      await mixerClient.setEffectParam(fx, param, value);
+    } catch (e) {
+      this.error = errorMessage(e);
+      return false;
+    }
+    const params = this.fxParams[fx];
+    if (params) params[param] = value;
+    return true;
+  }
+
   setEffectParam(fx: number, param: number, value: ParamValue): void {
     if (this.#locked()) return;
     const params = this.fxParams[fx];
