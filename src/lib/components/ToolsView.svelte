@@ -1,10 +1,12 @@
 <script lang="ts">
-  // "Herramientas". De momento solo hay una (spec 060).
+  // "Herramientas": copiar escuchas (spec 060) y tempo para el delay (spec 082).
   import CopyMixes from "./CopyMixes.svelte";
+  import TempoCard from "./TempoCard.svelte";
 </script>
 
 <section>
   <CopyMixes />
+  <TempoCard />
   <p class="muted-text">El resto de herramientas todavía no está disponible.</p>
 </section>
 

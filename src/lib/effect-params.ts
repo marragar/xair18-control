@@ -11,6 +11,8 @@ export type ParamSpec =
       max: number;
       unit?: string;
       decimals?: number;
+      /** Es el tiempo, en ms, que se pone al tempo (spec 082). */
+      tempo?: boolean;
     }
   | { name: string; kind: "list"; options: string[] };
 

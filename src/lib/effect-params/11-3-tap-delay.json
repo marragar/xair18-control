@@ -1,7 +1,7 @@
 {
   "type": 11,
   "params": [
-    { "name": "Tiempo", "kind": "linear", "min": 1, "max": 3000, "unit": "ms" },
+    { "name": "Tiempo", "kind": "linear", "min": 1, "max": 3000, "unit": "ms", "tempo": true },
     { "name": "Nivel base", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
     { "name": "Panorama base", "kind": "linear", "min": -100, "max": 100 },
     { "name": "Feedback", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
