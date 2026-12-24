@@ -3,6 +3,7 @@
   import { mixer } from "../stores/mixer.svelte";
   import { CHOICES, settings, type Settings } from "../stores/settings.svelte";
   import { defaultName, stripLabel } from "../strips";
+  import VersionCard from "./VersionCard.svelte";
 
   const choosable = $derived(mixer.channels.filter((c) => c.id !== "lr"));
 
@@ -119,6 +120,8 @@
       {/each}
     </div>
   </div>
+
+  <VersionCard />
 </section>
 
 <style>

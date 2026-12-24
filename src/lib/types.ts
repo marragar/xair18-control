@@ -146,3 +146,10 @@ export interface FxParamState {
   param: number;
   value: ParamValue;
 }
+
+/** Spec 132. `enabled` = esta copia busca actualizaciones. */
+export interface UpdateStatus {
+  current: string;
+  enabled: boolean;
+  available: string | null;
+}

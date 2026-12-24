@@ -508,3 +508,13 @@ pub fn finite_db(fader: Fader) -> Option<f32> {
     let db = fader.to_db();
     db.is_finite().then_some(db)
 }
+
+/// Spec 132: la version instalada y, si la hay, la nueva.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDto {
+    pub current: String,
+    /// Falso en desarrollo o sin clave de firma: no se busca nada.
+    pub enabled: bool,
+    pub available: Option<String>,
+}
