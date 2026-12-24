@@ -88,7 +88,8 @@ Para mirarlo con la mesa: `cargo run -p xair-infra-osc --example sniff -- --secs
 ## Pendiente de verificar
 
 - Si el valor de una entrada en `/meters/1` se toma antes del mute y de la puerta
-  (la spec 078 lo usa para proponer la ganancia).
+  (la spec 078 lo usa para proponer la ganancia y la 083 para avisar de un
+  canal que suena en mute: si se mide despues, ese aviso no saldra nunca).
 - Orden exacto de los 40 valores de `/meters/1`: dando senal a un solo canal cada
   vez, ver que posicion se mueve.
 
