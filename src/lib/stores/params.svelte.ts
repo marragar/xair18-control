@@ -16,6 +16,7 @@ const BLOCK_NAMES: Record<string, string> = {
   gate: "gate",
   comp: "compresor",
   eq: "EQ",
+  geq: "EQ gráfico",
 };
 
 function keyOf(id: string, param: string): string {

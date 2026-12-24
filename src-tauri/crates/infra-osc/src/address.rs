@@ -1,7 +1,9 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind, FxId, FxParam, Param, SnapshotId, BUSES};
+use xair_domain::{
+    BusId, ChannelId, ChannelKind, FxId, FxParam, GeqBand, Param, SnapshotId, BUSES,
+};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +129,41 @@ pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     Some((channel, BusId::new(number.parse().ok()?).ok()?, param))
 }
 
+/// Las 31 bandas del grafico, de grave a agudo.
+const GEQ_SUFFIXES: [&str; GeqBand::COUNT as usize] = [
+    "/geq/20",
+    "/geq/25",
+    "/geq/31.5",
+    "/geq/40",
+    "/geq/50",
+    "/geq/63",
+    "/geq/80",
+    "/geq/100",
+    "/geq/125",
+    "/geq/160",
+    "/geq/200",
+    "/geq/250",
+    "/geq/315",
+    "/geq/400",
+    "/geq/500",
+    "/geq/630",
+    "/geq/800",
+    "/geq/1k",
+    "/geq/1k25",
+    "/geq/1k6",
+    "/geq/2k",
+    "/geq/2k5",
+    "/geq/3k15",
+    "/geq/4k",
+    "/geq/5k",
+    "/geq/6k3",
+    "/geq/8k",
+    "/geq/10k",
+    "/geq/12k5",
+    "/geq/16k",
+    "/geq/20k",
+];
+
 /// Lo que va detras de la tira en la direccion de un parametro de procesado.
 const fn param_suffix(param: Param) -> &'static str {
     match param {
@@ -167,26 +204,36 @@ const fn param_suffix(param: Param) -> &'static str {
             1 => "/eq/1/type",
             2 => "/eq/2/type",
             3 => "/eq/3/type",
-            _ => "/eq/4/type",
+            4 => "/eq/4/type",
+            5 => "/eq/5/type",
+            _ => "/eq/6/type",
         },
         Param::EqFrequency(band) => match band.number() {
             1 => "/eq/1/f",
             2 => "/eq/2/f",
             3 => "/eq/3/f",
-            _ => "/eq/4/f",
+            4 => "/eq/4/f",
+            5 => "/eq/5/f",
+            _ => "/eq/6/f",
         },
         Param::EqGain(band) => match band.number() {
             1 => "/eq/1/g",
             2 => "/eq/2/g",
             3 => "/eq/3/g",
-            _ => "/eq/4/g",
+            4 => "/eq/4/g",
+            5 => "/eq/5/g",
+            _ => "/eq/6/g",
         },
         Param::EqQ(band) => match band.number() {
             1 => "/eq/1/q",
             2 => "/eq/2/q",
             3 => "/eq/3/q",
-            _ => "/eq/4/q",
+            4 => "/eq/4/q",
+            5 => "/eq/5/q",
+            _ => "/eq/6/q",
         },
+        Param::EqMode => "/eq/mode",
+        Param::GeqGain(band) => GEQ_SUFFIXES[(band.number() - 1) as usize],
     }
 }
 
@@ -195,8 +242,9 @@ pub(crate) fn param(channel: ChannelId, param: Param) -> String {
 }
 
 pub(crate) fn parse_param(addr: &str) -> Option<(ChannelId, Param)> {
-    // "/ch/01/preamp/hpf": la tira son los dos primeros tramos.
-    let end = addr.match_indices('/').nth(2)?.0;
+    // "/ch/01/preamp/hpf": la tira son los dos primeros tramos, salvo en el LR.
+    let segments = if addr.starts_with("/lr/") { 1 } else { 2 };
+    let end = addr.match_indices('/').nth(segments)?.0;
     let (strip, suffix) = addr.split_at(end);
     let channel = parse_prefix(strip)?;
     Param::all(channel)
@@ -401,6 +449,13 @@ mod tests {
         let band = xair_domain::EqBand::ALL[3];
         assert_eq!(param(ch, Param::EqGain(band)), "/ch/03/eq/4/g");
         assert_eq!(parse_param("/ch/03/eq/5/g"), None);
+        let main = ChannelId::main();
+        let low = Param::GeqGain(GeqBand::all().next().unwrap());
+        assert_eq!(param(main, low), "/lr/geq/20");
+        assert_eq!(param(main, Param::EqMode), "/lr/eq/mode");
+        let bus = ChannelId::bus(1).unwrap();
+        assert_eq!(parse_param("/bus/1/geq/31.5").map(|(c, _)| c), Some(bus));
+        assert_eq!(parse_param("/ch/03/geq/20"), None);
         assert_eq!(parse_param("/lr/preamp/hpf"), None);
         assert_eq!(parse_param("/ch/03/preamp"), None);
         assert_eq!(parse_param("/xinfo"), None);

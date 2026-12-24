@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Buses y LR** (spec 026): la app usa las 6 bandas, `eq/mode`, las 31 bandas de `geq` y `dyn`, sin probar con la mesa ([procesado](/protocol/channel-processing.md)).
 * **Verificado** (2026-12-24): guardar, renombrar, cargar y borrar [escenas](/protocol/snapshots.md), y poner una copia.
 * **Verificado** (2026-12-24): escritura del [procesado de canal](/protocol/channel-processing.md) en una entrada y [rafagas](/protocol/osc-transport.md) sin perdidas.
 * **Verificado** (2026-12-24, solo lectura): orden de `gate/mode` por su valor de fabrica, formato y caducidad de los [medidores](/protocol/meters.md) y direcciones de [escenas](/protocol/snapshots.md).

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Spec 024: compresor de una entrada.
+  // Specs 024 y 026: compresor de una entrada, un bus o el principal.
   import { onMount } from "svelte";
   import {
     COMP_DETECTORS,

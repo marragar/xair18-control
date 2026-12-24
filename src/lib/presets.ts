@@ -11,8 +11,11 @@ export interface Preset {
   values: Record<string, number>;
 }
 
+/** El grafico es de buses y principal, que no tienen presets (spec 026). */
+export type PresetBlock = Exclude<ParamBlock, "geq">;
+
 /** Los bloques que puede llevar un preset, en el orden de la senal. */
-export const PRESET_BLOCKS: ParamBlock[] = ["preamp", "gate", "eq", "comp"];
+export const PRESET_BLOCKS: PresetBlock[] = ["preamp", "gate", "eq", "comp"];
 
 const BLOCK_OF: Record<string, ParamBlock> = {
   lowcut: "preamp",
@@ -21,6 +24,7 @@ const BLOCK_OF: Record<string, ParamBlock> = {
   gate: "gate",
   comp: "comp",
   eq: "eq",
+  geq: "geq",
 };
 
 export function blockOf(param: string): ParamBlock | undefined {
