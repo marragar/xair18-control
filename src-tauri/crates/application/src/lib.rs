@@ -4,18 +4,28 @@
 //! Los adaptadores (`infra-*`) implementan los puertos; la futura capa Tauri
 //! solo construye y llama casos de uso.
 
+pub mod access;
 mod desk;
 mod error;
+pub mod fx;
+pub mod inserts;
+pub mod mixes;
+pub mod observed;
 pub mod ports;
 pub mod use_cases;
 
+pub use access::{Grant, MusicianMix, Nudge, StripLabel};
 pub use desk::{Applied, ApplyDesk, CompareDesk, DeskReading, ReadDesk};
 pub use error::AppError;
+pub use fx::{FxRack, FxSendState, FxSends};
+pub use inserts::{InsertState, Inserts};
+pub use mixes::{Link, LinkMode, Links, MixSource, TechnicianMix};
+pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
 pub use use_cases::{
     ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer, GetChannelState,
     GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips, LoadSnapshot, NextMeters,
     NextMixerEvent, Preamp, RenameSnapshot, SaveSnapshot, SendState, SetChannelColor,
     SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetSendLevel,
-    SetSendTap, SetSolo, Snapshot, ToggleMute, WatchMeters,
+    SetSendTap, SetSolo, SetStereoLink, Snapshot, ToggleMute, WatchMeters,
 };

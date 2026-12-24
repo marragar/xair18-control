@@ -46,6 +46,10 @@ class ParamsStore {
   #listening: Promise<UnlistenFn> | null = null;
   #sender = new LatestSender((e) => (mixer.error = errorMessage(e)));
 
+  constructor() {
+    mixer.onReread = () => this.reset();
+  }
+
   /** Olvida lo leido: la mesa ha cambiado entera. */
   reset(): void {
     this.#epoch++;
@@ -100,6 +104,7 @@ class ParamsStore {
     label: string,
     extra?: Change,
   ): Promise<void> {
+    if (mixer.locked()) return;
     const blocks = [...new Set(Object.keys(values).map(blockOf))].filter((b) => b !== undefined);
     await this.ensure(id, blocks);
     let missing = this.differences(id, values);
@@ -161,7 +166,7 @@ class ParamsStore {
   /** Valor en su unidad; fuera de rango se queda en el extremo. */
   async set(id: string, param: string, value: number): Promise<void> {
     const now = this.get(id, param);
-    if (!now || Number.isNaN(value)) return;
+    if (!now || Number.isNaN(value) || mixer.locked()) return;
     const next = Math.min(now.max, Math.max(now.min, value));
     if (next === now.value) return;
     this.#record(id, now);
@@ -172,7 +177,7 @@ class ParamsStore {
   /** Al arrastrar: posicion 0..1. */
   setPosition(id: string, param: string, position: number): void {
     const now = this.get(id, param);
-    if (!now || position === now.position) return;
+    if (!now || position === now.position || mixer.locked()) return;
     this.#record(id, now, position);
     now.position = position;
     void this.#send(id, param, () => mixerClient.setParamPosition(id, param, position));

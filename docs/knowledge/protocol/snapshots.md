@@ -36,6 +36,11 @@ La app (spec 043) usa `/-snap/`, da por vacio un hueco sin nombre y, al cargar,
 espera 300 ms y vuelve a leer la mesa entera. Tras guardar, renombrar o borrar deja
 200 ms antes de preguntar el nombre. Todo eso esta sin verificar.
 
+Verificado con la mesa (2026-12-24, solo lectura): existen `/-snap/index` y
+`/-snap/01..64/name`. Ojo: `index` valia 1 con los 64 nombres vacios, asi que un hueco
+sin nombre puede ser el ultimo usado. Leer los 1292 valores de la app tarda 2,6 s.
+Cargar, guardar, renombrar y borrar siguen sin probar.
+
 ## Alcance (scope)
 
 59 caracteres, uno por bloque, `+` = se recupera y `-` = no. Orden:

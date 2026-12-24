@@ -6,13 +6,14 @@
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
-  import { BUS_NUMBERS, LAYERS, layerStrips } from "../strips";
+  import { BUS_NUMBERS, FX_NUMBERS, LAYERS, layerStrips, targetLabel } from "../strips";
+  import type { SendTarget } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
   import Panorama from "./Panorama.svelte";
 
   // La pantalla se monta de nuevo al cambiar de escena (spec 043).
   onMount(() => {
-    if (nav.sendBus !== null) void mixer.loadBusSends(nav.sendBus);
+    faders(nav.sendTo);
   });
 
   const narrow = new MediaQuery("max-width: 699.98px");
@@ -21,10 +22,20 @@
   const strips = $derived(layerStrips(nav.layer, mixer.channels, settings.values.myLayer));
   const master = $derived(mixer.strip("lr"));
 
-  /** Que mueven los faders: la mezcla principal o los envios a un bus. */
-  function faders(bus: number | null): void {
-    nav.sendBus = bus;
-    if (bus !== null) void mixer.loadBusSends(bus);
+  const TARGETS: SendTarget[] = [
+    ...BUS_NUMBERS.map((n): SendTarget => ({ kind: "bus", n })),
+    ...FX_NUMBERS.map((n): SendTarget => ({ kind: "fx", n })),
+  ];
+
+  /** Que mueven los faders: la mezcla principal o los envios a un bus o efecto. */
+  function faders(to: SendTarget | null): void {
+    nav.sendTo = to;
+    if (to?.kind === "bus") void mixer.loadBusSends(to.n);
+    if (to?.kind === "fx") void mixer.loadFxSends(to.n);
+  }
+
+  function isCurrent(to: SendTarget): boolean {
+    return nav.sendTo?.kind === to.kind && nav.sendTo.n === to.n;
   }
 
   /** La rueda del raton, vertical, desplaza las tiras. */
@@ -46,9 +57,9 @@
   <div class="destination">
     <span class="muted-text">Faders</span>
     <div class="segmented" role="group" aria-label="Qué mueven los faders">
-      <button aria-pressed={nav.sendBus === null} onclick={() => faders(null)}>LR</button>
-      {#each BUS_NUMBERS as bus (bus)}
-        <button aria-pressed={nav.sendBus === bus} onclick={() => faders(bus)}>B{bus}</button>
+      <button aria-pressed={nav.sendTo === null} onclick={() => faders(null)}>LR</button>
+      {#each TARGETS as to (targetLabel(to))}
+        <button aria-pressed={isCurrent(to)} onclick={() => faders(to)}>{targetLabel(to)}</button>
       {/each}
     </div>
   </div>
@@ -62,10 +73,14 @@
   <Panorama channels={strips} />
 {/if}
 
-{#if nav.sendBus !== null}
-  {@const name = mixer.strip(`bus${nav.sendBus}`)?.name}
+{#if nav.sendTo !== null}
+  {@const to = nav.sendTo}
+  {@const name = mixer.strip(`${to.kind}${to.n}`)?.name}
   <p class="sending" role="status">
-    <span>Faders: envíos al bus {nav.sendBus}{name ? ` (${name})` : ""}.</span>
+    <span>
+      Faders: envíos al {to.kind === "bus" ? "bus" : "efecto"}
+      {to.n}{name ? ` (${name})` : ""}.
+    </span>
     <button onclick={() => faders(null)}>Volver a LR</button>
   </p>
 {/if}
@@ -82,7 +97,7 @@
       }}
     >
       {#each strips as channel (channel.id)}
-        <ChannelStrip {channel} bus={nav.sendBus} />
+        <ChannelStrip {channel} to={nav.sendTo} />
       {:else}
         {#if nav.layer === "mine"}
           <div class="empty">

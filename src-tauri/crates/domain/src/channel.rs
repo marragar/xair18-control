@@ -119,6 +119,42 @@ impl ChannelId {
         )
     }
 
+    /// Entradas y aux in mandan a los efectos. Los retornos no: un efecto
+    /// alimentandose a si mismo se acopla (spec 028).
+    pub const fn has_fx_sends(self) -> bool {
+        matches!(self.0, ChannelKind::Input(_) | ChannelKind::AuxReturn)
+    }
+
+    /// La pareja estereo (impar, par) a la que pertenece la tira (spec 058):
+    /// entradas 1-2 ... 15-16 y buses 1-2, 3-4, 5-6.
+    pub const fn stereo_pair(self) -> Option<(Self, Self)> {
+        match self.0 {
+            ChannelKind::Input(n) => {
+                let odd = n - (1 - n % 2);
+                Some((
+                    Self(ChannelKind::Input(odd)),
+                    Self(ChannelKind::Input(odd + 1)),
+                ))
+            }
+            ChannelKind::Bus(n) => {
+                let odd = n - (1 - n % 2);
+                Some((Self(ChannelKind::Bus(odd)), Self(ChannelKind::Bus(odd + 1))))
+            }
+            _ => None,
+        }
+    }
+
+    /// Cuantos huecos de efecto se le pueden insertar (spec 029): un lado de
+    /// un procesador en canales y buses, uno entero en el master. Aux in y
+    /// retornos no tienen insert.
+    pub const fn insert_slots(self) -> u8 {
+        match self.0 {
+            ChannelKind::Input(_) | ChannelKind::Bus(_) => 2 * FX_RETURNS,
+            ChannelKind::Main => FX_RETURNS,
+            ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => 0,
+        }
+    }
+
     /// Si la app ofrece solo en esta tira (spec 014). De momento las entradas:
     /// es lo unico cuya numeracion en la mesa esta comprobada.
     pub const fn has_solo(self) -> bool {
@@ -169,5 +205,18 @@ mod tests {
         assert_eq!(ChannelId::input(3).unwrap().to_string(), "Ch 03");
         assert_eq!(ChannelId::aux_return().to_string(), "Aux");
         assert_eq!(ChannelId::fx_return(2).unwrap().to_string(), "FX 2");
+    }
+
+    #[test]
+    fn stereo_pairs_are_odd_and_even() {
+        let pair = |a, b| Some((ChannelId::input(a).unwrap(), ChannelId::input(b).unwrap()));
+        assert_eq!(ChannelId::input(1).unwrap().stereo_pair(), pair(1, 2));
+        assert_eq!(ChannelId::input(16).unwrap().stereo_pair(), pair(15, 16));
+        assert_eq!(
+            ChannelId::bus(4).unwrap().stereo_pair(),
+            Some((ChannelId::bus(3).unwrap(), ChannelId::bus(4).unwrap()))
+        );
+        assert_eq!(ChannelId::main().stereo_pair(), None);
+        assert_eq!(ChannelId::aux_return().stereo_pair(), None);
     }
 }

@@ -3,17 +3,27 @@
   import AppShell from "./lib/components/AppShell.svelte";
   import DiscoveryView from "./lib/components/DiscoveryView.svelte";
   import LockedView from "./lib/components/LockedView.svelte";
+  import RemoteView from "./lib/components/RemoteView.svelte";
+  import { mixerClient } from "./lib/mixer-client";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
   import { scenes } from "./lib/stores/scenes.svelte";
+  import { links } from "./lib/stores/links.svelte";
+  import { server } from "./lib/stores/server.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
   import { settings } from "./lib/stores/settings.svelte";
 
-  onMount(() => void reconnectLast());
+  onMount(() => {
+    if (mixerClient.remote) return;
+    void server.watch();
+    void links.restore();
+    void reconnectLast();
+  });
 
   // Tambien con el dispositivo bloqueado: hay que enterarse de que cambia la escena.
   $effect(() => {
-    if (mixer.connected) untrack(() => scenes.start());
+    // El movil de un musico no lleva escenas.
+    if (mixer.connected && !mixerClient.remote) untrack(() => scenes.start());
   });
 
   function unlock(): void {
@@ -25,8 +35,15 @@
 
 <div class="app">
   {#key mixer.generation}
-    {#if mixer.connected && settings.values.lockedBus > 0}
-      <LockedView bus={settings.values.lockedBus} onexit={unlock} />
+    {#if mixerClient.remote}
+      <RemoteView />
+    {:else if mixer.connected && settings.values.lockedBus > 0}
+      <LockedView
+        bus={settings.values.lockedBus}
+        own={settings.values.ownChannels[settings.values.lockedBus - 1]}
+        locked={links.of(settings.values.lockedBus)?.mode === "exact"}
+        onexit={unlock}
+      />
     {:else if mixer.connected && !nav.showConnection}
       <AppShell />
     {:else}

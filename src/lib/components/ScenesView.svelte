@@ -79,7 +79,7 @@
         {:else}
           <button
             class="primary"
-            disabled={!used || scenes.busy !== null}
+            disabled={!used || settings.values.concert || scenes.busy !== null}
             onclick={() => (settings.values.confirmScene ? (asking = "load") : load())}
           >
             {scenes.busy === "load" ? "Cargando…" : "Cargar escena"}
@@ -98,7 +98,7 @@
           />
         </label>
         {#if used && name && name !== scene.name}
-          <button disabled={scenes.busy !== null} onclick={rename}>Renombrar</button>
+          <button disabled={settings.values.concert || scenes.busy !== null} onclick={rename}>Renombrar</button>
         {/if}
         {#if asking === "save"}
           <div class="ask" role="alertdialog" aria-label="Confirmar el guardado">
@@ -113,7 +113,7 @@
             </div>
           </div>
         {:else}
-          <button disabled={!name || scenes.busy !== null} onclick={() => (asking = "save")}>
+          <button disabled={!name || settings.values.concert || scenes.busy !== null} onclick={() => (asking = "save")}>
             {scenes.busy === "save" ? "Guardando…" : "Guardar aquí lo que suena"}
           </button>
         {/if}
@@ -126,7 +126,7 @@
             </div>
           </div>
         {:else if used}
-          <button disabled={scenes.busy !== null} onclick={() => (asking = "delete")}>
+          <button disabled={settings.values.concert || scenes.busy !== null} onclick={() => (asking = "delete")}>
             Borrar escena
           </button>
         {/if}

@@ -41,7 +41,7 @@ aplica una escala por parametro, lineal (`min + (max-min)*v`) o logaritmica
 | Gate | `gate/on`, `mode` (ver listas), `thr` (-80..0 dB), `range` (3..60), `attack` (0..120), `hold` (log 0.02..2000), `release` (log 5..4000), `keysrc`, `filter/on`, `filter/type`, `filter/f` (log 20..20000 Hz) | |
 | Compresor | `dyn/on`, `mode` (comp, exp), `det` (peak, rms), `env` (lin, log), `thr` (-60..0 dB), `ratio` (indice de 1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100), `knee` (0..5), `mgain` (0..24 dB), `attack`, `hold`, `release`, `mix` (0..100 %), `keysrc`, `auto`, `filter/...` | |
 | EQ | `eq/on`, `eq/mode` (peq, geq, teq), bandas `eq/1..4/` con `type`, `f` (log 20..20000 Hz), `g` (-15..+15 dB), `q` (log 0.3..10) | 4 bandas |
-| Insert | `insert/on`, `insert/sel` | |
+| Insert | `insert/on` (0/1), `insert/sel` (entero) | ver [Insert](#insert) |
 | Mezcla | `mix/on`, `mix/fader`, `mix/lr` (asignado a LR) | ver [canales](/protocol/channel-addresses.md) |
 | Grupos | `grp/dca`, `grp/mute` | entero |
 | Automix | `automix/group`, `automix/weight` (-12..+12 dB) | |
@@ -56,9 +56,10 @@ las salidas), pero sin probar uno a uno:
   compresor 0,5 dB; ataque 1 ms; rango del gate 1 dB; `knee` 1. Los logaritmicos
   tienen 100 pasos, salvo frecuencias de EQ y filtros (200) y Q (71).
 - **Q del EQ**: va al reves, `0.0` = Q 10 y `1.0` = Q 0,3.
-- `gate/mode`: 0 gate, 1 exp 2:1, 2 exp 3:1, 3 exp 4:1, 4 ducker. **Ojo**:
-  `xair-api-python` pone el gate en el 3 (0..2 los expansores), que es el orden del
-  X32. La app usa el primero. Es lo primero que hay que comprobar.
+- `gate/mode`: 0 exp 2:1, 1 exp 3:1, 2 exp 4:1, 3 gate, 4 ducker. Es el orden de
+  `xair-api-python` y del X32. En la mesa el valor de fabrica es `3` (leido el
+  2026-12-24), lo que descarta el orden de la otra fuente, con el gate en el 0. Falta
+  verlo escrito en otra app.
 - `dyn/mode`: 0 compresor, 1 expansor. `dyn/det`: 0 pico, 1 RMS. `dyn/env`: 0
   lineal, 1 logaritmica.
 - `dyn/ratio`: 1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100.
@@ -67,6 +68,14 @@ las salidas), pero sin probar uno a uno:
   octava) y 4..8 paso banda de Q 1, 2, 3, 5 y 10.
 - `eq/N/type`: 0 LCut, 1 LShv, 2 PEQ, 3 VEQ, 4 HShv, 5 HCut.
 - `config/insrc`: 0..15 entradas 1..16, 16 apagado. `config/rtnsrc`: 0..17 USB 1..18.
+
+## Insert
+
+Canales y buses insertan un lado de un procesador: `sel` 0..8 = `OFF, FX1A,
+FX1B, FX2A, FX2B, FX3A, FX3B, FX4A, FX4B`. El master inserta uno entero:
+`/lr/insert/sel` 0..4 = `OFF, FX1..FX4`. Listas de `XAirSetScene.h` de
+P.-G. Maillot; **sin verificar**, y que los buses usen lados A/B es una
+suposicion. La app lo lee y lo escribe asi (spec 029).
 
 ## Diferencias por tipo de tira
 
@@ -113,6 +122,8 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
   los usa por analogia con las entradas (spec 027).
 - Que la ley de `mix/0B/level` sea la misma que la del fader: la app pinta sus
   dB con [esa curva](/protocol/fader-curve.md).
+- Que `mix/07..10` sean FX1-FX4 en ese orden, y que `/rtn/aux` tambien los
+  tenga: la app (spec 028) lo da por hecho.
 - Si al escribir el envio a un bus enlazado la mesa mueve tambien el de su
   pareja.
 

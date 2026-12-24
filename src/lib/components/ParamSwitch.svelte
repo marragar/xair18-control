@@ -1,6 +1,7 @@
 <script lang="ts">
   // Spec 022: un parametro de encendido y apagado.
   import { params } from "../stores/params.svelte";
+  import { settings } from "../stores/settings.svelte";
 
   let {
     id,
@@ -28,7 +29,7 @@
   class={{ brief }}
   aria-label={`${label}: ${state}`}
   aria-pressed={active}
-  disabled={!setting}
+  disabled={!setting || settings.values.concert}
   onclick={() => params.set(id, param, active ? 0 : 1)}
 >
   {brief ? state : `${label}: ${state}`}

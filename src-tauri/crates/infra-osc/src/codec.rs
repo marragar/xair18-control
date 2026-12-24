@@ -5,8 +5,9 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, Param, SendTap, Setting,
-    SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS, SNAPSHOT_NAME_MAX_CHARS,
+    ChannelColor, ChannelName, EffectType, Fader, Gain, InsertSlot, MixerInfo, Mute, Pan, Param,
+    ParamValue, SendTap, Setting, SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS,
+    SNAPSHOT_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -235,6 +236,49 @@ pub(crate) fn parse_setting(param: Param, msg: &OscMessage) -> Result<Setting, P
     }
 }
 
+/// El algoritmo de `/fx/N/type`: un entero.
+pub(crate) fn parse_effect(msg: &OscMessage) -> Result<EffectType, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(i)) => u8::try_from(*i).ok().and_then(|i| EffectType::new(i).ok()),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected effect type on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
+/// El valor de `/fx/N/par/NN`: un float 0..1 o el entero de una opcion.
+pub(crate) fn parse_param(msg: &OscMessage) -> Result<ParamValue, PortError> {
+    match msg.args.first() {
+        Some(OscType::Float(v)) => ParamValue::level(*v).ok(),
+        Some(OscType::Int(i)) => u8::try_from(*i).ok().map(ParamValue::Choice),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected effect parameter on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
+/// El hueco de `.../insert/sel`: un entero.
+pub(crate) fn parse_slot(msg: &OscMessage) -> Result<InsertSlot, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(i)) => u8::try_from(*i).ok().and_then(|i| InsertSlot::new(i).ok()),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        PortError::Protocol(format!(
+            "unexpected insert slot on {}: {:?}",
+            msg.addr, msg.args
+        ))
+    })
+}
+
 /// Traduce un mensaje entrante a evento de dominio, si lo es.
 pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
     if let Some((channel, param)) = address::parse_headamp(&msg.addr) {
@@ -259,10 +303,10 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             .ok()
             .map(|name| MixerEvent::SnapshotRenamed { id, name });
     }
-    if let Some(channel) = address::parse_bus_link(&msg.addr) {
+    if let Some(channel) = address::parse_stereo_link(&msg.addr) {
         return parse_switch(msg)
             .ok()
-            .map(|linked| MixerEvent::BusLinkChanged { channel, linked });
+            .map(|linked| MixerEvent::StereoLinkChanged { channel, linked });
     }
     if let Some(channel) = address::parse_solo(&msg.addr) {
         return parse_switch(msg)
@@ -290,6 +334,40 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
         return parse_setting(param, msg)
             .ok()
             .map(|setting| MixerEvent::ParamChanged { channel, setting });
+    }
+    if let Some(fx) = address::parse_effect_type(&msg.addr) {
+        return parse_effect(msg)
+            .ok()
+            .map(|effect| MixerEvent::FxTypeChanged { fx, effect });
+    }
+    if let Some((channel, param)) = address::parse_insert(&msg.addr) {
+        return match param {
+            "sel" => parse_slot(msg)
+                .ok()
+                .map(|slot| MixerEvent::InsertSlotChanged { channel, slot }),
+            "on" => parse_switch(msg)
+                .ok()
+                .map(|on| MixerEvent::InsertOnChanged { channel, on }),
+            _ => None,
+        };
+    }
+    if let Some((fx, param)) = address::parse_effect_param(&msg.addr) {
+        return parse_param(msg)
+            .ok()
+            .map(|value| MixerEvent::FxParamChanged { fx, param, value });
+    }
+    if let Some((channel, fx, param)) = address::parse_fx_send(&msg.addr) {
+        return match param {
+            "level" => parse_fader(msg)
+                .ok()
+                .map(|level| MixerEvent::FxSendLevelChanged { channel, fx, level }),
+            "tap" => {
+                parse_tap(msg)
+                    .ok()
+                    .map(|tap| MixerEvent::FxSendTapChanged { channel, fx, tap })
+            }
+            _ => None,
+        };
     }
     let (channel, param) = address::parse(&msg.addr)?;
     match param {

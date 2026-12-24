@@ -12,8 +12,9 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, Param, SendTap, Setting, SnapshotId, SnapshotName,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, SendTap, Setting,
+    SnapshotId, SnapshotName,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -71,8 +72,9 @@ pub enum MixerEvent {
         channel: ChannelId,
         on: bool,
     },
-    /// Se enlaza o desenlaza un par de buses. `channel` es el impar.
-    BusLinkChanged {
+    /// Se enlaza o desenlaza una pareja de entradas o de buses. `channel` es el
+    /// impar.
+    StereoLinkChanged {
         channel: ChannelId,
         linked: bool,
     },
@@ -105,6 +107,33 @@ pub enum MixerEvent {
     SnapshotRenamed {
         id: SnapshotId,
         name: SnapshotName,
+    },
+    FxSendLevelChanged {
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    },
+    FxSendTapChanged {
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    },
+    FxTypeChanged {
+        fx: FxId,
+        effect: EffectType,
+    },
+    FxParamChanged {
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    },
+    InsertSlotChanged {
+        channel: ChannelId,
+        slot: InsertSlot,
+    },
+    InsertOnChanged {
+        channel: ChannelId,
+        on: bool,
     },
 }
 
@@ -171,8 +200,15 @@ pub trait MixerPort: Send + Sync {
     /// muestra.
     fn clear_solos(&self) -> impl Future<Output = Result<(), PortError>> + Send;
 
-    /// Si el bus `channel` esta enlazado con su pareja (1-2, 3-4, 5-6).
-    fn get_bus_link(
+    /// Enlaza o suelta la pareja estereo de `channel`.
+    fn set_stereo_link(
+        &self,
+        channel: ChannelId,
+        linked: bool,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Si la tira `channel` esta enlazada con su pareja.
+    fn get_stereo_link(
         &self,
         channel: ChannelId,
     ) -> impl Future<Output = Result<bool, PortError>> + Send;
@@ -276,6 +312,83 @@ pub trait MixerPort: Send + Sync {
 
     fn delete_snapshot(&self, id: SnapshotId)
         -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Cuanto manda `channel` al efecto `fx`.
+    fn set_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+    ) -> impl Future<Output = Result<Fader, PortError>> + Send;
+
+    fn set_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+    ) -> impl Future<Output = Result<SendTap, PortError>> + Send;
+
+    /// Que algoritmo tiene cargado el procesador `fx`.
+    fn set_effect_type(
+        &self,
+        fx: FxId,
+        effect: EffectType,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_effect_type(
+        &self,
+        fx: FxId,
+    ) -> impl Future<Output = Result<EffectType, PortError>> + Send;
+
+    /// Un parametro del algoritmo cargado en `fx`.
+    fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+    ) -> impl Future<Output = Result<ParamValue, PortError>> + Send;
+
+    /// Que hueco de efecto tiene insertado la tira.
+    fn set_insert_slot(
+        &self,
+        channel: ChannelId,
+        slot: InsertSlot,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_insert_slot(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<InsertSlot, PortError>> + Send;
+
+    /// Si la senal pasa por el insert.
+    fn set_insert_on(
+        &self,
+        channel: ChannelId,
+        on: bool,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_insert_on(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<bool, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

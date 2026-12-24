@@ -3,8 +3,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, Mute, Pan,
-    Param, SendTap, Setting, SnapshotId, SnapshotName,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, SendTap, Setting, SnapshotId,
+    SnapshotName,
 };
 
 /// Lo que guarda una escena del fake: basta para comprobar que se recupera.
@@ -34,6 +35,12 @@ struct State {
     silent: HashSet<Param>,
     snapshots: HashMap<SnapshotId, Saved>,
     current_snapshot: Option<SnapshotId>,
+    fx_send_levels: HashMap<(ChannelId, FxId), Fader>,
+    fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
+    effects: HashMap<FxId, EffectType>,
+    effect_params: HashMap<(FxId, FxParam), ParamValue>,
+    insert_slots: HashMap<ChannelId, InsertSlot>,
+    insert_on: HashMap<ChannelId, bool>,
     events: VecDeque<MixerEvent>,
     watched: Vec<MeterBlock>,
     meters: VecDeque<MeterFrame>,
@@ -101,8 +108,9 @@ impl FakeMixer {
     }
 
     /// Simula que el bus `channel` esta enlazado con su pareja.
-    pub fn simulate_bus_link(&self, channel: ChannelId) {
-        self.lock().linked.insert(channel);
+    pub fn simulate_stereo_link(&self, channel: ChannelId) {
+        let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        self.lock().linked.insert(odd);
     }
 
     /// Simula que en la mesa se cambia la entrada fisica de una tira (desde 0).
@@ -251,10 +259,23 @@ impl MixerPort for FakeMixer {
         Ok(())
     }
 
-    async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
+    async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        if linked {
+            state.linked.insert(odd);
+        } else {
+            state.linked.remove(&odd);
+        }
+        Ok(())
+    }
+
+    async fn get_stereo_link(&self, channel: ChannelId) -> Result<bool, PortError> {
         let state = self.lock();
         state.ensure_online()?;
-        Ok(state.linked.contains(&channel))
+        let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
+        Ok(state.linked.contains(&odd))
     }
 
     /// Por defecto cada entrada usa la de su numero.
@@ -415,6 +436,114 @@ impl MixerPort for FakeMixer {
         state.ensure_online()?;
         state.snapshots.remove(&id);
         Ok(())
+    }
+
+    async fn set_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.fx_send_levels.insert((channel, fx), level);
+        Ok(())
+    }
+
+    async fn get_fx_send_level(&self, channel: ChannelId, fx: FxId) -> Result<Fader, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .fx_send_levels
+            .get(&(channel, fx))
+            .copied()
+            .unwrap_or(Fader::MIN))
+    }
+
+    async fn set_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.fx_send_taps.insert((channel, fx), tap);
+        Ok(())
+    }
+
+    async fn get_fx_send_tap(&self, channel: ChannelId, fx: FxId) -> Result<SendTap, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .fx_send_taps
+            .get(&(channel, fx))
+            .copied()
+            .unwrap_or_default())
+    }
+
+    async fn set_effect_type(&self, fx: FxId, effect: EffectType) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.effects.insert(fx, effect);
+        // Un algoritmo recien cargado empieza con sus valores por defecto.
+        state.effect_params.retain(|(of, _), _| *of != fx);
+        Ok(())
+    }
+
+    async fn get_effect_type(&self, fx: FxId) -> Result<EffectType, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.effects.get(&fx).copied().unwrap_or_default())
+    }
+
+    async fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.effect_params.insert((fx, param), value);
+        Ok(())
+    }
+
+    async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let value = state.effect_params.get(&(fx, param)).copied();
+        Ok(value.unwrap_or(ParamValue::Level(0.5)))
+    }
+
+    async fn set_insert_slot(&self, channel: ChannelId, slot: InsertSlot) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.insert_slots.insert(channel, slot);
+        Ok(())
+    }
+
+    async fn get_insert_slot(&self, channel: ChannelId) -> Result<InsertSlot, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .insert_slots
+            .get(&channel)
+            .copied()
+            .unwrap_or_default())
+    }
+
+    async fn set_insert_on(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.insert_on.insert(channel, on);
+        Ok(())
+    }
+
+    async fn get_insert_on(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.insert_on.get(&channel).copied().unwrap_or(false))
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

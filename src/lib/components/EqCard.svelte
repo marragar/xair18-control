@@ -4,6 +4,7 @@
   import { EQ_TYPES, isCut, usesQ, type EqBand } from "../eq";
   import { history } from "../stores/history.svelte";
   import { params } from "../stores/params.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
   import type { ChannelState } from "../types";
   import EqCurve from "./EqCurve.svelte";
@@ -48,7 +49,7 @@
 <div class="card eq">
   <div class="title">
     <h2>EQ</h2>
-    <button disabled={!ready} onclick={flatten}>Dejar plano</button>
+    <button disabled={!ready || settings.values.concert} onclick={flatten}>Dejar plano</button>
     <ParamSwitch {id} param="eq.on" label="EQ" brief />
   </div>
   {#if ready}

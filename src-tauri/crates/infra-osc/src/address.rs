@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind, Param, SnapshotId};
+use xair_domain::{BusId, ChannelId, ChannelKind, FxId, FxParam, Param, SnapshotId, BUSES};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +64,59 @@ pub(crate) fn send(channel: ChannelId, bus: BusId, param: &str) -> String {
     format!("{}/mix/{:02}/{param}", prefix(channel), bus.number())
 }
 
-/// Los envios 07..10 son a efectos (spec 028) y aqui no se reconocen.
+/// Parametro de un envio a efecto: en la mesa siguen a los de los buses, del
+/// 07 al 10.
+pub(crate) fn fx_send(channel: ChannelId, fx: FxId, param: &str) -> String {
+    format!("{}/mix/{:02}/{param}", prefix(channel), BUSES + fx.number())
+}
+
+pub(crate) fn parse_fx_send(addr: &str) -> Option<(ChannelId, FxId, &str)> {
+    let (rest, param) = addr.rsplit_once('/')?;
+    let (strip, number) = rest.rsplit_once("/mix/")?;
+    if number.len() != 2 {
+        return None;
+    }
+    let channel = parse_prefix(strip).filter(|c| c.has_fx_sends())?;
+    let fx = number.parse::<u8>().ok()?.checked_sub(BUSES)?;
+    Some((channel, FxId::new(fx).ok()?, param))
+}
+
+/// El algoritmo cargado en un procesador de efectos.
+pub(crate) fn effect_type(fx: FxId) -> String {
+    format!("/fx/{}/type", fx.number())
+}
+
+pub(crate) fn parse_effect_type(addr: &str) -> Option<FxId> {
+    let number = addr.strip_prefix("/fx/")?.strip_suffix("/type")?;
+    FxId::new(number.parse().ok()?).ok()
+}
+
+/// Un parametro del algoritmo cargado en un procesador.
+pub(crate) fn effect_param(fx: FxId, param: FxParam) -> String {
+    format!("/fx/{}/par/{:02}", fx.number(), param.number())
+}
+
+pub(crate) fn parse_effect_param(addr: &str) -> Option<(FxId, FxParam)> {
+    let (fx, param) = addr.strip_prefix("/fx/")?.split_once("/par/")?;
+    if param.len() != 2 {
+        return None;
+    }
+    let fx = FxId::new(fx.parse().ok()?).ok()?;
+    Some((fx, FxParam::new(param.parse().ok()?).ok()?))
+}
+
+/// El insert de una tira: `param` es `sel` o `on`.
+pub(crate) fn insert(channel: ChannelId, param: &str) -> String {
+    format!("{}/insert/{param}", prefix(channel))
+}
+
+pub(crate) fn parse_insert(addr: &str) -> Option<(ChannelId, &str)> {
+    let (strip, param) = addr.rsplit_once("/insert/")?;
+    let channel = parse_prefix(strip).filter(|c| c.insert_slots() > 0)?;
+    Some((channel, param))
+}
+
+/// Los envios 07..10 son a efectos ([`parse_fx_send`]) y aqui no se reconocen.
 pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     let (rest, param) = addr.rsplit_once('/')?;
     let (strip, number) = rest.rsplit_once("/mix/")?;
@@ -179,21 +231,30 @@ pub(crate) fn parse_solo(addr: &str) -> Option<ChannelId> {
     ChannelId::input(n.parse().ok()?).ok()
 }
 
+const CHANNEL_LINK_PREFIX: &str = "/config/chlink/";
 const BUS_LINK_PREFIX: &str = "/config/buslink/";
 
-/// Enlace del par al que pertenece el bus `channel`.
-pub(crate) fn bus_link(channel: ChannelId) -> Option<String> {
-    let ChannelKind::Bus(n) = channel.kind() else {
-        return None;
+/// Enlace de la pareja a la que pertenece `channel`.
+pub(crate) fn stereo_link(channel: ChannelId) -> Option<String> {
+    let (odd, _) = channel.stereo_pair()?;
+    let (prefix, n) = match odd.kind() {
+        ChannelKind::Input(n) => (CHANNEL_LINK_PREFIX, n),
+        ChannelKind::Bus(n) => (BUS_LINK_PREFIX, n),
+        _ => return None,
     };
-    let odd = n - (1 - n % 2);
-    Some(format!("{BUS_LINK_PREFIX}{odd}-{}", odd + 1))
+    Some(format!("{prefix}{n}-{}", n + 1))
 }
 
-/// El bus impar del par cuyo enlace es `addr`.
-pub(crate) fn parse_bus_link(addr: &str) -> Option<ChannelId> {
-    let (odd, _even) = addr.strip_prefix(BUS_LINK_PREFIX)?.split_once('-')?;
-    ChannelId::bus(odd.parse().ok()?).ok()
+/// La tira impar de la pareja cuyo enlace es `addr`.
+pub(crate) fn parse_stereo_link(addr: &str) -> Option<ChannelId> {
+    let channel = if let Some(pair) = addr.strip_prefix(CHANNEL_LINK_PREFIX) {
+        ChannelId::input(pair.split_once('-')?.0.parse().ok()?).ok()?
+    } else {
+        let pair = addr.strip_prefix(BUS_LINK_PREFIX)?;
+        ChannelId::bus(pair.split_once('-')?.0.parse().ok()?).ok()?
+    };
+    // Solo las parejas que existen: nada de "2-3".
+    (stereo_link(channel)? == addr).then_some(channel)
 }
 
 const SNAPSHOT_PREFIX: &str = "/-snap/";
@@ -299,14 +360,14 @@ mod tests {
     #[test]
     fn buses_are_linked_in_pairs() {
         for (n, addr) in [(1, "1-2"), (2, "1-2"), (5, "5-6"), (6, "5-6")] {
-            let link = bus_link(ChannelId::bus(n).unwrap());
+            let link = stereo_link(ChannelId::bus(n).unwrap());
             assert_eq!(link, Some(format!("/config/buslink/{addr}")));
         }
         assert_eq!(
-            parse_bus_link("/config/buslink/3-4"),
+            parse_stereo_link("/config/buslink/3-4"),
             ChannelId::bus(3).ok()
         );
-        assert_eq!(bus_link(ChannelId::main()), None);
+        assert_eq!(stereo_link(ChannelId::main()), None);
     }
 
     #[test]
@@ -358,6 +419,69 @@ mod tests {
         ] {
             assert_eq!(parse_snapshot_name(other), None);
         }
+    }
+
+    #[test]
+    fn fx_send_addresses_follow_the_bus_ones() {
+        let ch = ChannelId::input(3).unwrap();
+        let fx = FxId::new(1).unwrap();
+        assert_eq!(fx_send(ch, fx, "level"), "/ch/03/mix/07/level");
+        assert_eq!(
+            parse_fx_send("/ch/03/mix/07/level"),
+            Some((ch, fx, "level"))
+        );
+        assert_eq!(
+            parse_fx_send("/rtn/aux/mix/10/tap"),
+            Some((ChannelId::aux_return(), FxId::new(4).unwrap(), "tap"))
+        );
+        // A un bus, fuera de rango o desde un retorno de efectos.
+        assert_eq!(parse_fx_send("/ch/03/mix/06/level"), None);
+        assert_eq!(parse_fx_send("/ch/03/mix/11/level"), None);
+        assert_eq!(parse_fx_send("/rtn/1/mix/07/level"), None);
+    }
+
+    #[test]
+    fn insert_addresses_round_trip() {
+        for channel in ChannelId::strips().filter(|c| c.insert_slots() > 0) {
+            let addr = insert(channel, "sel");
+            assert_eq!(parse_insert(&addr), Some((channel, "sel")), "{addr}");
+        }
+        assert_eq!(parse_insert("/rtn/aux/insert/sel"), None);
+        assert_eq!(parse_insert("/ch/01/mix/on"), None);
+    }
+
+    #[test]
+    fn channel_links_use_the_odd_even_pair() {
+        let Ok(channel) = ChannelId::input(4) else {
+            panic!("valid channel");
+        };
+        assert_eq!(stereo_link(channel).as_deref(), Some("/config/chlink/3-4"));
+        assert_eq!(
+            parse_stereo_link("/config/chlink/15-16"),
+            ChannelId::input(15).ok()
+        );
+        assert_eq!(parse_stereo_link("/config/chlink/2-3"), None);
+    }
+
+    #[test]
+    fn effect_param_addresses_round_trip() {
+        let (Ok(fx), Ok(param)) = (FxId::new(3), FxParam::new(7)) else {
+            panic!("valid fx and param");
+        };
+        assert_eq!(effect_param(fx, param), "/fx/3/par/07");
+        assert_eq!(parse_effect_param("/fx/3/par/07"), Some((fx, param)));
+        assert_eq!(parse_effect_param("/fx/3/par/7"), None);
+        assert_eq!(parse_effect_param("/fx/3/par/65"), None);
+        assert_eq!(parse_effect_param("/fx/3/type"), None);
+    }
+
+    #[test]
+    fn effect_type_addresses_round_trip() {
+        let fx = FxId::new(2).unwrap();
+        assert_eq!(effect_type(fx), "/fx/2/type");
+        assert_eq!(parse_effect_type("/fx/2/type"), Some(fx));
+        assert_eq!(parse_effect_type("/fx/5/type"), None);
+        assert_eq!(parse_effect_type("/fx/2/par/01"), None);
     }
 
     #[test]

@@ -96,7 +96,7 @@ pub enum Param {
     UsbTrim,
     PolarityInverted,
     GateOn,
-    /// 0 gate, 1..3 expansor 2:1, 3:1 y 4:1, 4 ducker. Orden sin confirmar.
+    /// 0..2 expansor 2:1, 3:1 y 4:1, 3 gate (el de fabrica), 4 ducker.
     GateMode,
     /// dB.
     GateThreshold,

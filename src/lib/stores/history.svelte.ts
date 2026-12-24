@@ -1,5 +1,7 @@
 // Deshacer (spec 071): lo ultimo que se ha cambiado desde esta app.
 
+import { settings } from "./settings.svelte";
+
 type Value = number | string | boolean;
 
 export interface Change {
@@ -33,6 +35,8 @@ const SAME_MOVE_MS = 1500;
 /** La mesa redondea lo que se le manda: un fader tiene 1024 posiciones. */
 const TOLERANCE = 0.002;
 const NOTICE_MS = 4000;
+/** Lo que se puede mover en modo concierto (spec 073). */
+const LIVE = /^(fader|muted|send|fxsend):/;
 
 function untouched({ current, after, tolerance = TOLERANCE }: Change): boolean {
   const now = current();
@@ -116,6 +120,10 @@ class HistoryStore {
   undo(): void {
     const entry = this.#entries.at(-1);
     if (!entry) return;
+    if (settings.values.concert && !entry.changes.every((c) => LIVE.test(c.key))) {
+      this.#say(`Modo concierto: no se deshace ${entry.label}.`);
+      return;
+    }
     this.#entries = this.#entries.slice(0, -1);
     // Lo que ha movido otro despues no se toca (RF-4).
     const mine = entry.changes.filter(untouched);

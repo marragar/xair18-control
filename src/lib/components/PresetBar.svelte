@@ -3,6 +3,7 @@
   import { FACTORY_PRESETS, PRESET_BLOCKS, type Preset } from "../presets";
   import { compare } from "../stores/compare.svelte";
   import { presetBlocks, presets } from "../stores/presets.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { symbolOf } from "../stores/symbols";
   import { BLOCK_TITLES, stripBlocks, type BlockId } from "../strips";
   import { SYMBOLS } from "../symbols";
@@ -54,7 +55,7 @@
   <div class="segmented" role="group" aria-label="Comparar el procesado">
     <button
       aria-pressed={side === "before"}
-      disabled={compare.busy || (side === "now" && !compare.differs(channel.id))}
+      disabled={settings.values.concert || compare.busy || (side === "now" && !compare.differs(channel.id))}
       title="Cómo estaba al abrir el canal"
       onclick={() => compare.listen(channel.id, "before")}
     >
@@ -62,14 +63,14 @@
     </button>
     <button
       aria-pressed={side === "now"}
-      disabled={compare.busy}
+      disabled={settings.values.concert || compare.busy}
       onclick={() => compare.listen(channel.id, "now")}
     >
       Ahora
     </button>
   </div>
   <button
-    disabled={compare.busy || !compare.differs(channel.id)}
+    disabled={settings.values.concert || compare.busy || !compare.differs(channel.id)}
     onclick={() => compare.mark(channel.id)}
   >
     Fijar como antes
@@ -90,7 +91,7 @@
       {#each factory as preset (preset.name)}
         <button
           class={{ suggested: preset.symbol === symbol }}
-          disabled={busy}
+          disabled={busy || settings.values.concert}
           onclick={() => wait(presets.apply(preset, channel.id, scope))}
         >
           <Icon path={SYMBOLS[preset.symbol].icon} />
@@ -118,7 +119,7 @@
             {:else}
               <button
                 class="apply"
-                disabled={busy}
+                disabled={busy || settings.values.concert}
                 onclick={() => wait(presets.apply(preset, channel.id, scope))}
               >
                 {preset.name}

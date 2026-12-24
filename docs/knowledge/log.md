@@ -1,5 +1,14 @@
 # Directory Update Log
 
+## 2026-12-24
+
+* **Verificado** (2026-12-24, solo lectura): orden de `gate/mode` por su valor de fabrica, formato y caducidad de los [medidores](/protocol/meters.md) y direcciones de [escenas](/protocol/snapshots.md).
+* **Delays** (spec 039): descritos 3-tap, 4-tap y modulation delay con los rangos de Maillot, sin probar con la mesa ([efectos](/protocol/effects.md)).
+* **Reverbs** (spec 038): descritos los parametros de los algoritmos 1 a 9 con los rangos de Maillot, sin probar con la mesa; en algunos la fuente se contradice ([efectos](/protocol/effects.md)).
+* **Enlaces estereo** (spec 058): la app escribe `/config/chlink` y `/config/buslink` y lee tambien el de las entradas. La escritura no se ha probado con la mesa ([routing](/protocol/routing.md)).
+* **Insert** (spec 029): la app lee y escribe `.../insert/sel` e `insert/on` en entradas, buses y master con las listas de Maillot. Sin probar con la mesa ([procesado de canal](/protocol/channel-processing.md)).
+* **Efectos** (spec 037): la app lee y escribe `/fx/N/par/NN` (float 0..1 o entero) y describe Hall y Stereo delay con los rangos de Maillot. Sin probar con la mesa ([efectos](/protocol/effects.md)).
+
 ## 2026-12-23
 
 * **Update**: la app tambien separa 10 ms cada consulta de la ultima escritura ([transporte](/protocol/osc-transport.md)) y deja 200 ms tras guardar, renombrar o borrar una escena ([escenas](/protocol/snapshots.md)). Sin medir con la mesa.
@@ -11,6 +20,8 @@
 * **Update**: listas y pasos de [procesado de canal](/protocol/channel-processing.md) y tablas de fuentes de [routing](/protocol/routing.md), de un programa de la comunidad. El orden de los modos del gate no coincide entre fuentes.
 * **Update**: la app lee y cambia low-cut, trim de USB y polaridad (spec 022). Sin probar con la mesa.
 * **Update**: la app pide y descifra `/meters/1`, `/2`, `/3` y `/5` ([medidores](/protocol/meters.md), specs 030 a 033). Orden de bytes, de aux y de retornos sin verificar. `sniff --meters N` los ensena.
+* **Efectos** (spec 036): la app lee y escribe `/fx/N/type` como entero 0..60 y muestra la tabla de algoritmos. Sin probar con la mesa ([efectos](/protocol/effects.md)).
+* **Envios a efectos** (spec 028): la app lee y escribe `/ch/NN/mix/07..10/level` y `/tap` como FX1-FX4, y en `/rtn/aux` por analogia. Sin probar con la mesa ([procesado de canal](/protocol/channel-processing.md)).
 * **Envios** (spec 027): la app lee y escribe `/{ch,rtn}/.../mix/01..06/level` y `/tap`. En retornos y aux, por analogia: sin verificar ([procesado de canal](/protocol/channel-processing.md)).
 * **Update**: la app lee y cambia `/headamp/NN/{gain,phantom}` (spec 015) suponiendo `insrc` = canal - 1. Sin probar con la mesa.
 * **Update**: la app muestra aux in y retornos FX por `/rtn` (spec 018). Sin verificar.

@@ -1,7 +1,7 @@
 // Que hace cada atajo de teclado (spec 072).
 
 import { shortcutOf, type ActionId } from "../shortcuts";
-import { hasSends, LAYERS, layerStrips } from "../strips";
+import { hasFxSends, hasSends, LAYERS, layerStrips } from "../strips";
 import type { ChannelState } from "../types";
 import { history } from "./history.svelte";
 import { mixer } from "./mixer.svelte";
@@ -44,11 +44,14 @@ function moveFader(sign: number): void {
   if (!strip) return;
   const by = sign * settings.fineStep;
   const moved = (value: number) => Math.min(1, Math.max(0, value + by));
-  // Los faders de Mezcla pueden ser los envios a un bus (spec 027).
-  const bus = nav.section === "mix" ? nav.sendBus : null;
-  if (bus !== null && hasSends(strip.id)) {
-    const send = mixer.send(strip.id, bus);
-    if (send) mixer.setSendLevel(strip.id, bus, moved(send.level));
+  // Los faders de Mezcla pueden ser los envios a un bus o a un efecto (specs 027 y 028).
+  const to = nav.section === "mix" ? nav.sendTo : null;
+  if (to?.kind === "bus" && hasSends(strip.id)) {
+    const send = mixer.send(strip.id, to.n);
+    if (send) mixer.setSendLevel(strip.id, to.n, moved(send.level));
+  } else if (to?.kind === "fx" && hasFxSends(strip.id)) {
+    const send = mixer.fxSend(strip.id, to.n);
+    if (send) mixer.setFxSendLevel(strip.id, to.n, moved(send.level));
   } else {
     mixer.setFader(strip.id, moved(strip.fader));
   }

@@ -124,6 +124,10 @@ button.danger:hover:not(:disabled) {
   border-radius: 7px;
 }
 
+.field:disabled {
+  opacity: 0.45;
+}
+
 .card {
   background: var(--p);
   border-radius: 10px;

@@ -31,6 +31,14 @@ pub enum DomainError {
     SnapshotOutOfRange(u8),
     /// Nombre de escena demasiado largo o con caracteres de control.
     InvalidSnapshotName,
+    /// Algoritmo de efecto que la mesa no tiene.
+    EffectTypeOutOfRange(u8),
+    /// Parametro de efecto fuera de `1..=64`.
+    FxParamOutOfRange(u8),
+    /// Hueco de insert que la mesa no tiene.
+    InsertSlotOutOfRange(u8),
+    /// Valor de mando fuera de `0.0..=1.0` o NaN.
+    ParamValueOutOfRange(f32),
 }
 
 impl fmt::Display for DomainError {
@@ -51,6 +59,12 @@ impl fmt::Display for DomainError {
             Self::InvalidParam(v) => write!(f, "parameter value {v} out of range"),
             Self::SnapshotOutOfRange(n) => write!(f, "snapshot {n} out of range 1..=64"),
             Self::InvalidSnapshotName => write!(f, "invalid snapshot name"),
+            Self::EffectTypeOutOfRange(t) => write!(f, "effect type {t} out of range 0..=60"),
+            Self::FxParamOutOfRange(p) => write!(f, "effect parameter {p} out of range 1..=64"),
+            Self::ParamValueOutOfRange(v) => {
+                write!(f, "parameter value {v} out of range 0.0..=1.0")
+            }
+            Self::InsertSlotOutOfRange(s) => write!(f, "insert slot {s} out of range 0..=8"),
             Self::InvalidGain(v) => write!(f, "preamp gain {v} dB out of range -12..=60"),
         }
     }

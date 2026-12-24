@@ -1,6 +1,7 @@
 <script lang="ts">
   // Spec 023: un parametro que se elige de una lista. Con `segmented`, botones.
   import { params } from "../stores/params.svelte";
+  import { settings } from "../stores/settings.svelte";
 
   let {
     id,
@@ -18,7 +19,7 @@
     {#each options as option, index (option)}
       <button
         aria-pressed={setting?.value === index}
-        disabled={!setting}
+        disabled={!setting || settings.values.concert}
         onclick={() => params.set(id, param, index)}
       >
         {option}
@@ -30,7 +31,7 @@
     {label}
     <select
       class="field"
-      disabled={!setting}
+      disabled={!setting || settings.values.concert}
       value={String(setting?.value ?? "")}
       onchange={(e) => params.set(id, param, Number(e.currentTarget.value))}
     >

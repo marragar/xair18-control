@@ -4,7 +4,7 @@
 import type { ChannelState } from "./types";
 import { displayName, stripLabel } from "./strips";
 
-export const GATE_MODES = ["Gate", "Exp 2:1", "Exp 3:1", "Exp 4:1", "Ducker"];
+export const GATE_MODES = ["Exp 2:1", "Exp 3:1", "Exp 4:1", "Gate", "Ducker"];
 
 export const COMP_MODES = ["Compresor", "Expansor"];
 export const COMP_DETECTORS = ["Pico", "RMS"];

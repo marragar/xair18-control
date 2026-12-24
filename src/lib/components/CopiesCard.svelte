@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { copies } from "../stores/copies.svelte";
   import { scenes } from "../stores/scenes.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
 
   const MAX_NAME = 60;
@@ -84,7 +85,7 @@
         </p>
       {/if}
       <div class="buttons">
-        <button class="danger" disabled={busy} onclick={() => copies.apply()}>Poner en la mesa</button>
+        <button class="danger" disabled={busy || settings.values.concert} onclick={() => copies.apply()}>Poner en la mesa</button>
         <button onclick={() => copies.close()}>No</button>
       </div>
     </div>

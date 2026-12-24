@@ -1,10 +1,12 @@
 <script lang="ts">
   // Spec 047: "Escuchas". Se elige el bus y se ajusta lo que se oye en el.
   import { STRIP_COLORS } from "../colors";
+  import { links } from "../stores/links.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import { BUS_NUMBERS, defaultName, linkedPair } from "../strips";
+  import LinkBanner from "./LinkBanner.svelte";
   import MonitorMix from "./MonitorMix.svelte";
 
   function choose(bus: number): void {
@@ -42,6 +44,7 @@
       {/each}
     </div>
     <div class="lock">
+      <button onclick={() => nav.go("musicians")}>Invitar a un músico</button>
       <button class="primary" onclick={() => settings.set("lockedBus", nav.monitorBus)}>
         Bloquear en esta
       </button>
@@ -52,8 +55,9 @@
   </div>
 
   <div class="body">
+    <div class="banner"><LinkBanner bus={nav.monitorBus} /></div>
     {#key nav.monitorBus}
-      <MonitorMix bus={nav.monitorBus} />
+      <MonitorMix bus={nav.monitorBus} locked={links.of(nav.monitorBus)?.mode === "exact"} />
     {/key}
   </div>
 </section>
@@ -129,6 +133,9 @@
   .body > :global(*) {
     flex: 1;
   }
+  .body > .banner {
+    flex: none;
+  }
 
   /* En estrecho los buses van arriba, en una fila que se desliza. */
   @media (max-width: 699.98px) {
@@ -146,7 +153,7 @@
       margin: 0;
       padding: 0;
     }
-    .lock p,
+    .lock > :not(.primary),
     h2 {
       display: none;
     }

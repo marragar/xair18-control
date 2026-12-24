@@ -1,6 +1,7 @@
 <script lang="ts">
   // Spec 022: un parametro continuo, para arrastrar o escribir el valor.
   import { params } from "../stores/params.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { formatValue, parseValue, type Unit } from "../units";
   import Level from "./Level.svelte";
 
@@ -33,7 +34,7 @@
     aria-label={`${label}, valor`}
     autocomplete="off"
     spellcheck="false"
-    disabled={!setting}
+    disabled={!setting || settings.values.concert}
     value={text}
     onfocus={(e) => e.currentTarget.select()}
     onchange={(e) => {
@@ -49,7 +50,8 @@
         value={setting.position}
         {label}
         valueText={text}
-        home={home ?? null}
+        zero={home ?? null}
+        disabled={settings.values.concert}
         onchange={(position) => params.setPosition(id, param, position)}
         ondrag={(on) => params.drag(id, param, on)}
       />

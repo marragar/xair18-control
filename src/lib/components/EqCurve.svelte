@@ -3,6 +3,7 @@
   import { eqDb, isCut, type EqBand } from "../eq";
   import { history } from "../stores/history.svelte";
   import { params } from "../stores/params.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
   import { formatValue } from "../units";
 
@@ -142,6 +143,7 @@
       style:top={`${height(band) * 100}%`}
       aria-label={describe(band, index)}
       aria-pressed={index === selected}
+      disabled={settings.values.concert}
       onpointerdown={(e) => start(e, index)}
       onpointermove={move}
       onpointerup={release}

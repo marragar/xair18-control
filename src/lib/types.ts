@@ -22,7 +22,7 @@ export interface ChannelState {
   pan: number | null;
   /** null = la tira no tiene solo. */
   solo: boolean | null;
-  /** Bus enlazado con su pareja. */
+  /** Entrada o bus enlazado con su pareja. */
   linked: boolean;
   /** Ganancia de preamp en dB; null si no se puede tocar desde esta tira. */
   gain: number | null;
@@ -105,6 +105,72 @@ export interface Difference {
   now: ControlValue;
 }
 
+/** Envio de una tira a un efecto (spec 028). */
+export interface FxSendState {
+  id: string;
+  /** 1..4. */
+  fx: number;
+  level: number;
+  db: number | null;
+  tap: number;
+}
+
+/** Lo que tiene cargado un procesador (spec 036). */
+export interface EffectState {
+  /** 1..4. */
+  fx: number;
+  /** Algoritmo, 0..60. */
+  effect: number;
+}
+
+/** El servidor de musicos en marcha (spec 076). */
+export interface ServerInfo {
+  port: number;
+  /** IPs de este equipo, la mas probable primero. */
+  addresses: string[];
+  invites: { bus: number; token: string }[];
+  devices: Device[];
+  notices: Notice[];
+}
+
+/** La escucha `bus` sigue a `from`; `null` = mezcla principal (spec 060). */
+export interface Link {
+  bus: number;
+  from: number | null;
+  mode: "exact" | "relative";
+}
+
+/** Lo que un musico puede avisar (spec 101). */
+export type Problem = "cant_hear" | "feedback" | "too_loud" | "help";
+
+/** Aviso de un musico sin atender. */
+export interface Notice {
+  id: number;
+  bus: number;
+  kind: Problem;
+  /** Milisegundos desde 1970. */
+  at: number;
+}
+
+/** Lo que ha cambiado un "Mas de mi" (spec 100). */
+export interface Nudge {
+  sends: { id: string; level: number; db: number | null }[];
+  /** Se pedia mas y nada de lo suyo ha podido subir. */
+  atCeiling: boolean;
+}
+
+/** Movil de un musico (spec 077). */
+export interface Device {
+  id: number;
+  bus: number;
+  kind: "phone" | "tablet" | "computer";
+  connected: boolean;
+  paused: boolean;
+  master: boolean;
+  /** Tope de sus envios en dB; null = sin tope. */
+  ceiling: number | null;
+}
+
 export type MixerEvent =
   | { kind: "scene"; number: number }
   | { kind: "scenename"; number: number; name: string }
@@ -119,4 +185,30 @@ export type MixerEvent =
   | { kind: "phantom"; id: string; on: boolean }
   | { kind: "send"; id: string; bus: number; level: number; db: number | null }
   | { kind: "tap"; id: string; bus: number; tap: number }
-  | ({ kind: "param"; id: string } & Setting);
+  | ({ kind: "param"; id: string } & Setting)
+  | { kind: "fxsend"; id: string; fx: number; level: number; db: number | null }
+  | { kind: "fxtap"; id: string; fx: number; tap: number }
+  | { kind: "fxtype"; fx: number; effect: number }
+  | { kind: "fxparam"; fx: number; param: number; value: ParamValue }
+  | { kind: "insertslot"; id: string; slot: number }
+  | { kind: "inserton"; id: string; on: boolean };
+
+/** El efecto insertado en una tira (spec 029). */
+export interface InsertState {
+  id: string;
+  /** 0 ninguno; 1..8 = FX1 A..FX4 B, o 1..4 = FX 1..4 en el master. */
+  slot: number;
+  on: boolean;
+}
+
+/** Valor de un parametro de efecto: un mando (0..1) o la opcion de una lista. */
+export interface ParamValue {
+  type: "level" | "choice";
+  value: number;
+}
+
+export interface FxParamState {
+  /** 1..64. */
+  param: number;
+  value: ParamValue;
+}

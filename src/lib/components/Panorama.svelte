@@ -4,6 +4,7 @@
   import { STRIP_COLORS } from "../colors";
   import { panDescription } from "../pan";
   import { mixer } from "../stores/mixer.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { showsPan, stripLabel, stripTitle } from "../strips";
   import type { ChannelState } from "../types";
 
@@ -80,6 +81,7 @@
       class={["chip", { muted: c.muted, held: held === c.id }]}
       role="slider"
       tabindex="0"
+      aria-disabled={settings.values.concert}
       aria-label={`Panorama de ${c.name || stripTitle(c.id)}`}
       aria-valuemin={0}
       aria-valuemax={100}
@@ -151,6 +153,9 @@
     font-weight: 600;
     cursor: grab;
     user-select: none;
+  }
+  .chip[aria-disabled="true"] {
+    cursor: default;
   }
   .chip span {
     overflow: hidden;

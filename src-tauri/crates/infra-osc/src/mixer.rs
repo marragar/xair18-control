@@ -3,10 +3,12 @@
 //! Un unico socket UDP "conectado" al mezclador. Una tarea lectora reenvia
 //! cada mensaje entrante a un canal `broadcast`; las consultas (`get_*`) se
 //! suscriben antes de enviar y esperan la respuesta con la misma direccion, y
-//! `next_event` consume el resto como eventos de dominio.
+//! `next_event` consume el resto como eventos de dominio. Lo que responde a una
+//! consulta no es un cambio: si se diera como tal, quien consulta antes de
+//! escribir veria volver el valor viejo.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as Lock, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rosc::{OscMessage, OscType};
@@ -17,8 +19,9 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
-    Mute, Pan, Param, SendTap, Setting, SnapshotId, SnapshotName,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, SendTap, Setting,
+    SnapshotId, SnapshotName,
 };
 
 use crate::address::{self, ChannelParam};
@@ -40,11 +43,49 @@ const WRITE_GAP: Duration = Duration::from_millis(10);
 /// preguntarle nada. Sin medir.
 const SNAPSHOT_GAP: Duration = Duration::from_millis(200);
 
+/// Un mensaje de la mesa.
+#[derive(Debug, Clone)]
+struct Incoming {
+    msg: OscMessage,
+    /// Llego mientras se consultaba esa direccion.
+    reply: bool,
+}
+
+/// Direcciones con una consulta en curso, una vez por consulta.
+type Asked = Arc<Lock<Vec<String>>>;
+
+fn lock(asked: &Asked) -> MutexGuard<'_, Vec<String>> {
+    asked.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Apunta una consulta mientras exista.
+struct Asking<'a> {
+    asked: &'a Asked,
+    addr: &'a str,
+}
+
+impl<'a> Asking<'a> {
+    fn new(asked: &'a Asked, addr: &'a str) -> Self {
+        lock(asked).push(addr.to_owned());
+        Self { asked, addr }
+    }
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        let mut asked = lock(self.asked);
+        if let Some(at) = asked.iter().position(|a| a == self.addr) {
+            asked.swap_remove(at);
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct OscMixer {
     socket: Arc<UdpSocket>,
-    incoming: broadcast::Sender<OscMessage>,
-    events: Mutex<broadcast::Receiver<OscMessage>>,
+    incoming: broadcast::Sender<Incoming>,
+    events: Mutex<broadcast::Receiver<Incoming>>,
+    asked: Asked,
     meters: Mutex<broadcast::Receiver<MeterFrame>>,
     subscriptions: Arc<Subscriptions>,
     reader: JoinHandle<()>,
@@ -78,9 +119,11 @@ impl OscMixer {
         let (incoming, events) = broadcast::channel(INCOMING_CAPACITY);
         let (meters_tx, meters) = broadcast::channel(METERS_CAPACITY);
         let subscriptions = Arc::new(Subscriptions::default());
+        let asked = Asked::default();
         let reader = tokio::spawn(read_loop(
             Arc::clone(&socket),
             incoming.clone(),
+            Arc::clone(&asked),
             meters_tx,
             Arc::clone(&subscriptions),
         ));
@@ -95,6 +138,7 @@ impl OscMixer {
             events: Mutex::new(events),
             meters: Mutex::new(meters),
             subscriptions,
+            asked,
             reader,
             renewer,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
@@ -136,12 +180,13 @@ impl OscMixer {
     /// Envia `addr` sin argumentos y espera la respuesta con la misma direccion.
     async fn query(&self, addr: &str) -> Result<OscMessage, PortError> {
         let mut rx = self.incoming.subscribe();
+        let _asking = Asking::new(&self.asked, addr);
         for _ in 0..QUERY_ATTEMPTS {
             self.send(addr, vec![]).await?;
             let wait = async {
                 loop {
                     match rx.recv().await {
-                        Ok(msg) if msg.addr == addr => return Ok(msg),
+                        Ok(Incoming { msg, .. }) if msg.addr == addr => return Ok(msg),
                         Ok(_) | Err(RecvError::Lagged(_)) => continue,
                         Err(RecvError::Closed) => return Err(PortError::NotConnected),
                     }
@@ -164,7 +209,8 @@ impl Drop for OscMixer {
 
 async fn read_loop(
     socket: Arc<UdpSocket>,
-    tx: broadcast::Sender<OscMessage>,
+    tx: broadcast::Sender<Incoming>,
+    asked: Asked,
     meters_tx: broadcast::Sender<MeterFrame>,
     subscriptions: Arc<Subscriptions>,
 ) {
@@ -184,7 +230,8 @@ async fn read_loop(
                 if let Ok(messages) = codec::decode(&buf[..len]) {
                     for msg in messages {
                         // Sin receptores no es un error: se descarta.
-                        let _ = tx.send(msg);
+                        let reply = lock(&asked).contains(&msg.addr);
+                        let _ = tx.send(Incoming { msg, reply });
                     }
                 }
             }
@@ -285,9 +332,15 @@ impl MixerPort for OscMixer {
         Ok(())
     }
 
-    async fn get_bus_link(&self, channel: ChannelId) -> Result<bool, PortError> {
-        let addr = address::bus_link(channel)
-            .ok_or_else(|| PortError::Protocol(format!("{channel} is not a bus")))?;
+    async fn set_stereo_link(&self, channel: ChannelId, linked: bool) -> Result<(), PortError> {
+        let addr = address::stereo_link(channel)
+            .ok_or_else(|| PortError::Protocol(format!("{channel} has no stereo pair")))?;
+        self.send(&addr, vec![OscType::Int(linked.into())]).await
+    }
+
+    async fn get_stereo_link(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let addr = address::stereo_link(channel)
+            .ok_or_else(|| PortError::Protocol(format!("{channel} has no stereo pair")))?;
         codec::parse_switch(&self.query(&addr).await?)
     }
 
@@ -399,6 +452,85 @@ impl MixerPort for OscMixer {
         Ok(())
     }
 
+    async fn set_fx_send_level(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        level: Fader,
+    ) -> Result<(), PortError> {
+        self.send(
+            &address::fx_send(channel, fx, "level"),
+            vec![codec::fader_arg(level)],
+        )
+        .await
+    }
+
+    async fn get_fx_send_level(&self, channel: ChannelId, fx: FxId) -> Result<Fader, PortError> {
+        let reply = self.query(&address::fx_send(channel, fx, "level")).await?;
+        codec::parse_fader(&reply)
+    }
+
+    async fn set_fx_send_tap(
+        &self,
+        channel: ChannelId,
+        fx: FxId,
+        tap: SendTap,
+    ) -> Result<(), PortError> {
+        let arg = OscType::Int(tap.index().into());
+        self.send(&address::fx_send(channel, fx, "tap"), vec![arg])
+            .await
+    }
+
+    async fn get_fx_send_tap(&self, channel: ChannelId, fx: FxId) -> Result<SendTap, PortError> {
+        let reply = self.query(&address::fx_send(channel, fx, "tap")).await?;
+        codec::parse_tap(&reply)
+    }
+
+    async fn set_effect_type(&self, fx: FxId, effect: EffectType) -> Result<(), PortError> {
+        let arg = OscType::Int(effect.index().into());
+        self.send(&address::effect_type(fx), vec![arg]).await
+    }
+
+    async fn get_effect_type(&self, fx: FxId) -> Result<EffectType, PortError> {
+        codec::parse_effect(&self.query(&address::effect_type(fx)).await?)
+    }
+
+    async fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> Result<(), PortError> {
+        let arg = match value {
+            ParamValue::Level(level) => OscType::Float(level),
+            ParamValue::Choice(choice) => OscType::Int(choice.into()),
+        };
+        self.send(&address::effect_param(fx, param), vec![arg])
+            .await
+    }
+
+    async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
+        codec::parse_param(&self.query(&address::effect_param(fx, param)).await?)
+    }
+
+    async fn set_insert_slot(&self, channel: ChannelId, slot: InsertSlot) -> Result<(), PortError> {
+        let arg = OscType::Int(slot.index().into());
+        self.send(&address::insert(channel, "sel"), vec![arg]).await
+    }
+
+    async fn get_insert_slot(&self, channel: ChannelId) -> Result<InsertSlot, PortError> {
+        codec::parse_slot(&self.query(&address::insert(channel, "sel")).await?)
+    }
+
+    async fn set_insert_on(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let arg = OscType::Int(on.into());
+        self.send(&address::insert(channel, "on"), vec![arg]).await
+    }
+
+    async fn get_insert_on(&self, channel: ChannelId) -> Result<bool, PortError> {
+        codec::parse_switch(&self.query(&address::insert(channel, "on")).await?)
+    }
+
     async fn keepalive(&self) -> Result<(), PortError> {
         self.send("/xremote", vec![]).await
     }
@@ -409,7 +541,8 @@ impl MixerPort for OscMixer {
         let mut rx = self.events.lock().await;
         loop {
             match rx.recv().await {
-                Ok(msg) => {
+                Ok(Incoming { reply: true, .. }) => {}
+                Ok(Incoming { msg, .. }) => {
                     if let Some(event) = codec::to_event(&msg) {
                         return Ok(event);
                     }

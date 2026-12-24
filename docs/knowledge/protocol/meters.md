@@ -67,11 +67,16 @@ no existe), como los 84 bytes de `/meters/1`: la app los lee a mano.
 
 Para mirarlo con la mesa: `cargo run -p xair-infra-osc --example sniff -- --secs 5 --meters 1 --filter /meters`.
 
+## Verificado con la mesa (2026-12-24, XR18V2 fw 1.19)
+
+- El entero de tamano y los `int16` van en **little-endian**; el resto del protocolo, no.
+- Una trama cada **50 ms**. La suscripcion caduca a los **10 s**.
+- `/meters/6` llega en **negativo** (`-60` = baja 60 dB).
+- Los bloques 1, 2, 3, 5 y 6 traen los valores de la tabla y llegan a la vez sin perderse.
+- Los 10 valores "fx return" de `/meters/3` estaban a `0` en los cuatro efectos.
+
 ## Pendiente de verificar
 
-- Endianness del entero de tamano y de los `int16` (el resto del protocolo es
-  big-endian, pero hay implementaciones que leen los medidores en little-endian).
-- Frecuencia de envio y tiempo de caducidad.
 - Orden exacto de los 40 valores de `/meters/1`: dando senal a un solo canal cada
   vez, ver que posicion se mueve.
 

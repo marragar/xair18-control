@@ -1,0 +1,17 @@
+{
+  "type": 10,
+  "params": [
+    { "name": "Mezcla", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Tiempo", "kind": "linear", "min": 1, "max": 3000, "unit": "ms", "tempo": true },
+    { "name": "Modo", "kind": "list", "options": ["Estéreo", "Cruzado", "Mono"] },
+    { "name": "Figura izquierda", "kind": "list", "options": ["1/4", "3/8", "1/2", "2/3", "1", "4/3", "3/2", "2", "3"] },
+    { "name": "Figura derecha", "kind": "list", "options": ["1/4", "3/8", "1/2", "2/3", "1", "4/3", "3/2", "2", "3"] },
+    { "name": "Desfase izquierda y derecha", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Low-cut del feedback", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "Feedback izquierdo", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Feedback derecho", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "High-cut del feedback", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" }
+  ]
+}

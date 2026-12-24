@@ -74,6 +74,13 @@ De `XAirSetScene.h`[^xair-scene]. Explican los valores leidos en la mesa: `26` e
 - `pos`: 0 AIN, 2 IN, 4 PREEQ, 6 POSTEQ, 8 PRE, 10 POST; los impares, lo mismo
   contando el mute.
 
+## Enlaces estereo
+
+Entradas: `/config/chlink/1-2`, `3-4` ... `15-16`. Buses: `/config/buslink/1-2`,
+`3-4`, `5-6`. Entero 0/1. La app los lee y los escribe (spec 058) y vuelve a
+leer las tiras despues; la escritura y lo que la mesa copia al enlazar estan
+**sin verificar**.
+
 ## Pendiente de confirmar en la mesa
 
 - Tablas de fuentes de cada salida (que significa `26` en `aux/01/src`) y de

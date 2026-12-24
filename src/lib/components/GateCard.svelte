@@ -17,7 +17,7 @@
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
   onMount(() => params.load(channel.id, "gate"));
 
-  const mode = $derived(GATE_MODES[params.get(id, "gate.mode")?.value ?? 0]);
+  const mode = $derived(GATE_MODES[params.get(id, "gate.mode")?.value ?? 3]);
   const heard = $derived(keyStrip(id, params.get(id, "gate.key")?.value ?? 0));
   const threshold = $derived(params.get(id, "gate.threshold")?.value);
 </script>

@@ -4,6 +4,7 @@
   import { differences, type StripDifferences } from "../stores/differences.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { scenes } from "../stores/scenes.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { displayName, stripLabel, stripTitle } from "../strips";
 
   const time = new Intl.DateTimeFormat("es", { timeStyle: "short" });
@@ -80,7 +81,7 @@
       Comparar desde ahora
     </button>
     {#if strips && strips.length > 1}
-      <button disabled={busy} onclick={() => askOrRestore(strips)}>Devolver todo</button>
+      <button disabled={busy || settings.values.concert} onclick={() => askOrRestore(strips)}>Devolver todo</button>
     {/if}
   </div>
 
@@ -98,7 +99,7 @@
         </p>
       {/if}
       <div class="buttons">
-        <button class="danger" disabled={busy} onclick={() => restore(asking)}>Devolver</button>
+        <button class="danger" disabled={busy || settings.values.concert} onclick={() => restore(asking)}>Devolver</button>
         <button onclick={() => (asking = [])}>No</button>
       </div>
     </div>
@@ -116,7 +117,7 @@
           <div class="head">
             <h3><span class="mono">{stripLabel(strip.id)}</span> {name(strip.id)}</h3>
             <button
-              disabled={busy}
+              disabled={busy || settings.values.concert}
               aria-label="Devolver el {stripTitle(strip.id)}"
               onclick={() => askOrRestore([strip])}
             >

@@ -1,6 +1,7 @@
 // Ajustes de la app, guardados en el dispositivo (specs 019 y 070).
 
 import { DEFAULT_SHORTCUTS, type ActionId, type Shortcuts } from "../shortcuts";
+import type { Link } from "../types";
 
 export interface Settings {
   theme: "noche" | "escenario" | "dia";
@@ -36,6 +37,14 @@ export interface Settings {
   lastMixer: string;
   /** Escucha de este dispositivo, 1..6. */
   myBus: number;
+  /** En concierto: solo faders, mutes, solos y envios (spec 073). */
+  concert: boolean;
+  /** Canales de cada musico, por bus: la posicion 0 es el bus 1 (spec 077). */
+  ownChannels: string[][];
+  /** Escuchas enlazadas; las mantiene esta app, no la mesa (spec 060). */
+  links: Link[];
+  /** Efectos marcados en el catalogo, por su numero en la mesa (spec 036). */
+  favoriteFx: number[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,6 +67,10 @@ export const DEFAULT_SETTINGS: Settings = {
   remember: true,
   lastMixer: "",
   myBus: 1,
+  concert: false,
+  ownChannels: [[], [], [], [], [], []],
+  links: [],
+  favoriteFx: [],
 };
 
 export const CHOICES = {
@@ -97,14 +110,19 @@ export const CHOICES = {
 
 const KEY = "xair-control.settings";
 
+const isBus = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 6;
+
+function isLink(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { bus, from, mode } = value as Record<string, unknown>;
+  return isBus(bus) && (from === null || isBus(from)) && (mode === "exact" || mode === "relative");
+}
+
 function fits(key: keyof Settings, value: unknown): boolean {
   if (key in CHOICES) {
     return CHOICES[key as keyof typeof CHOICES].some(([choice]) => choice === value);
   }
   if (key === "lastMixer") return typeof value === "string";
-  if (key === "myLayer") {
-    return Array.isArray(value) && value.every((id) => typeof id === "string");
-  }
   if (key === "symbols") {
     return (
       typeof value === "object" &&
@@ -113,6 +131,11 @@ function fits(key: keyof Settings, value: unknown): boolean {
       Object.values(value).every((symbol) => typeof symbol === "string")
     );
   }
+  const ids = (v: unknown) => Array.isArray(v) && v.every((id) => typeof id === "string");
+  if (key === "myLayer") return ids(value);
+  if (key === "favoriteFx") return Array.isArray(value) && value.every(Number.isInteger);
+  if (key === "links") return Array.isArray(value) && value.every(isLink);
+  if (key === "ownChannels") return Array.isArray(value) && value.length === 6 && value.every(ids);
   if (key === "lockedBus") {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;
   }

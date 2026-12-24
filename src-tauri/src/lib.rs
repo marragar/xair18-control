@@ -7,20 +7,36 @@
 mod commands;
 mod desk_file;
 mod dto;
+mod hub;
+mod server;
 mod state;
 
 use state::AppState;
+use tauri::{Emitter, Manager};
 
 /// Nombre del evento que recibe el frontend con cada cambio del mezclador.
 pub const MIXER_EVENT: &str = "mixer-event";
 /// Evento con cada lectura de medidores (spec 030).
 pub const METERS_EVENT: &str = "mixer-meters";
+/// Ha cambiado algo de los musicos: avisos o permisos (spec 101).
+pub const MUSICIANS_EVENT: &str = "musicians-changed";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::print_stderr)] // Si Tauri no arranca no hay otra forma de informar.
 pub fn run() {
     let result = tauri::Builder::default()
         .manage(AppState::new())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let mut changes = app.state::<AppState>().book.subscribe();
+            tauri::async_runtime::spawn(async move {
+                while changes.changed().await.is_ok() {
+                    // Sin ventana escuchando no es un error.
+                    let _ = handle.emit(MUSICIANS_EVENT, ());
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::discover_mixers,
             commands::find_mixer,
@@ -58,6 +74,31 @@ pub fn run() {
             commands::remember_desk,
             commands::get_differences,
             commands::restore_strips,
+            commands::get_channel_fx_sends,
+            commands::get_fx_sends,
+            commands::set_fx_send_level,
+            commands::set_fx_send_tap,
+            commands::get_effects,
+            commands::set_effect,
+            commands::get_effect_params,
+            commands::set_effect_param,
+            commands::set_stereo_link,
+            commands::get_inserts,
+            commands::set_insert_slot,
+            commands::set_insert_on,
+            commands::more_of_me,
+            commands::set_links,
+            commands::copy_mix,
+            commands::reset_mix,
+            commands::server_start,
+            commands::server_stop,
+            commands::server_status,
+            commands::server_qr,
+            commands::musician_rules,
+            commands::musician_pause,
+            commands::musician_remove,
+            commands::musician_own,
+            commands::notice_seen,
         ])
         .run(tauri::generate_context!());
 

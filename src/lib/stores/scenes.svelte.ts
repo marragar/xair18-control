@@ -104,6 +104,8 @@ class ScenesStore {
   /** Una cosa a la vez: lo que lee o cambia la mesa entera no se mezcla. */
   async work(kind: Work, run: () => Promise<void>): Promise<void> {
     if (this.busy) return;
+    // En concierto se puede mirar y guardar en un archivo, no cambiar la mesa.
+    if (kind !== "list" && kind !== "backup" && mixer.locked()) return;
     this.busy = kind;
     try {
       await run();

@@ -1,0 +1,18 @@
+{
+  "type": 26,
+  "params": [
+    { "name": "Tiempo", "kind": "linear", "min": 1, "max": 3000, "unit": "ms", "tempo": true },
+    { "name": "Figura", "kind": "list", "options": ["1", "1/2", "2/3", "3/2"] },
+    { "name": "Feedback", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Profundidad", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Velocidad", "kind": "log", "min": 0.05, "max": 10, "unit": "Hz", "decimals": 2 },
+    { "name": "Conexión", "kind": "list", "options": ["Paralelo", "Serie"] },
+    { "name": "Tipo de reverb", "kind": "list", "options": ["Ambiente", "Club", "Hall"] },
+    { "name": "Decay", "kind": "linear", "min": 1, "max": 10 },
+    { "name": "Damping", "kind": "log", "min": 1000, "max": 20000, "unit": "Hz" },
+    { "name": "Balance", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Mezcla", "kind": "linear", "min": 0, "max": 100, "unit": "%" }
+  ]
+}

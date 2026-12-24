@@ -1,7 +1,7 @@
 // Presets de la app (spec 074). Son un punto de partida sin validar escuchando:
 // umbrales prudentes y nada que suba el volumen.
 
-import { COMP_RATIOS } from "./dynamics";
+import { COMP_RATIOS, GATE_MODES } from "./dynamics";
 import type { SymbolId } from "./symbols";
 import type { ParamBlock } from "./types";
 
@@ -55,7 +55,7 @@ function preset(name: string, { lowCut, gate, eq, comp }: Recipe): Preset {
   const values: Record<string, number> = {
     "lowcut.on": lowCut === null ? 0 : 1,
     "gate.on": gate ? 1 : 0,
-    "gate.mode": 0,
+    "gate.mode": GATE_MODES.indexOf("Gate"),
     "gate.threshold": gateThreshold,
     "gate.range": range,
     "gate.attack": gateAttack,
