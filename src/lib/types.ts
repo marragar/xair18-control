@@ -299,6 +299,8 @@ export interface Device {
   master: boolean;
   /** Tope de sus envios en dB; null = sin tope. */
   ceiling: number | null;
+  /** Cuando entro, si es nuevo desde que se sirve (spec 157). */
+  joined: number | null;
 }
 
 export type MixerEvent =

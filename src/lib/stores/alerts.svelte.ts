@@ -32,7 +32,7 @@ const VIBRATE_MS = 200;
 
 export interface Alert {
   key: string;
-  kind: "howl" | "musician" | "lost" | WarningKind;
+  kind: "howl" | "musician" | "join" | "lost" | WarningKind;
   urgent: boolean;
   title: string;
   detail: string;
@@ -45,6 +45,7 @@ export interface Alert {
 const SETTING = {
   howl: "alertFeedback",
   musician: "alertMusicians",
+  join: "alertJoins",
   lost: "alertLost",
   clip: "alertClip",
   silent: "alertSilent",
@@ -52,6 +53,11 @@ const SETTING = {
 } as const;
 
 const hueOf = (color: number) => (STRIP_COLORS[color] ?? STRIP_COLORS[0]).hue;
+
+const clock = (at: number) =>
+  new Date(at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+
+const NEWCOMER = { phone: "Móvil nuevo", tablet: "Tablet nueva", computer: "Ordenador nuevo" };
 
 interface Latched {
   id: string;
@@ -170,18 +176,32 @@ class AlertsStore {
     for (const [key, howl] of Object.entries(this.#howls)) out.push(this.#howl(key, howl));
     for (const notice of server.info?.notices ?? []) {
       const strip = mixer.strip(`bus${notice.bus}`);
-      const time = new Date(notice.at).toLocaleTimeString("es", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
       out.push({
         key: `musician:${notice.id}`,
         kind: "musician",
         urgent: true,
         title: `${strip?.name || `Bus ${notice.bus}`}: ${PROBLEMS[notice.kind].toLowerCase()}`,
-        detail: `Aviso del músico, a las ${time}`,
+        detail: `Aviso del músico, a las ${clock(notice.at)}`,
         color: hueOf(strip?.color ?? 0),
         look: () => nav.go("musicians"),
+        action: null,
+      });
+    }
+    // Spec 157. No urge: al empezar entran todos.
+    for (const device of server.info?.devices ?? []) {
+      if (device.joined === null) continue;
+      const strip = mixer.strip(`bus${device.bus}`);
+      out.push({
+        key: `join:${device.id}`,
+        kind: "join",
+        urgent: false,
+        title: `${NEWCOMER[device.kind]} en ${strip?.name || `Bus ${device.bus}`}`,
+        detail: `Ha entrado a las ${clock(device.joined)}`,
+        color: hueOf(strip?.color ?? 0),
+        look: () => {
+          nav.monitorBus = device.bus;
+          nav.go("musicians");
+        },
         action: null,
       });
     }

@@ -71,6 +71,8 @@ struct Device {
     grant: Grant,
     paused: bool,
     connections: u32,
+    /// Cuando entro por primera vez, si ha sido ahora (spec 157).
+    joined: Option<u64>,
 }
 
 /// Lo que ve la app de cada movil.
@@ -81,6 +83,8 @@ pub struct DeviceInfo {
     pub grant: Grant,
     pub paused: bool,
     pub connected: bool,
+    /// Milisegundos desde 1970; `None` si ya estaba.
+    pub joined: Option<u64>,
 }
 
 /// Lo que vale ahora mismo para un movil conectado.
@@ -274,6 +278,7 @@ impl Book {
                     },
                     paused: d.paused,
                     connections: 0,
+                    joined: None,
                 })
             })
             .take(MAX_DEVICES)
@@ -319,6 +324,7 @@ impl Book {
     ) -> Result<Option<Connection>, getrandom::Error> {
         let mut inner = self.lock();
         let key = memory::key(token);
+        let mut new = false;
         let (id, token) = if let Some(device) = inner.devices.iter_mut().find(|d| d.key == key) {
             device.connections += 1;
             (device.id, token.to_owned())
@@ -356,11 +362,17 @@ impl Book {
                 },
                 paused: false,
                 connections: 1,
+                joined: Some(now()),
             });
+            new = true;
             // Si no se puede guardar, la proxima vez tendra que volver a entrar.
             let _ = inner.save();
             (id, token)
         };
+        drop(inner);
+        if new {
+            self.changed();
+        }
         Ok(Some(Connection {
             book: Arc::clone(self),
             id,
@@ -378,6 +390,7 @@ impl Book {
                 grant: d.grant,
                 paused: d.paused,
                 connected: d.connections > 0,
+                joined: d.joined,
             })
             .collect()
     }
@@ -460,9 +473,14 @@ impl Book {
         self.changed();
     }
 
-    /// Al apagar el servidor no queda nadie que espere respuesta.
+    /// Al apagar el servidor no queda nadie que espere respuesta, y los que
+    /// habia dejan de ser nuevos.
     pub fn clear_notices(&self) {
-        self.lock().notices.clear();
+        {
+            let mut inner = self.lock();
+            inner.notices.clear();
+            inner.devices.iter_mut().for_each(|d| d.joined = None);
+        }
         self.changed();
     }
 
@@ -726,6 +744,26 @@ mod tests {
         std::fs::create_dir(&file).unwrap();
         assert!(book.remove(book.devices()[0].id).is_err());
         assert!(phone.view().is_none());
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn only_a_phone_never_seen_before_is_new() {
+        let (book, file) = remembering("nuevos");
+        let mut changes = book.subscribe();
+        let code = invite(&book, 1);
+        let phone = book.connect(&code, Kind::Phone).unwrap().unwrap();
+        assert!(changes.has_changed().unwrap());
+        assert!(book.devices()[0].joined.is_some());
+        let own = phone.view().unwrap().token;
+
+        changes.mark_unchanged();
+        let _again = book.connect(&own, Kind::Phone).unwrap().unwrap();
+        assert!(!changes.has_changed().unwrap());
+
+        assert!(reopen(&file).devices()[0].joined.is_none());
+        book.clear_notices();
+        assert!(book.devices()[0].joined.is_none());
         std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 

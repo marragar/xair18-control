@@ -929,6 +929,7 @@ fn device_dto(device: DeviceInfo) -> DeviceDto {
         paused: device.paused,
         master: device.grant.master,
         ceiling: (device.grant.ceiling != Fader::MAX).then(|| device.grant.ceiling.to_db()),
+        joined: device.joined,
     }
 }
 
