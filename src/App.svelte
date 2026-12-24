@@ -13,6 +13,7 @@
   import { links } from "./lib/stores/links.svelte";
   import { server } from "./lib/stores/server.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
+  import { feedback } from "./lib/stores/feedback.svelte";
   import { groups } from "./lib/stores/groups.svelte";
   import { macros } from "./lib/stores/macros.svelte";
   import { settings } from "./lib/stores/settings.svelte";
@@ -25,6 +26,12 @@
     void groups.restore();
     void reconnectLast();
     void update.check(true);
+  });
+
+  // Spec 064: no se sigue vigilando una mesa a la que ya no se esta conectado.
+  $effect(() => {
+    const now = mixer.connected;
+    untrack(() => feedback.session(now));
   });
 
   // Spec 063: las macros que se disparan solas.

@@ -22,6 +22,8 @@ import type {
   InsertState,
   Link,
   LinkedParam,
+  CutResult,
+  Heard,
   MacroStep,
   Ran,
   MeterBlock,
@@ -47,6 +49,7 @@ export type { UnlistenFn };
 
 const MIXER_EVENT = "mixer-event";
 const METERS_EVENT = "mixer-meters";
+const FEEDBACK_EVENT = "feedback";
 const MUSICIANS_EVENT = "musicians-changed";
 
 /** La pagina la ha servido la app a un navegador, no esta dentro de ella. */
@@ -198,6 +201,25 @@ export const mixerClient = {
     // El movil de un musico no los recibe.
     if (remote) return Promise.resolve(() => {});
     return listen<Meters>(METERS_EVENT, (e) => handler(e.payload));
+  },
+
+  /** Spec 064. Que senal se vigila; null deja de escuchar. */
+  listenFeedback(id: string | null): Promise<void> {
+    return invoke("listen_feedback", { id });
+  },
+
+  cutFeedback(id: string, hz: number, maxDb: number): Promise<CutResult> {
+    return invoke("cut_feedback", { id, hz, maxDb });
+  },
+
+  /** Deshace un corte, sin tocar a nadie mas. */
+  restoreCut(id: string, param: string, value: number): Promise<void> {
+    return invoke("restore_cut", { id, param, value });
+  },
+
+  onFeedback(handler: (heard: Heard) => void): Promise<UnlistenFn> {
+    if (remote) return Promise.resolve(() => {});
+    return listen<Heard>(FEEDBACK_EVENT, (e) => handler(e.payload));
   },
 
   getParams(id: string, block: ParamBlock): Promise<Setting[]> {

@@ -51,6 +51,11 @@ export interface Settings {
   links: Link[];
   /** Grupos de canales; los mantiene esta app, no la mesa (spec 061). */
   groups: Group[];
+  /** Detector de acoples (spec 064): "turns" o la tira que se escucha. */
+  feedbackSource: string;
+  feedbackMode: "warn" | "propose" | "auto";
+  /** Lo mas que puede bajar una banda, en dB. */
+  feedbackMax: number;
   /** Macros (spec 063). */
   macros: Macro[];
   /** Efectos marcados en el catalogo, por su numero en la mesa (spec 036). */
@@ -85,6 +90,9 @@ export const DEFAULT_SETTINGS: Settings = {
   links: [],
   groups: [],
   macros: [],
+  feedbackSource: "turns",
+  feedbackMode: "propose",
+  feedbackMax: 6,
   favoriteFx: [],
 };
 
@@ -103,6 +111,16 @@ export const CHOICES = {
     ["estrecho", "Estrecho"],
     ["normal", "Normal"],
     ["ancho", "Ancho"],
+  ],
+  feedbackMode: [
+    ["warn", "Avisar"],
+    ["propose", "Proponer"],
+    ["auto", "Automático"],
+  ],
+  feedbackMax: [
+    [3, "3 dB"],
+    [6, "6 dB"],
+    [9, "9 dB"],
   ],
   peakHold: [
     ["no", "No"],
@@ -199,7 +217,7 @@ function fits(key: keyof Settings, value: unknown): boolean {
   if (key in CHOICES) {
     return CHOICES[key as keyof typeof CHOICES].some(([choice]) => choice === value);
   }
-  if (key === "lastMixer") return typeof value === "string";
+  if (key === "lastMixer" || key === "feedbackSource") return typeof value === "string";
   if (key === "symbols") {
     return (
       typeof value === "object" &&

@@ -6,6 +6,7 @@
   import CopiesCard from "./CopiesCard.svelte";
   import CopyMixes from "./CopyMixes.svelte";
   import DifferencesCard from "./DifferencesCard.svelte";
+  import FeedbackCard from "./FeedbackCard.svelte";
   import GainAssistCard from "./GainAssistCard.svelte";
   import JournalCard from "./JournalCard.svelte";
   import MacrosCard from "./MacrosCard.svelte";
@@ -13,6 +14,10 @@
   import { nav, type ToolId } from "../stores/nav.svelte";
 
   const GROUPS: { title: string; tools: { id: ToolId; label: string }[] }[] = [
+    {
+      title: "Sonido",
+      tools: [{ id: "feedback", label: "Detector de acoples" }],
+    },
     {
       title: "Escuchas y mezcla",
       tools: [
@@ -53,7 +58,9 @@
   </nav>
 
   <div class="panel">
-    {#if nav.tool === "copy"}
+    {#if nav.tool === "feedback"}
+      <FeedbackCard />
+    {:else if nav.tool === "copy"}
       <CopyMixes />
     {:else if nav.tool === "gainassist"}
       <GainAssistCard />

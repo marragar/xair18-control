@@ -10,9 +10,10 @@ use std::time::Duration;
 use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
-use xair_application::{Grant, ScopeEdit, Touched};
+use xair_application::{CutOutcome, Grant, ScopeEdit, Touched};
 use xair_domain::{
-    BusId, Fader, FxId, Mute, Output, Pan, Route, Setting, SnapshotId, SnapshotName,
+    BusId, Fader, FxId, Mute, Output, Pan, Param, ParamBlock, Route, Setting, SnapshotId,
+    SnapshotName,
 };
 use xair_infra_osc::XAIR_PORT;
 
@@ -20,10 +21,10 @@ use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
     finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
     parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
-    AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, DoneDto,
-    EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto, MixerInfoDto,
-    NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto, RecordDto, RouteDto, SceneDto,
-    ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto,
+    AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, CutDto, DeviceDto, DifferenceDto,
+    DoneDto, EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto,
+    MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto, RecordDto, RouteDto,
+    SceneDto, ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -1025,6 +1026,57 @@ pub async fn run_steps(state: State<'_, AppState>, steps: Vec<StepDto>) -> CmdRe
             .collect(),
         failed: ran.failed.map(msg),
     })
+}
+
+/// Spec 064. `None` deja de escuchar.
+#[tauri::command]
+pub async fn listen_feedback(state: State<'_, AppState>, id: Option<String>) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = id.as_deref().map(parse_strip).transpose()?;
+    session.feedback_watch.listen(channel).await.map_err(msg)
+}
+
+/// Spec 064.
+#[tauri::command]
+pub async fn cut_feedback(
+    state: State<'_, AppState>,
+    id: String,
+    hz: f32,
+    max_db: f32,
+) -> CmdResult<CutDto> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let outcome = session
+        .feedback_cut
+        .execute(channel, hz, max_db)
+        .await
+        .map_err(msg)?;
+    if let CutOutcome::Done(cut) = outcome {
+        let block = match cut.gain {
+            Param::GeqGain(_) => ParamBlock::Geq,
+            _ => ParamBlock::Eq,
+        };
+        state.journal.note(Touched::Block(cut.channel, block));
+    }
+    Ok(outcome.into())
+}
+
+/// Spec 064. Deshace un corte: no arrastra a los grupos.
+#[tauri::command]
+pub async fn restore_cut(
+    state: State<'_, AppState>,
+    id: String,
+    param: String,
+    value: f32,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let setting = Setting::new(parse_param(channel, &param)?, value).map_err(msg)?;
+    session
+        .feedback_cut
+        .restore(channel, setting)
+        .await
+        .map_err(msg)
 }
 
 /// Spec 101. El tecnico ha visto un aviso.

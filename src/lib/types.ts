@@ -59,6 +59,24 @@ export interface Ran {
   failed: string | null;
 }
 
+/** Un acople que se oye (spec 064). */
+export interface Howl {
+  hz: number;
+  db: number;
+  growing: boolean;
+  /** Si hay que actuar ya. */
+  urgent: boolean;
+}
+
+export interface Heard {
+  id: string;
+  howls: Howl[];
+}
+
+export type CutResult =
+  | { kind: "done"; id: string; param: string; hz: number; before: number; after: number }
+  | { kind: "refused"; reason: "at_limit" | "no_free_band" | "eq_off" };
+
 /** Que comparten los canales de un grupo (spec 061). */
 export type LinkedParam = "fader" | "sends" | "mute" | "solo" | "pan" | "gate" | "comp" | "eq";
 

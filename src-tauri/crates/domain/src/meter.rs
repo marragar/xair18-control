@@ -10,7 +10,7 @@ const USB_CHANNELS: u8 = 18;
 const AUX_OUTPUTS: u8 = 6;
 const P16_CHANNELS: u8 = 16;
 /// Bandas del analizador de la mesa (spec 075).
-const RTA_BANDS: usize = 100;
+pub(crate) const RTA_BANDS: usize = 100;
 
 /// Nivel en dB (0 = fondo de escala).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
