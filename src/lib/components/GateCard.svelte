@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { GATE_MODES, keyStrip } from "../dynamics";
   import { params } from "../stores/params.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
   import type { ChannelState } from "../types";
   import KeyFilter from "./KeyFilter.svelte";
@@ -10,8 +11,13 @@
   import ParamSelect from "./ParamSelect.svelte";
   import ParamSlider from "./ParamSlider.svelte";
   import ParamSwitch from "./ParamSwitch.svelte";
+  import SpectrumPanel from "./SpectrumPanel.svelte";
 
-  let { channel }: { channel: ChannelState } = $props();
+  let {
+    channel,
+    expanded = false,
+  }: { channel: ChannelState; /** Se ve sola, con sitio para el espectro. */ expanded?: boolean } =
+    $props();
   const id = $derived(channel.id);
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
@@ -20,6 +26,11 @@
   const mode = $derived(GATE_MODES[params.get(id, "gate.mode")?.value ?? 3]);
   const heard = $derived(keyStrip(id, params.get(id, "gate.key")?.value ?? 0));
   const threshold = $derived(params.get(id, "gate.threshold")?.value);
+  const filter = $derived(
+    params.get(id, "gate.filter.on")?.value
+      ? (params.get(id, "gate.filter.freq")?.value ?? null)
+      : null,
+  );
 </script>
 
 <div class="card gate">
@@ -46,6 +57,10 @@
   <ParamSlider {id} param="gate.attack" label="Ataque" unit="ms" />
   <ParamSlider {id} param="gate.hold" label="Hold" unit="ms" />
   <ParamSlider {id} param="gate.release" label="Release" unit="ms" />
+  {#if expanded && settings.values.spectrum}
+    <!-- De lo que escucha el gate, que puede ser otra tira. -->
+    <SpectrumPanel id={heard} marker={filter} what="Filtro del gate" />
+  {/if}
   <KeyFilter {id} block="gate" what="el gate" />
 </div>
 

@@ -62,6 +62,14 @@
 <div class={["card", "eq", { six: hasGeq(id) }]}>
   <div class="title">
     <h2>EQ</h2>
+    {#if !graphic}
+      <button
+        aria-pressed={settings.values.spectrum}
+        onclick={() => settings.set("spectrum", !settings.values.spectrum)}
+      >
+        Espectro
+      </button>
+    {/if}
     <button disabled={(!graphic && !ready) || settings.values.concert} onclick={flatten}>
       Dejar plano
     </button>
@@ -131,6 +139,11 @@
   }
   .title h2 {
     margin-right: auto;
+  }
+  .title button[aria-pressed="true"]:not(.brief) {
+    background: var(--ac);
+    color: var(--ink);
+    font-weight: 600;
   }
   .pick button {
     flex: 1;

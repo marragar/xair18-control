@@ -43,6 +43,16 @@ Igual que `/xremote`, la suscripcion caduca (el documento oficial da 10 s para
 | `/meters/8` | DCA | 4 |
 | `/meters/9` | Grabador: 2 rec, 2 play | 4 |
 
+## Fuente del analizador (RTA)
+
+`/-stat/rta/source` (entero) elige que senal analiza `/meters/4`. La direccion la
+usa un proyecto de terceros probado en un XR18V2 (fw 1.25)[^xair-mixer], que da
+por comprobados los valores `0..16`; el resto, no. La app (spec 075), **sin probar
+con la mesa**, manda: 0..15 entradas, 16 aux in, 17..20 retornos FX, 21..26 buses
+y 31 LR (27..30 serian los envios a efectos).
+
+Tambien se supone que las 100 bandas van de 20 Hz a 20 kHz en escala logaritmica.
+
 ## Como lo usa la app (spec 030)
 
 De `/meters/6` se ensena el valor absoluto (spec 035): falta confirmar si la
@@ -82,4 +92,5 @@ Para mirarlo con la mesa: `cargo run -p xair-infra-osc --example sniff -- --secs
 
 Relacionado: [Keepalive](/protocol/keepalive.md).
 
+[^xair-mixer]: MarvelousSciacca, `xair-mixer`, <https://github.com/MarvelousSciacca/xair-mixer>.
 [^official]: Music Group, *X AIR Mixer Series Remote Control Protocol* (fw 1.11).

@@ -48,6 +48,12 @@
         },
         { kind: "switch", key: "dbScale", label: "Escala de dB junto al fader" },
         {
+          kind: "switch",
+          key: "spectrum",
+          label: "Espectro de la señal",
+          note: "En el EQ. La mesa analiza una sola señal a la vez",
+        },
+        {
           kind: "choice",
           key: "peakHold",
           label: "Retención de pico",

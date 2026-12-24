@@ -8,8 +8,19 @@
   import type { ChannelState } from "../types";
   import ParamSlider from "./ParamSlider.svelte";
   import ParamSwitch from "./ParamSwitch.svelte";
+  import SpectrumPanel from "./SpectrumPanel.svelte";
 
-  let { channel }: { channel: ChannelState } = $props();
+  let {
+    channel,
+    expanded = false,
+  }: { channel: ChannelState; /** Se ve sola, con sitio para el espectro. */ expanded?: boolean } =
+    $props();
+
+  const lowCut = $derived(
+    params.get(channel.id, "lowcut.on")?.value
+      ? (params.get(channel.id, "lowcut.freq")?.value ?? null)
+      : null,
+  );
 
   // La tarjeta se monta de nuevo con cada tira: basta con leer una vez.
   onMount(() => params.load(channel.id, "preamp"));
@@ -93,6 +104,9 @@
   {/if}
 
   <div class="strip-params">
+    {#if expanded && settings.values.spectrum}
+      <SpectrumPanel id={channel.id} marker={lowCut} what="Low-cut" />
+    {/if}
     <ParamSwitch id={channel.id} param="lowcut.on" label="Low-cut" />
     <ParamSlider
       id={channel.id}

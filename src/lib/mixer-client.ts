@@ -143,6 +143,11 @@ export const mixerClient = {
     return invoke("set_send_tap", { id, bus, tap });
   },
 
+  /** La tira que analiza el espectro (spec 075). La mesa analiza una sola. */
+  setAnalyzer(id: string): Promise<void> {
+    return invoke("set_analyzer", { id });
+  },
+
   /** Bloques de medidores que se quieren recibir; sustituye a los anteriores. */
   watchMeters(blocks: MeterBlock[]): Promise<void> {
     return invoke("watch_meters", { blocks });
