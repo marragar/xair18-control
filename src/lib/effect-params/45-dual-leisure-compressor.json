@@ -1,0 +1,15 @@
+{
+  "type": 45,
+  "params": [
+    { "name": "Activo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Reducción de pico A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Modo A", "kind": "list", "options": ["Compresor", "Limitador"] },
+    { "name": "Ganancia de salida A", "kind": "linear", "min": -18, "max": 6, "unit": "dB", "decimals": 1 },
+    { "name": "Activo B", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Reducción de pico B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Modo B", "kind": "list", "options": ["Compresor", "Limitador"] },
+    { "name": "Ganancia de salida B", "kind": "linear", "min": -18, "max": 6, "unit": "dB", "decimals": 1 }
+  ]
+}

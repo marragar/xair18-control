@@ -1,0 +1,27 @@
+{
+  "type": 34,
+  "params": [
+    { "name": "Activo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Refuerzo de graves A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de graves A", "kind": "list", "options": ["20 Hz", "30 Hz", "60 Hz", "100 Hz"] },
+    { "name": "Atenuación de graves A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Ancho de agudos A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Refuerzo de agudos A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de agudos A", "kind": "list", "options": ["3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"] },
+    { "name": "Atenuación de agudos A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de atenuación A", "kind": "list", "options": ["5 kHz", "10 kHz", "20 kHz"] },
+    { "name": "Transformador A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Activo B", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Refuerzo de graves B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de graves B", "kind": "list", "options": ["20 Hz", "30 Hz", "60 Hz", "100 Hz"] },
+    { "name": "Atenuación de graves B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Ancho de agudos B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Refuerzo de agudos B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de agudos B", "kind": "list", "options": ["3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"] },
+    { "name": "Atenuación de agudos B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de atenuación B", "kind": "list", "options": ["5 kHz", "10 kHz", "20 kHz"] },
+    { "name": "Transformador B", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

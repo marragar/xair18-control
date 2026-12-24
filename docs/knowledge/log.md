@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Dinamica y ecualizacion** (spec 041): descritos los algoritmos 27 a 38 y 41 a 47 sin probar con la mesa; las bandas de los GEQ son una suposicion ([efectos](/protocol/effects.md)).
 * **Modulacion** (spec 040): descritos los algoritmos 13 a 20 sin probar con la mesa; el mood filter tiene 14 parametros segun el codigo de Maillot, no 8 ([efectos](/protocol/effects.md)).
 * **Delays** (spec 039): descritos 3-tap, 4-tap y modulation delay con los rangos de Maillot, sin probar con la mesa ([efectos](/protocol/effects.md)).
 * **Reverbs** (spec 038): descritos los parametros de los algoritmos 1 a 9 con los rangos de Maillot, sin probar con la mesa; en algunos la fuente se contradice ([efectos](/protocol/effects.md)).
