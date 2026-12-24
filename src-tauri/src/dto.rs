@@ -10,7 +10,7 @@ use xair_application::{
     StripLabel, SurroundState, Touched,
 };
 use xair_domain::{
-    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader,
+    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, DeskGroup, Fader,
     GainAdvice, GeqBand, Howl, MeterBlock, MeterFrame, MeterPoint, MixerInfo, Mute, OutputKind,
     Pan, Param, ParamBlock, ParamValue, RecallScope, RoomProposal, Route, ScopeItem, ScopePreset,
     Setting,
@@ -464,6 +464,9 @@ fn block_name(block: ParamBlock) -> &'static str {
 #[derive(Debug, Clone, Serialize)]
 pub struct CopySummaryDto {
     pub strips: usize,
+    /// Si lleva efectos y si lleva routing; las copias antiguas, no.
+    pub effects: bool,
+    pub routes: bool,
     /// Tiras con los 48 V encendidos.
     pub phantom: Vec<String>,
 }
@@ -480,7 +483,10 @@ impl From<&Desk> for CopySummaryDto {
             .map(|(channel, _)| *channel)
             .collect();
         phantom.sort();
+        let has = |wanted: fn(&ControlValue) -> bool| desk.values().iter().any(|(_, v)| wanted(v));
         Self {
+            effects: has(|v| matches!(v, ControlValue::Effect(_))),
+            routes: has(|v| matches!(v, ControlValue::Route(_))),
             strips: strips.len(),
             phantom: phantom.into_iter().map(strip_id).collect(),
         }
@@ -500,6 +506,26 @@ impl From<Applied> for AppliedDto {
             changed: applied.changed,
             failed: applied.failed,
         }
+    }
+}
+
+/// Con este nombre van juntas las salidas, que no son de ninguna tira.
+pub const OUTPUTS: &str = "routing";
+
+pub fn parse_group(id: &str) -> Result<DeskGroup, String> {
+    if id == OUTPUTS {
+        Ok(DeskGroup::Outputs)
+    } else {
+        parse_strip(id).map(DeskGroup::Strip)
+    }
+}
+
+const fn route_control(kind: OutputKind) -> &'static str {
+    match kind {
+        OutputKind::Aux => "route.aux",
+        OutputKind::Main => "route.main",
+        OutputKind::P16 => "route.p16",
+        OutputKind::Usb => "route.usb",
     }
 }
 
@@ -539,6 +565,17 @@ impl From<&ControlValue> for ValueDto {
             ControlValue::Phantom(on) => Self::Flag(*on),
             ControlValue::SendTap(_, tap) => Self::Number(Some(tap.index().into())),
             ControlValue::Param(setting) => Self::Number(Some(setting.value())),
+            ControlValue::SendPan(_, pan) => Self::Number(Some(pan.value())),
+            ControlValue::FxSendLevel(_, level) => Self::Number(finite_db(*level)),
+            ControlValue::FxSendTap(_, tap) => Self::Number(Some(tap.index().into())),
+            ControlValue::InsertSlot(slot) => Self::Number(Some(slot.index().into())),
+            ControlValue::InsertOn(on) | ControlValue::Link(on) => Self::Flag(*on),
+            ControlValue::Effect(effect) => Self::Number(Some(effect.index().into())),
+            ControlValue::EffectParam(_, ParamValue::Level(level)) => Self::Number(Some(*level)),
+            ControlValue::EffectParam(_, ParamValue::Choice(choice)) => {
+                Self::Text(format!("opción {}", u16::from(*choice) + 1))
+            }
+            ControlValue::Route(route) => Self::Number(Some(route.source().into())),
         }
     }
 }
@@ -556,9 +593,21 @@ impl From<&Change> for DifferenceDto {
             Control::SendLevel(bus) => ("send", Some(bus.number())),
             Control::SendTap(bus) => ("tap", Some(bus.number())),
             Control::Param(param) => (param_id(param), None),
+            Control::SendPan(bus) => ("sendpan", Some(bus.number())),
+            Control::FxSendLevel(fx) => ("fxsend", Some(fx.number())),
+            Control::FxSendTap(fx) => ("fxtap", Some(fx.number())),
+            Control::InsertSlot => ("insert", None),
+            Control::InsertOn => ("inserton", None),
+            Control::Link => ("link", None),
+            Control::Effect => ("effect", None),
+            Control::EffectParam(param) => ("fxparam", Some(param.number())),
+            Control::Route(output) => (route_control(output.kind()), Some(output.number())),
         };
         Self {
-            id: strip_id(change.channel),
+            id: match change.group() {
+                DeskGroup::Strip(channel) => strip_id(channel),
+                DeskGroup::Outputs => OUTPUTS.to_owned(),
+            },
             control,
             bus,
             before: ValueDto::from(&change.to),

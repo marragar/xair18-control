@@ -55,6 +55,15 @@ mesa, lo que imprime `cargo run -p xair-infra-osc --example sniff` (ver la skill
 
 - [ ] Guardar una copia, cargar otra escena, poner la copia: vuelve todo y no
       queda nada sin poner. Anotar lo que tarda (046).
+- [ ] Copia completa: cambiar el algoritmo de un efecto y sus parametros, un
+      envio a FX, un insert, un enlace y la senal de un aux y de un USB; poner
+      la copia y comprobar en la otra app que vuelve todo (164).
+- [ ] Al poner un enlace que faltaba: que copia la mesa de una tira a la otra y
+      si queda como en la copia (164).
+- [ ] Al cambiar de algoritmo desde una copia entran todos los parametros, y
+      cuanto tarda la lectura completa (164).
+- [ ] «Que ha cambiado» > «Salidas»: devolverlas deja cada salida como estaba
+      (164).
 - [ ] Que contesta `/-snap/NN/scope`, si guardar encima lo cambia y que marca
       llevan ganancia y 48 V (045).
 - [ ] «Que ha cambiado» tras cargar una escena: cuanto tarda y si afecta a los

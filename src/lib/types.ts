@@ -211,6 +211,9 @@ export interface Copies {
 /** Lo que conviene saber de una copia antes de ponerla. */
 export interface CopySummary {
   strips: number;
+  /** Si lleva efectos y si lleva routing; las copias antiguas, no (spec 164). */
+  effects: boolean;
+  routes: boolean;
   /** Tiras con los 48 V encendidos. */
   phantom: string[];
 }

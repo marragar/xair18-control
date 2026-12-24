@@ -14,6 +14,9 @@ interface Reference {
   ready: boolean;
 }
 
+/** Con este nombre llegan las salidas, que no son de ninguna tira. */
+export const OUTPUTS = "routing";
+
 export interface StripDifferences {
   id: string;
   items: Difference[];
@@ -99,23 +102,31 @@ class DifferencesStore {
   }
 
   #restored(ids: string[], failed: number): void {
-    const what = ids.length === 1 ? `El ${stripTitle(ids[0])}` : "Todo";
+    const only = ids.length === 1 ? ids[0] : "";
     if (failed) {
       this.problem = `No todo ha llegado a la mesa (${failed === 1 ? "falta 1 valor" : `faltan ${failed} valores`}). Vuelve a comparar.`;
       return;
     }
     this.strips = this.strips?.filter(({ id }) => !ids.includes(id)) ?? null;
-    this.result = `${what} vuelve a estar como antes.`;
+    this.result =
+      only === OUTPUTS
+        ? "Las salidas vuelven a estar como antes."
+        : `${only ? `El ${stripTitle(only)}` : "Todo"} vuelve a estar como antes.`;
   }
 }
 
-/** En el orden de la mesa. */
+/** En el orden de la mesa, y las salidas al final. */
 function byStrip(found: Difference[]): StripDifferences[] {
   const groups = new Map<string, Difference[]>();
   for (const item of found) groups.set(item.id, [...(groups.get(item.id) ?? []), item]);
-  const position = (id: string) => mixer.channels.findIndex((strip) => strip.id === id);
+  const position = (id: string) =>
+    id === OUTPUTS ? mixer.channels.length : mixer.channels.findIndex((strip) => strip.id === id);
   return [...groups]
-    .map(([id, items]) => ({ id, items }))
+    .map(([id, items]) => {
+      // Con otro efecto cargado, sus parametros no se comparan uno a uno.
+      const replaced = items.some((item) => item.control === "effect");
+      return { id, items: replaced ? items.filter((i) => i.control !== "fxparam") : items };
+    })
     .sort((a, b) => position(a.id) - position(b.id));
 }
 

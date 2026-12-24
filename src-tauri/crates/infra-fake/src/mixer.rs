@@ -26,6 +26,8 @@ struct State {
     pans: HashMap<ChannelId, Pan>,
     solos: HashSet<ChannelId>,
     linked: HashSet<ChannelId>,
+    /// Si al enlazar se copia el fader de la impar a la par, como hace la mesa.
+    link_copies: bool,
     routes: HashMap<Output, u8>,
     sources: HashMap<ChannelId, u8>,
     gains: HashMap<ChannelId, Gain>,
@@ -118,6 +120,10 @@ impl FakeMixer {
     }
 
     /// Simula que en la mesa se cambia la entrada fisica de una tira (desde 0).
+    pub fn simulate_link_copy(&self) {
+        self.lock().link_copies = true;
+    }
+
     pub fn simulate_input_source(&self, channel: ChannelId, source: u8) {
         self.lock().sources.insert(channel, source);
     }
@@ -296,6 +302,11 @@ impl MixerPort for FakeMixer {
         state.ensure_online()?;
         let odd = channel.stereo_pair().map_or(channel, |(odd, _)| odd);
         if linked {
+            if let (true, Some((from, to))) = (state.link_copies, channel.stereo_pair()) {
+                if let Some(fader) = state.faders.get(&from).copied() {
+                    state.faders.insert(to, fader);
+                }
+            }
             state.linked.insert(odd);
         } else {
             state.linked.remove(&odd);

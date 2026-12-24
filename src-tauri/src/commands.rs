@@ -19,13 +19,13 @@ use xair_infra_osc::XAIR_PORT;
 
 use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
-    finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
-    parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
-    AppliedDto, BusLevelDto, ChannelStateDto, CopiesDto, CopySummaryDto, CutDto, DeviceDto,
-    DifferenceDto, DoneDto, EffectDto, FxParamDto, FxSendDto, GainAdviceDto, GainReadingDto,
-    GroupDto, InsertDto, InviteDto, LinkDto, MasterEqDto, MixerInfoDto, NoticeDto, NudgeDto,
-    ParamValueDto, RanDto, RecallScopeDto, RecordDto, RoomProposalDto, RouteDto, SceneDto,
-    ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto, SurroundDto,
+    finite_db, parse_block, parse_bus, parse_group, parse_output_kind, parse_param,
+    parse_param_block, parse_scope_item, parse_scope_preset, parse_source, parse_strip,
+    parse_strips, strip_id, AppliedDto, BusLevelDto, ChannelStateDto, CopiesDto, CopySummaryDto,
+    CutDto, DeviceDto, DifferenceDto, DoneDto, EffectDto, FxParamDto, FxSendDto, GainAdviceDto,
+    GainReadingDto, GroupDto, InsertDto, InviteDto, LinkDto, MasterEqDto, MixerInfoDto, NoticeDto,
+    NudgeDto, ParamValueDto, RanDto, RecallScopeDto, RecordDto, RoomProposalDto, RouteDto,
+    SceneDto, ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto, SurroundDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -700,12 +700,12 @@ pub async fn get_differences(state: State<'_, AppState>) -> CmdResult<Vec<Differ
 #[tauri::command]
 pub async fn restore_strips(state: State<'_, AppState>, ids: Vec<String>) -> CmdResult<AppliedDto> {
     let session = state.session().await?;
-    let channels: Vec<_> = ids
+    let groups: Vec<_> = ids
         .iter()
-        .map(|id| parse_strip(id))
+        .map(|id| parse_group(id))
         .collect::<CmdResult<_>>()?;
-    let strips = channels.len();
-    let applied = session.compare_desk.restore(channels).await.map_err(msg)?;
+    let strips = groups.len();
+    let applied = session.compare_desk.restore(groups).await.map_err(msg)?;
     if applied.changed > 0 {
         state.journal.note(Touched::Returned(strips));
     }

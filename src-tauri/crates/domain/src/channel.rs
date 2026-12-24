@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::DomainError;
+use crate::{DomainError, FxId};
 
 /// Numero de canales de entrada mono del X Air 18.
 pub const INPUT_CHANNELS: u8 = 16;
@@ -123,6 +123,14 @@ impl ChannelId {
     /// alimentandose a si mismo se acopla (spec 028).
     pub const fn has_fx_sends(self) -> bool {
         matches!(self.0, ChannelKind::Input(_) | ChannelKind::AuxReturn)
+    }
+
+    /// El procesador cuyo retorno es esta tira.
+    pub fn effect(self) -> Option<FxId> {
+        match self.0 {
+            ChannelKind::FxReturn(n) => FxId::new(n).ok(),
+            _ => None,
+        }
     }
 
     /// La pareja estereo (impar, par) a la que pertenece la tira (spec 058):
