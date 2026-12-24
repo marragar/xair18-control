@@ -12,8 +12,8 @@ use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
 use xair_application::{CutOutcome, Grant, ScopeEdit, Speakers, Touched};
 use xair_domain::{
-    room_proposal, BusId, ChannelId, Depth, Fader, FxId, Mute, Output, Pan, Param, ParamBlock,
-    Route, Setting, SnapshotId, SnapshotName, TargetCurve,
+    room_proposal, BusId, ChannelId, Depth, Fader, FxId, Gain, Mute, Output, Pan, Param,
+    ParamBlock, Route, Setting, SnapshotId, SnapshotName, TargetCurve,
 };
 use xair_infra_osc::XAIR_PORT;
 
@@ -22,10 +22,10 @@ use crate::dto::{
     finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
     parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
     AppliedDto, BusLevelDto, ChannelStateDto, CopiesDto, CopySummaryDto, CutDto, DeviceDto,
-    DifferenceDto, DoneDto, EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto,
-    LinkDto, MasterEqDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto,
-    RecordDto, RoomProposalDto, RouteDto, SceneDto, ScopeResultDto, SendDto, SentGainDto,
-    ServerDto, SettingDto, StepDto, SurroundDto,
+    DifferenceDto, DoneDto, EffectDto, FxParamDto, FxSendDto, GainAdviceDto, GainReadingDto,
+    GroupDto, InsertDto, InviteDto, LinkDto, MasterEqDto, MixerInfoDto, NoticeDto, NudgeDto,
+    ParamValueDto, RanDto, RecallScopeDto, RecordDto, RoomProposalDto, RouteDto, SceneDto,
+    ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto, SurroundDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -321,6 +321,18 @@ pub async fn place_surround(
             db: finite_db(level),
         })
         .collect())
+}
+
+/// Spec 078. Que hacer con la ganancia de cada canal segun su pico.
+#[tauri::command]
+pub fn advise_gains(readings: Vec<GainReadingDto>) -> CmdResult<Vec<GainAdviceDto>> {
+    readings
+        .into_iter()
+        .map(|r| {
+            let gain = Gain::from_db(r.gain).map_err(msg)?;
+            Ok(GainAdviceDto::new(r.id, gain.advise(r.peak)))
+        })
+        .collect()
 }
 
 /// Spec 100. "Mas de mi" en un dispositivo bloqueado en `bus`, sin tope.
