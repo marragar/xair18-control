@@ -236,10 +236,10 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             _ => None,
         };
     }
-    if let Some(channel) = address::parse_bus_link(&msg.addr) {
+    if let Some(channel) = address::parse_stereo_link(&msg.addr) {
         return parse_switch(msg)
             .ok()
-            .map(|linked| MixerEvent::BusLinkChanged { channel, linked });
+            .map(|linked| MixerEvent::StereoLinkChanged { channel, linked });
     }
     if let Some(channel) = address::parse_solo(&msg.addr) {
         return parse_switch(msg)

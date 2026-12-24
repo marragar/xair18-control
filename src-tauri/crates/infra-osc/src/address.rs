@@ -153,21 +153,30 @@ pub(crate) fn parse_solo(addr: &str) -> Option<ChannelId> {
     ChannelId::input(n.parse().ok()?).ok()
 }
 
+const CHANNEL_LINK_PREFIX: &str = "/config/chlink/";
 const BUS_LINK_PREFIX: &str = "/config/buslink/";
 
-/// Enlace del par al que pertenece el bus `channel`.
-pub(crate) fn bus_link(channel: ChannelId) -> Option<String> {
-    let ChannelKind::Bus(n) = channel.kind() else {
-        return None;
+/// Enlace de la pareja a la que pertenece `channel`.
+pub(crate) fn stereo_link(channel: ChannelId) -> Option<String> {
+    let (odd, _) = channel.stereo_pair()?;
+    let (prefix, n) = match odd.kind() {
+        ChannelKind::Input(n) => (CHANNEL_LINK_PREFIX, n),
+        ChannelKind::Bus(n) => (BUS_LINK_PREFIX, n),
+        _ => return None,
     };
-    let odd = n - (1 - n % 2);
-    Some(format!("{BUS_LINK_PREFIX}{odd}-{}", odd + 1))
+    Some(format!("{prefix}{n}-{}", n + 1))
 }
 
-/// El bus impar del par cuyo enlace es `addr`.
-pub(crate) fn parse_bus_link(addr: &str) -> Option<ChannelId> {
-    let (odd, _even) = addr.strip_prefix(BUS_LINK_PREFIX)?.split_once('-')?;
-    ChannelId::bus(odd.parse().ok()?).ok()
+/// La tira impar de la pareja cuyo enlace es `addr`.
+pub(crate) fn parse_stereo_link(addr: &str) -> Option<ChannelId> {
+    let channel = if let Some(pair) = addr.strip_prefix(CHANNEL_LINK_PREFIX) {
+        ChannelId::input(pair.split_once('-')?.0.parse().ok()?).ok()?
+    } else {
+        let pair = addr.strip_prefix(BUS_LINK_PREFIX)?;
+        ChannelId::bus(pair.split_once('-')?.0.parse().ok()?).ok()?
+    };
+    // Solo las parejas que existen: nada de "2-3".
+    (stereo_link(channel)? == addr).then_some(channel)
 }
 
 const HEADAMP_PREFIX: &str = "/headamp/";
@@ -255,14 +264,14 @@ mod tests {
     #[test]
     fn buses_are_linked_in_pairs() {
         for (n, addr) in [(1, "1-2"), (2, "1-2"), (5, "5-6"), (6, "5-6")] {
-            let link = bus_link(ChannelId::bus(n).unwrap());
+            let link = stereo_link(ChannelId::bus(n).unwrap());
             assert_eq!(link, Some(format!("/config/buslink/{addr}")));
         }
         assert_eq!(
-            parse_bus_link("/config/buslink/3-4"),
+            parse_stereo_link("/config/buslink/3-4"),
             ChannelId::bus(3).ok()
         );
-        assert_eq!(bus_link(ChannelId::main()), None);
+        assert_eq!(stereo_link(ChannelId::main()), None);
     }
 
     #[test]
@@ -311,6 +320,19 @@ mod tests {
         }
         assert_eq!(parse_insert("/rtn/aux/insert/sel"), None);
         assert_eq!(parse_insert("/ch/01/mix/on"), None);
+    }
+
+    #[test]
+    fn channel_links_use_the_odd_even_pair() {
+        let Ok(channel) = ChannelId::input(4) else {
+            panic!("valid channel");
+        };
+        assert_eq!(stereo_link(channel).as_deref(), Some("/config/chlink/3-4"));
+        assert_eq!(
+            parse_stereo_link("/config/chlink/15-16"),
+            ChannelId::input(15).ok()
+        );
+        assert_eq!(parse_stereo_link("/config/chlink/2-3"), None);
     }
 
     #[test]

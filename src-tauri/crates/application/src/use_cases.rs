@@ -6,8 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelKind, ChannelName, Fader, Gain, MixerInfo, Mute, Pan,
-    SendTap, BUSES,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -184,8 +183,8 @@ impl<M: MixerPort> GetChannelState<M> {
         } else {
             None
         };
-        let linked = if matches!(channel.kind(), ChannelKind::Bus(_)) {
-            match self.mixer.get_bus_link(channel).await {
+        let linked = if channel.stereo_pair().is_some() {
+            match self.mixer.get_stereo_link(channel).await {
                 Err(PortError::Timeout) => false,
                 other => other?,
             }
@@ -494,5 +493,25 @@ impl<M: MixerPort> GetSends<M> {
             Err(PortError::Timeout) if !channel.is_input() => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+/// Enlaza o suelta una pareja estereo (spec 058).
+#[derive(Debug)]
+pub struct SetStereoLink<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetStereoLink<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, linked: bool) -> Result<(), AppError> {
+        if channel.stereo_pair().is_none() {
+            return Err(AppError::InvalidInput("this strip has no stereo pair"));
+        }
+        self.mixer.set_stereo_link(channel, linked).await?;
+        Ok(())
     }
 }

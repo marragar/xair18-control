@@ -22,7 +22,7 @@ export interface ChannelState {
   pan: number | null;
   /** null = la tira no tiene solo. */
   solo: boolean | null;
-  /** Bus enlazado con su pareja. */
+  /** Entrada o bus enlazado con su pareja. */
   linked: boolean;
   /** Ganancia de preamp en dB; null si no se puede tocar desde esta tira. */
   gain: number | null;

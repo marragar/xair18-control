@@ -414,6 +414,22 @@ pub async fn set_insert_on(state: State<'_, AppState>, id: String, on: bool) -> 
     session.inserts.set_on(channel, on).await.map_err(msg)
 }
 
+/// Spec 058.
+#[tauri::command]
+pub async fn set_stereo_link(
+    state: State<'_, AppState>,
+    id: String,
+    linked: bool,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    session
+        .stereo_link
+        .execute(channel, linked)
+        .await
+        .map_err(msg)
+}
+
 async fn server_dto(state: &AppState, port: u16) -> CmdResult<ServerDto> {
     let mixer = state.slot.get().await.map(|s| s.ip);
     let route = mixer.and_then(|ip| state.local_addr_for(ip));
