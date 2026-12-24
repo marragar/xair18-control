@@ -17,7 +17,8 @@ mod macros;
 pub mod mixes;
 pub mod observed;
 pub mod ports;
-pub mod use_cases;
+pub mod room;
+mod use_cases;
 
 pub use access::{Grant, MusicianMix, Nudge, StripLabel};
 pub use desk::{Applied, ApplyDesk, CompareDesk, DeskReading, ReadDesk};
@@ -32,6 +33,7 @@ pub use macros::{Done, Level, Macros, Ran, Step};
 pub use mixes::{Link, LinkMode, Links, MixSource, TechnicianMix};
 pub use observed::Observed;
 pub use ports::{DiscoveryPort, MixerEvent, MixerPort, PortError};
+pub use room::{MasterEq, RoomEq};
 pub use use_cases::{
     AnalyzeStrip, ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer,
     GetChannelState, GetCurrentSnapshot, GetParams, GetRecallScope, GetRoutes, GetSends,

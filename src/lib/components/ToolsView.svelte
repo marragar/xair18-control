@@ -2,6 +2,7 @@
   // "Herramientas", una a la vez: copiar escuchas (spec 060), lista del concierto
   // (spec 081), tempo para el delay (spec 082), que ha cambiado desde la escena
   // (spec 085), copias y registro (spec 086) y GainAssist (spec 059).
+  import AutoEqCard from "./AutoEqCard.svelte";
   import ConcertList from "./ConcertList.svelte";
   import CopiesCard from "./CopiesCard.svelte";
   import CopyMixes from "./CopyMixes.svelte";
@@ -16,7 +17,10 @@
   const GROUPS: { title: string; tools: { id: ToolId; label: string }[] }[] = [
     {
       title: "Sonido",
-      tools: [{ id: "feedback", label: "Detector de acoples" }],
+      tools: [
+        { id: "feedback", label: "Detector de acoples" },
+        { id: "autoeq", label: "Auto EQ de sala" },
+      ],
     },
     {
       title: "Escuchas y mezcla",
@@ -60,6 +64,8 @@
   <div class="panel">
     {#if nav.tool === "feedback"}
       <FeedbackCard />
+    {:else if nav.tool === "autoeq"}
+      <AutoEqCard />
     {:else if nav.tool === "copy"}
       <CopyMixes />
     {:else if nav.tool === "gainassist"}

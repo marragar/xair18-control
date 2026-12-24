@@ -218,7 +218,7 @@ impl<M: MixerPort> FeedbackCut<M> {
             channel,
             gain,
             // La banda del grafico, no la que se ha oido.
-            hz: 20.0 * 2_f32.powf(f32::from(band.number() - 1) / 3.0),
+            hz: band.frequency(),
             before_db: before,
             after_db: after,
         }))
