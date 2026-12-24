@@ -1,0 +1,19 @@
+{
+  "type": 42,
+  "params": [
+    { "name": "Activo M", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de entrada M", "kind": "linear", "min": -20, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Umbral M", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Tiempo M", "kind": "linear", "min": 0, "max": 6, "decimals": 1 },
+    { "name": "Bias M", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ganancia de salida M", "kind": "linear", "min": -18, "max": 6, "unit": "dB", "decimals": 1 },
+    { "name": "Balance M", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Activo S", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de entrada S", "kind": "linear", "min": -20, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Umbral S", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Tiempo S", "kind": "linear", "min": 0, "max": 6, "decimals": 1 },
+    { "name": "Bias S", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ganancia de salida S", "kind": "linear", "min": -18, "max": 6, "unit": "dB", "decimals": 1 },
+    { "name": "Balance S", "kind": "linear", "min": -100, "max": 100 }
+  ]
+}

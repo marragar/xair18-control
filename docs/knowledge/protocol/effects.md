@@ -125,8 +125,13 @@ Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
 parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
 unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
 `min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: las
-reverbs (0 a 9), los delays (10, 11, 12 y 26) y los de modulacion (13 a 20). El
-resto se ensena en crudo.
+reverbs (0 a 9), los delays (10, 11, 12 y 26), los de modulacion (13 a 20) y los
+de dinamica y ecualizacion (27 a 38 y 41 a 47). El resto se ensena en crudo.
+
+En los GEQ y TruEQ la fuente solo dice que hay 32 valores de -15 a 15 dB por
+juego: la app supone 31 tercios de octava (20 Hz a 20 kHz) y un nivel general en
+el 32. En el EQ de programa, Maillot escribe «0» como primera frecuencia de
+graves; la app pone 20 Hz.
 
 En «3-tap delay» Maillot comenta «dry» en el primer parametro pero lo convierte
 como un tiempo de 1..3000 ms; la app lo trata como tiempo. En «Modulation delay»

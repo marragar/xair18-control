@@ -1,0 +1,11 @@
+{
+  "type": 46,
+  "params": [
+    { "name": "Activo", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de entrada", "kind": "linear", "min": -48, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Ganancia de salida", "kind": "linear", "min": -48, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Ataque", "kind": "linear", "min": 1, "max": 7, "decimals": 1 },
+    { "name": "Relajación", "kind": "linear", "min": 1, "max": 7, "decimals": 1 },
+    { "name": "Ratio", "kind": "list", "options": ["4:1", "8:1", "12:1", "20:1", "Todas"] }
+  ]
+}

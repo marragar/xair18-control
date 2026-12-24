@@ -1,0 +1,17 @@
+{
+  "type": 47,
+  "params": [
+    { "name": "Activo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de entrada A", "kind": "linear", "min": -48, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Ganancia de salida A", "kind": "linear", "min": -48, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Ataque A", "kind": "linear", "min": 1, "max": 7, "decimals": 1 },
+    { "name": "Relajación A", "kind": "linear", "min": 1, "max": 7, "decimals": 1 },
+    { "name": "Ratio A", "kind": "list", "options": ["4:1", "8:1", "12:1", "20:1", "Todas"] },
+    { "name": "Activo B", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de entrada B", "kind": "linear", "min": -48, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Ganancia de salida B", "kind": "linear", "min": -48, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Ataque B", "kind": "linear", "min": 1, "max": 7, "decimals": 1 },
+    { "name": "Relajación B", "kind": "linear", "min": 1, "max": 7, "decimals": 1 },
+    { "name": "Ratio B", "kind": "list", "options": ["4:1", "8:1", "12:1", "20:1", "Todas"] }
+  ]
+}

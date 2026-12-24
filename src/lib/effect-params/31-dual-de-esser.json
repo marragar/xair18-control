@@ -1,0 +1,11 @@
+{
+  "type": 31,
+  "params": [
+    { "name": "Banda grave A", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Banda aguda A", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Banda grave B", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Banda aguda B", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Voz A", "kind": "list", "options": ["Femenina", "Masculina"] },
+    { "name": "Voz B", "kind": "list", "options": ["Femenina", "Masculina"] }
+  ]
+}
