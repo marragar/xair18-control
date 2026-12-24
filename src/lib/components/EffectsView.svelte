@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spec 036: los cuatro procesadores, que algoritmo tiene cada uno, quien le
-  // manda y cuanto vuelve a la mezcla.
+  // manda y cuanto vuelve a la mezcla. Spec 037: sus parametros.
   import { untrack } from "svelte";
   import { EFFECTS, effectDrawing, familyOf } from "../effects";
   import { formatDb } from "../fader";
@@ -10,6 +10,7 @@
   import { FX_NUMBERS } from "../strips";
   import EffectCatalog from "./EffectCatalog.svelte";
   import EffectMix from "./EffectMix.svelte";
+  import EffectParams from "./EffectParams.svelte";
 
   let read = $state(false);
   let catalog = $state(false);
@@ -47,14 +48,18 @@
         <svg viewBox="0 0 124 56" aria-hidden="true">
           <path d={effectDrawing(loaded.type)} />
         </svg>
-        <div>
+        <div class="title">
           <h2>{loaded.name}</h2>
           <p class="muted-text">FX {nav.processor}, {familyOf(loaded.type)}</p>
         </div>
         <button class="primary" disabled={settings.values.concert} onclick={() => (catalog = true)}>
           Cambiar efecto
         </button>
-        <p class="muted-text note">Sus parámetros todavía no se pueden ajustar desde la app.</p>
+        <div class="note">
+          {#key `${nav.processor}:${loaded.type}`}
+            <EffectParams fx={nav.processor} effect={loaded.type} />
+          {/key}
+        </div>
       {:else}
         <p class="muted-text">{missing}</p>
       {/if}
@@ -129,7 +134,7 @@
     align-items: center;
     gap: 12px;
   }
-  .current div {
+  .title {
     flex: 1;
     min-width: 140px;
   }
@@ -150,7 +155,10 @@
     filter: brightness(1.1);
   }
   .note {
+    display: grid;
     flex: 1 0 100%;
+    gap: 12px;
+    min-width: 0;
   }
   @media (max-width: 899.98px) {
     .columns {

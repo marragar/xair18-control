@@ -122,4 +122,17 @@ export type MixerEvent =
   | { kind: "tap"; id: string; bus: number; tap: number }
   | { kind: "fxsend"; id: string; fx: number; level: number; db: number | null }
   | { kind: "fxtap"; id: string; fx: number; tap: number }
-  | { kind: "fxtype"; fx: number; effect: number };
+  | { kind: "fxtype"; fx: number; effect: number }
+  | { kind: "fxparam"; fx: number; param: number; value: ParamValue };
+
+/** Valor de un parametro de efecto: un mando (0..1) o la opcion de una lista. */
+export interface ParamValue {
+  type: "level" | "choice";
+  value: number;
+}
+
+export interface FxParamState {
+  /** 1..64. */
+  param: number;
+  value: ParamValue;
+}

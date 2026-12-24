@@ -12,8 +12,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, Gain, MixerInfo, Mute,
-    Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, MixerInfo,
+    Mute, Pan, ParamValue, SendTap,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -107,6 +107,11 @@ pub enum MixerEvent {
     FxTypeChanged {
         fx: FxId,
         effect: EffectType,
+    },
+    FxParamChanged {
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
     },
 }
 
@@ -272,6 +277,20 @@ pub trait MixerPort: Send + Sync {
         &self,
         fx: FxId,
     ) -> impl Future<Output = Result<EffectType, PortError>> + Send;
+
+    /// Un parametro del algoritmo cargado en `fx`.
+    fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+    ) -> impl Future<Output = Result<ParamValue, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad

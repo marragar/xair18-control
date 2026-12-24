@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind, FxId, BUSES};
+use xair_domain::{BusId, ChannelId, ChannelKind, FxId, FxParam, BUSES};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +89,20 @@ pub(crate) fn effect_type(fx: FxId) -> String {
 pub(crate) fn parse_effect_type(addr: &str) -> Option<FxId> {
     let number = addr.strip_prefix("/fx/")?.strip_suffix("/type")?;
     FxId::new(number.parse().ok()?).ok()
+}
+
+/// Un parametro del algoritmo cargado en un procesador.
+pub(crate) fn effect_param(fx: FxId, param: FxParam) -> String {
+    format!("/fx/{}/par/{:02}", fx.number(), param.number())
+}
+
+pub(crate) fn parse_effect_param(addr: &str) -> Option<(FxId, FxParam)> {
+    let (fx, param) = addr.strip_prefix("/fx/")?.split_once("/par/")?;
+    if param.len() != 2 {
+        return None;
+    }
+    let fx = FxId::new(fx.parse().ok()?).ok()?;
+    Some((fx, FxParam::new(param.parse().ok()?).ok()?))
 }
 
 /// Los envios 07..10 son a efectos ([`parse_fx_send`]) y aqui no se reconocen.
@@ -276,6 +290,18 @@ mod tests {
         assert_eq!(parse_fx_send("/ch/03/mix/06/level"), None);
         assert_eq!(parse_fx_send("/ch/03/mix/11/level"), None);
         assert_eq!(parse_fx_send("/rtn/1/mix/07/level"), None);
+    }
+
+    #[test]
+    fn effect_param_addresses_round_trip() {
+        let (Ok(fx), Ok(param)) = (FxId::new(3), FxParam::new(7)) else {
+            panic!("valid fx and param");
+        };
+        assert_eq!(effect_param(fx, param), "/fx/3/par/07");
+        assert_eq!(parse_effect_param("/fx/3/par/07"), Some((fx, param)));
+        assert_eq!(parse_effect_param("/fx/3/par/7"), None);
+        assert_eq!(parse_effect_param("/fx/3/par/65"), None);
+        assert_eq!(parse_effect_param("/fx/3/type"), None);
     }
 
     #[test]

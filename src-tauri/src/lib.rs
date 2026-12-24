@@ -59,6 +59,8 @@ pub fn run() {
             commands::set_fx_send_tap,
             commands::get_effects,
             commands::set_effect,
+            commands::get_effect_params,
+            commands::set_effect_param,
             commands::more_of_me,
             commands::set_links,
             commands::copy_mix,

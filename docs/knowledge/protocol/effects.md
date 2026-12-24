@@ -119,11 +119,22 @@ sus comentarios (algunos marcados "2x" son dobles: dos juegos independientes).
 - Mientras un algoritmo no este descrito, la vista puede mostrar sus
   parametros como deslizadores `0..1` sin nombre.
 
+## Parametros en la app (spec 037)
+
+Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
+parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
+unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
+`min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: Hall (0)
+y Stereo delay (10). El resto se ensena en crudo.
+
 ## Pendiente de verificar con la mesa
 
 - Que `/fx/N/type` devuelve un entero 0..60 y que coincide con esta tabla.
   La app (spec 036) lo lee y lo escribe asi.
-- Si cambiar el tipo reinicia los parametros a sus valores por defecto.
+- Si cambiar el tipo reinicia los parametros a sus valores por defecto, y si
+  la mesa contesta ya con los nuevos justo despues.
+- Los rangos de Hall y Stereo delay contra la pantalla de la mesa.
+- «Mood filter»: Maillot dice 8 parametros pero su lista de tipos tiene 14.
 - Direcciones exactas de envio a efectos desde cada canal (probablemente
   `/ch/NN/mix/07..10/level`) y de los retornos `/rtn/1..4/mix/...`.
 - Si todos los algoritmos caben en los 4 huecos o hay restricciones. La app

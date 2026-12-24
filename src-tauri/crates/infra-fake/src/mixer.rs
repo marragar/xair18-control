@@ -3,7 +3,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, Gain, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, Mute, Pan,
+    ParamValue, SendTap,
 };
 
 #[derive(Debug, Default)]
@@ -23,6 +24,7 @@ struct State {
     fx_send_levels: HashMap<(ChannelId, FxId), Fader>,
     fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
     effects: HashMap<FxId, EffectType>,
+    effect_params: HashMap<(FxId, FxParam), ParamValue>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -354,6 +356,8 @@ impl MixerPort for FakeMixer {
         let mut state = self.lock();
         state.ensure_online()?;
         state.effects.insert(fx, effect);
+        // Un algoritmo recien cargado empieza con sus valores por defecto.
+        state.effect_params.retain(|(of, _), _| *of != fx);
         Ok(())
     }
 
@@ -361,6 +365,25 @@ impl MixerPort for FakeMixer {
         let state = self.lock();
         state.ensure_online()?;
         Ok(state.effects.get(&fx).copied().unwrap_or_default())
+    }
+
+    async fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.effect_params.insert((fx, param), value);
+        Ok(())
+    }
+
+    async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let value = state.effect_params.get(&(fx, param)).copied();
+        Ok(value.unwrap_or(ParamValue::Level(0.5)))
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

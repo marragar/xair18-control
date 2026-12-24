@@ -6,13 +6,14 @@ import type {
   FxSendState,
   MixerEvent,
   MixerInfo,
+  ParamValue,
   Nudge,
   SendState,
 } from "../types";
 import { settings } from "./settings.svelte";
 
 /** Controles que se arrastran. */
-type Control = "fader" | "pan" | "send" | "fxsend";
+type Control = "fader" | "pan" | "send" | "fxsend" | "fxparam";
 
 const LOCKED = "Modo concierto: eso está bloqueado. Sal del modo para cambiarlo.";
 const NOTICE_MS = 3500;
@@ -32,6 +33,8 @@ class MixerStore {
   fxSends = $state<Record<string, FxSendState>>({});
   /** Algoritmo de cada procesador, por su numero (spec 036). */
   effects = $state<Record<number, number>>({});
+  /** Parametros leidos de cada procesador, por numero (spec 037). */
+  fxParams = $state<Record<number, Record<number, ParamValue>>>({});
 
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
@@ -65,6 +68,7 @@ class MixerStore {
     this.sends = {};
     this.fxSends = {};
     this.effects = {};
+    this.fxParams = {};
   }
 
   strip(id: string): ChannelState | undefined {
@@ -139,14 +143,40 @@ class MixerStore {
 
   async setEffect(fx: number, effect: number): Promise<void> {
     if (this.#locked()) return;
-    const before = this.effects[fx];
-    this.effects[fx] = effect;
     try {
+      // Se apunta cuando ya esta mandado: al verlo se piden sus parametros.
       await mixerClient.setEffect(fx, effect);
+      this.#loaded(fx, effect);
     } catch (e) {
-      this.effects[fx] = before;
       this.error = errorMessage(e);
     }
+  }
+
+  /** Los parametros del anterior no valen para el algoritmo nuevo. */
+  #loaded(fx: number, effect: number): void {
+    if (this.effects[fx] === effect) return;
+    delete this.fxParams[fx];
+    this.effects[fx] = effect;
+  }
+
+  async loadEffectParams(fx: number): Promise<void> {
+    const session = this.connected;
+    const effect = this.effects[fx];
+    try {
+      const params = await mixerClient.getEffectParams(fx);
+      if (this.connected !== session || this.effects[fx] !== effect) return;
+      this.fxParams[fx] = Object.fromEntries(params.map((p) => [p.param, p.value]));
+    } catch (e) {
+      this.error = errorMessage(e);
+    }
+  }
+
+  setEffectParam(fx: number, param: number, value: ParamValue): void {
+    if (this.#locked()) return;
+    const params = this.fxParams[fx];
+    if (!params) return;
+    params[param] = value;
+    void this.#latest(`fxparam:${fx}:${param}`, () => mixerClient.setEffectParam(fx, param, value));
   }
 
   async loadChannelSends(id: string): Promise<void> {
@@ -394,7 +424,14 @@ class MixerStore {
       return;
     }
     if (event.kind === "fxtype") {
-      this.effects[event.fx] = event.effect;
+      this.#loaded(event.fx, event.effect);
+      return;
+    }
+    if (event.kind === "fxparam") {
+      const params = this.fxParams[event.fx];
+      if (params && !this.#dragging.has(`fxparam:${event.fx}:${event.param}`)) {
+        params[event.param] = event.value;
+      }
       return;
     }
     if (event.kind === "fxsend") {

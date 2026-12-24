@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-24
+
+* **Efectos** (spec 037): la app lee y escribe `/fx/N/par/NN` (float 0..1 o entero) y describe Hall y Stereo delay con los rangos de Maillot. Sin probar con la mesa ([efectos](/protocol/effects.md)).
+
 ## 2026-12-23
 
 * **Efectos** (spec 036): la app lee y escribe `/fx/N/type` como entero 0..60 y muestra la tabla de algoritmos. Sin probar con la mesa ([efectos](/protocol/effects.md)).

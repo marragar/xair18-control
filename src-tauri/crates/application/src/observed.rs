@@ -8,8 +8,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, Gain, Mute, Pan, SendTap,
-    INPUT_CHANNELS,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, Mute, Pan,
+    ParamValue, SendTap, INPUT_CHANNELS,
 };
 
 use crate::{MixerEvent, MixerPort, PortError};
@@ -208,6 +208,20 @@ impl<M: MixerPort> MixerPort for Observed<M> {
 
     async fn get_effect_type(&self, fx: FxId) -> Result<EffectType, PortError> {
         self.inner.get_effect_type(fx).await
+    }
+
+    async fn set_effect_param(
+        &self,
+        fx: FxId,
+        param: FxParam,
+        value: ParamValue,
+    ) -> Result<(), PortError> {
+        let result = self.inner.set_effect_param(fx, param, value).await;
+        self.done(result, MixerEvent::FxParamChanged { fx, param, value })
+    }
+
+    async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
+        self.inner.get_effect_param(fx, param).await
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

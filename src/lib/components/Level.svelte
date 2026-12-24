@@ -10,6 +10,7 @@
     valueText,
     hue = "var(--ac)",
     disabled = false,
+    zero = 0.75,
     onchange,
     ondrag,
   }: {
@@ -20,12 +21,13 @@
     hue?: string;
     /** Se ve pero no se puede mover. */
     disabled?: boolean;
+    /** Adonde lleva el doble toque: 0 dB. `null` si el mando no tiene ese punto. */
+    zero?: number | null;
     onchange: (value: number) => void;
     /** true al agarrar, false al soltar. */
     ondrag: (dragging: boolean) => void;
   } = $props();
 
-  const ZERO_DB = 0.75;
   const THRESHOLD = 4;
   const DOUBLE_TAP_MS = 350;
 
@@ -64,10 +66,10 @@
     const tapped = !drag.moved && event.type === "pointerup";
     drag = null;
     ondrag(false);
-    if (!tapped || !settings.values.doubleTapZero) return;
+    if (!tapped || !settings.values.doubleTapZero || zero === null) return;
     if (event.timeStamp - lastTap < DOUBLE_TAP_MS) {
       lastTap = -DOUBLE_TAP_MS;
-      set(ZERO_DB);
+      set(zero);
     } else {
       lastTap = event.timeStamp;
     }
@@ -97,7 +99,7 @@
     aria-valuetext={valueText}
     oninput={(e) => set(e.currentTarget.valueAsNumber)}
     onkeydown={arrows}
-    ondblclick={() => !disabled && settings.values.doubleTapZero && set(ZERO_DB)}
+    ondblclick={() => !disabled && zero !== null && settings.values.doubleTapZero && set(zero)}
     onpointerdown={() => ondrag(true)}
     onpointerup={() => ondrag(false)}
     onpointercancel={() => ondrag(false)}
