@@ -68,8 +68,8 @@ class RemoteStore {
       if (!(e instanceof Denied)) {
         this.#lost();
       } else if (own !== null) {
-        // El codigo propio ya no vale (la app se ha reiniciado): con la
-        // invitacion, por si sigue valiendo.
+        // El codigo propio ya no vale (le han quitado el acceso o la app ha
+        // olvidado a todos): con la invitacion, por si sigue valiendo.
         keep(this.#key, null);
         await this.#join();
       } else {

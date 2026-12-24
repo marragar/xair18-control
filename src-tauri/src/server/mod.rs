@@ -4,6 +4,7 @@
 mod addresses;
 mod book;
 mod client;
+mod memory;
 #[cfg(test)]
 mod tests;
 

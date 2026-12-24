@@ -954,18 +954,23 @@ pub fn musician_rules(
         Some(db) => Fader::from_db(db).map_err(msg)?,
         None => Fader::MAX,
     };
-    state.book.set_rules(id, master, ceiling);
-    Ok(())
+    state.book.set_rules(id, master, ceiling)
 }
 
 #[tauri::command]
 pub fn musician_pause(state: State<'_, AppState>, id: u32, paused: bool) -> CmdResult<()> {
-    state.book.set_paused(id, paused).map_err(msg)
+    state.book.set_paused(id, paused)
 }
 
 #[tauri::command]
 pub fn musician_remove(state: State<'_, AppState>, id: u32) -> CmdResult<()> {
-    state.book.remove(id).map_err(msg)
+    state.book.remove(id)
+}
+
+/// Spec 160. Quita el acceso a todos y cambia las invitaciones.
+#[tauri::command]
+pub fn musician_forget_all(state: State<'_, AppState>) -> CmdResult<()> {
+    state.book.forget_all()
 }
 
 /// Spec 060. Sustituye todos los enlaces entre escuchas.

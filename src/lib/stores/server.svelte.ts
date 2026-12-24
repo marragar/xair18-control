@@ -76,6 +76,10 @@ class ServerStore {
     void this.#change(() => mixerClient.musicianRemove(device.id));
   }
 
+  forgetAll(): void {
+    void this.#change(() => mixerClient.musicianForgetAll());
+  }
+
   async #change(action: () => Promise<void>): Promise<void> {
     this.error = null;
     try {

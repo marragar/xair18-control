@@ -482,6 +482,10 @@ export const mixerClient = {
     return invoke("musician_remove", { id });
   },
 
+  musicianForgetAll(): Promise<void> {
+    return invoke("musician_forget_all");
+  },
+
   musicianOwn(bus: number, ids: string[]): Promise<void> {
     return invoke("musician_own", { bus, ids });
   },

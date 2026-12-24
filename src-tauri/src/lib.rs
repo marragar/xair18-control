@@ -35,6 +35,12 @@ pub fn run() {
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
+            // Spec 160: los musicos de otras veces. Sin carpeta de datos, se
+            // olvidan al cerrar.
+            if let Ok(folder) = app.path().app_data_dir() {
+                let book = &app.state::<AppState>().book;
+                book.remember_in(folder.join("musicos.json"));
+            }
             let handle = app.handle().clone();
             let mut changes = app.state::<AppState>().book.subscribe();
             tauri::async_runtime::spawn(async move {
@@ -129,6 +135,7 @@ pub fn run() {
             commands::musician_rules,
             commands::musician_pause,
             commands::musician_remove,
+            commands::musician_forget_all,
             commands::musician_own,
             commands::notice_seen,
             update::check_update,

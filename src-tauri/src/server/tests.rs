@@ -268,7 +268,7 @@ async fn the_technician_limits_pauses_and_removes() {
     let set = ask(&mut phone, "set_send_level", level(1.0)).await;
     assert_eq!(set["ok"]["level"], 0.75);
 
-    rig.book.set_rules(id, false, Fader::MAX);
+    rig.book.set_rules(id, false, Fader::MAX).unwrap();
     let changed = hear(&mut phone).await;
     assert_eq!(changed["hello"]["master"], false);
     assert_eq!(changed["hello"]["ceiling"], Value::Null);
