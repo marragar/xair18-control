@@ -1,0 +1,23 @@
+{
+  "type": 36,
+  "params": [
+    { "name": "Activo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de graves A", "kind": "list", "options": ["200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz"] },
+    { "name": "Refuerzo de graves A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de medios A", "kind": "list", "options": ["200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz", "1,5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz", "7 kHz"] },
+    { "name": "Refuerzo de medios A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de agudos A", "kind": "list", "options": ["1,5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz"] },
+    { "name": "Refuerzo de agudos A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Transformador A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Activo B", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de graves B", "kind": "list", "options": ["200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz"] },
+    { "name": "Refuerzo de graves B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de medios B", "kind": "list", "options": ["200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz", "1,5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz", "7 kHz"] },
+    { "name": "Refuerzo de medios B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Frecuencia de agudos B", "kind": "list", "options": ["1,5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz"] },
+    { "name": "Refuerzo de agudos B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Transformador B", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

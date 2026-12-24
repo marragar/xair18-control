@@ -1,0 +1,15 @@
+{
+  "type": 1,
+  "params": [
+    { "name": "Pre-delay", "kind": "linear", "min": 0, "max": 200, "unit": "ms" },
+    { "name": "Decay", "kind": "log", "min": 0.2, "max": 7.3, "unit": "s", "decimals": 2 },
+    { "name": "Tamaño", "kind": "linear", "min": 2, "max": 100 },
+    { "name": "Damping", "kind": "log", "min": 1000, "max": 20000, "unit": "Hz" },
+    { "name": "Difusión", "kind": "linear", "min": 1, "max": 30 },
+    { "name": "Nivel", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Modulación", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ganancia de cola", "kind": "linear", "min": 0, "max": 100 }
+  ]
+}

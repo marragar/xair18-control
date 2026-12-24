@@ -17,6 +17,9 @@ sources:
   - id: official
     resource: https://cdn-media.empowertribe.com/fa303061bf2f48a7b07eba14e1c82271/X%20AIR%20Remote%20Control%20Protocol.pdf
     title: X AIR Mixer Series Remote Control Protocol (fw 1.11)
+  - id: xair-scene
+    resource: https://github.com/pmaillot/X32-Behringer/blob/master/XAirSetScene.h
+    title: XAirSetScene.h, P.-G. Maillot y Ken Mitchell
 x-xair-hardware-verified: false
 ---
 
@@ -29,7 +32,7 @@ x-xair-hardware-verified: false
 - Fuente analogica del canal: `/ch/NN/config/insrc` (entero; por ejemplo
   In01..In16, Aux L/R u Off).
 - Fuente USB del canal: `/ch/NN/config/rtnsrc` (entero).
-- Segun el foro[^forum], el XR18 no deja asignar una fuente a los retornos de
+- La app lee y escribe `preamp/rtnsw` (spec 054). La escritura desde la app\n  esta **sin verificar**; `insrc` y `rtnsrc` no los cambia.\n- Segun el foro[^forum], el XR18 no deja asignar una fuente a los retornos de
   efectos.
 
 ## Salidas ("output matrix")
@@ -60,6 +63,32 @@ Responden a consulta (valores de la mesa de prueba):
 | `/config/chlink/1-2` | `0` (pares de canales enlazados) |
 | `/config/buslink/1-2` | `0` (pares de buses enlazados) |
 
+## Tablas de fuentes (de la comunidad)
+
+De `XAirSetScene.h`[^xair-scene]. Explican los valores leidos en la mesa: `26` en
+`aux/01/src` seria Bus 1 y `10` en `pos`, despues del fader.
+
+- `/routing/aux/NN/src`: 0..15 canales, 16-17 aux L/R, 18..25 FX 1..4 L/R, 26..31
+  buses 1..6, 32..35 envios a efectos, 36 L, 37 R, 38..55 USB 1..18.
+- `/routing/usb/NN/src`: lo mismo hasta 37.
+- `pos`: 0 AIN, 2 IN, 4 PREEQ, 6 POSTEQ, 8 PRE, 10 POST; los impares, lo mismo
+  contando el mute.
+
+De la misma herramienta: `/routing/p16/NN/src` usa la tabla de las aux, y la
+principal (`main/01`) y los auriculares (`main/02`) eligen entre `0` LR, `1`
+monitor y `2`..`10` los pares USB 1-2 a 17-18.
+
+La app lee y escribe `aux/NN/src` y `main/01` (spec 055) y `p16/NN/src` (spec
+056) y `usb/NN/src` (spec 057), sin probar la escritura. Para la principal usa la direccion que contesto en la mesa
+(`/routing/main/01`); `XAirSetScene` escribe `/routing/main/01/src`.
+
+## Enlaces estereo
+
+Entradas: `/config/chlink/1-2`, `3-4` ... `15-16`. Buses: `/config/buslink/1-2`,
+`3-4`, `5-6`. Entero 0/1. La app los lee y los escribe (spec 058) y vuelve a
+leer las tiras despues; la escritura y lo que la mesa copia al enlazar estan
+**sin verificar**.
+
 ## Pendiente de confirmar en la mesa
 
 - Tablas de fuentes de cada salida (que significa `26` en `aux/01/src`) y de
@@ -73,4 +102,5 @@ o en la app oficial y apuntar las direcciones que llegan.
 
 [^xair-api]: onyx-and-iris, `xair-api-python`.
 [^forum]: behringer.world.
+[^xair-scene]: P.-G. Maillot y K. Mitchell, `X32-Behringer`.
 [^official]: Music Group, *X AIR Mixer Series Remote Control Protocol* (fw 1.11).

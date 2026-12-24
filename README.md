@@ -17,6 +17,27 @@ Primera version escrita sin compilar todavia:
 
 Nada esta verificado todavia contra hardware real.
 
+## Descargar
+
+Los instaladores de cada version estan en
+[Releases](https://github.com/marragar/xair18-control/releases). Como publicar
+una: [docs/publicar-version.md](docs/publicar-version.md).
+
+## Musicos desde el movil
+
+En «Músicos» se sirven las escuchas: cada uno escanea un QR y ajusta la suya en
+el navegador. El movil habla con el ordenador, y el ordenador con la mesa, asi
+que los dos tienen que verse por la red.
+
+La app recuerda entre sesiones a los musicos, sus permisos y los codigos QR: al
+abrirla basta con volver a servir las escuchas. Para que los moviles la
+encuentren, el ordenador tiene que seguir teniendo la misma IP (reservala en el
+router). Con «Olvidar a todos» se empieza de cero.
+
+Esa conexion **no va cifrada** ([ADR 0010](docs/adr/0010-moviles-sin-cifrar.md)):
+usa una wifi propia, con clave que solo tenga el grupo (WPA3 si el router lo
+permite), nunca abierta ni compartida con el publico.
+
 ## Estructura
 
 - `src/` frontend Svelte 5 (cliente Tauri, stores y componentes)

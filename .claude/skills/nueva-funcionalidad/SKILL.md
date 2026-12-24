@@ -15,7 +15,7 @@ con columna `Por especificar`, `Lista`, `En curso`, `En revisión` o `Hecho`.
 ## 1. Elegir la issue
 
 ```sh
-git pull --rebase
+git switch develop && git pull --rebase
 gh issue list --label feature --state open --search "no:assignee" --json number,title,labels
 ```
 
@@ -61,7 +61,7 @@ Todo en verde antes de seguir.
 
 ```sh
 git push -u origin NNN-nombre-corto
-gh pr create --title "<titulo>" --body-file <cuerpo.md>   # cuerpo a partir de .github/pull_request_template.md
+gh pr create --base develop --title "<titulo>" --body-file <cuerpo.md>   # cuerpo a partir de .github/pull_request_template.md
 ```
 
 - Cuerpo con `Closes #N`, la ruta de la spec y las comprobaciones marcadas.

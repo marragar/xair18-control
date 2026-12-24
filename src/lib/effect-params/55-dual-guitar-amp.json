@@ -1,0 +1,23 @@
+{
+  "type": 55,
+  "params": [
+    { "name": "Preamp A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Buzz A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Punch A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Crunch A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Drive A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Graves A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Agudos A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Nivel A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Caja A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Preamp B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Buzz B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Punch B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Crunch B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Drive B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Graves B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Agudos B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Nivel B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Caja B", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

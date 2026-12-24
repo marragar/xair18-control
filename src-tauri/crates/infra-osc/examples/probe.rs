@@ -60,6 +60,7 @@ async fn main() {
                 Ok(MixerEvent::MuteChanged { channel, mute }) => {
                     println!("EVENTO {channel} muted {}", mute.is_muted());
                 }
+                Ok(other) => println!("EVENTO {other:?}"),
                 Err(e) => println!("EVENTO error {e}"),
             }
         }

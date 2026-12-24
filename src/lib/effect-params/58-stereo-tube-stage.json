@@ -1,0 +1,15 @@
+{
+  "type": 58,
+  "params": [
+    { "name": "Drive", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Armónicos pares", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Armónicos impares", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Ganancia", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Low-cut", "kind": "log", "min": 20, "max": 200, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 4000, "max": 20000, "unit": "Hz" },
+    { "name": "Ganancia de graves", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de graves", "kind": "log", "min": 50, "max": 400, "unit": "Hz" },
+    { "name": "Ganancia de agudos", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de agudos", "kind": "log", "min": 1000, "max": 10000, "unit": "Hz" }
+  ]
+}

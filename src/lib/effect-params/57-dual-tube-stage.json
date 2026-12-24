@@ -1,0 +1,25 @@
+{
+  "type": 57,
+  "params": [
+    { "name": "Drive A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Armónicos pares A", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Armónicos impares A", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Ganancia A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Low-cut A", "kind": "log", "min": 20, "max": 200, "unit": "Hz" },
+    { "name": "High-cut A", "kind": "log", "min": 4000, "max": 20000, "unit": "Hz" },
+    { "name": "Ganancia de graves A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de graves A", "kind": "log", "min": 50, "max": 400, "unit": "Hz" },
+    { "name": "Ganancia de agudos A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de agudos A", "kind": "log", "min": 1000, "max": 10000, "unit": "Hz" },
+    { "name": "Drive B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Armónicos pares B", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Armónicos impares B", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Ganancia B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Low-cut B", "kind": "log", "min": 20, "max": 200, "unit": "Hz" },
+    { "name": "High-cut B", "kind": "log", "min": 4000, "max": 20000, "unit": "Hz" },
+    { "name": "Ganancia de graves B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de graves B", "kind": "log", "min": 50, "max": 400, "unit": "Hz" },
+    { "name": "Ganancia de agudos B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Frecuencia de agudos B", "kind": "log", "min": 1000, "max": 10000, "unit": "Hz" }
+  ]
+}

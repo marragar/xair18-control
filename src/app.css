@@ -1,4 +1,5 @@
-/* Colores y controles comunes de la maqueta (spec 067). Tema Noche. */
+/* Colores y controles comunes de la maqueta (spec 067). Por defecto, tema
+   Noche; los demas temas y colores de seleccion, al final (spec 070). */
 :root {
   --bg: #0c0f0d;
   --p: #141916;
@@ -13,9 +14,23 @@
   --cap: #dfe6e1;
   --ok: #4fc27d;
   --am: #f0bf3a;
+  --am-ink: #171200;
   --ro: #c9323a;
   --ro-hover: #b1262e;
   --on-ro: #fff;
+  /* Colores de tira de la mesa (spec 012). */
+  --ch0: #8b958e;
+  --ch1: #e5575c;
+  --ch2: #58b878;
+  --ch3: #e3c34a;
+  --ch4: #5b8def;
+  --ch5: #c678c9;
+  --ch6: #4fb9c4;
+  --ch7: #d9dfda;
+  --ch-ink: #0b0f0c;
+  /* Fondo de la cabecera de los colores invertidos. */
+  --ch-inv-bg: var(--p2);
+  --strip-w: 68px;
 
   --font: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -109,6 +124,10 @@ button.danger:hover:not(:disabled) {
   border-radius: 7px;
 }
 
+.field:disabled {
+  opacity: 0.45;
+}
+
 .card {
   background: var(--p);
   border-radius: 10px;
@@ -137,12 +156,37 @@ button.danger:hover:not(:disabled) {
   font-weight: 600;
 }
 
-/* En el movil, como en la maqueta, los controles miden 44 px. */
-@media (max-width: 699.98px) {
+/* En el movil, como en la maqueta, y siempre que se use el dedo, los controles
+   miden 44 px (specs 067 y 053). */
+@media (max-width: 699.98px), (pointer: coarse) {
   button,
   .field,
   .segmented button {
     min-height: 44px;
+  }
+
+  button {
+    min-width: 44px;
+  }
+}
+
+/* Con el dedo, mantener pulsado no selecciona ni abre menus, y dos toques
+   seguidos no amplian (spec 053). */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  button {
+    touch-action: manipulation;
   }
 }
 
@@ -154,4 +198,62 @@ button.danger:hover:not(:disabled) {
 .muted-text {
   color: var(--mu);
   font-size: 14px;
+}
+
+/* Temas y color de seleccion de la maqueta (spec 070). */
+:root[data-theme="escenario"] {
+  --bg: #000;
+  --p: #0a0a0a;
+  --p2: #171717;
+  --p3: #2b2b2b;
+  --ln: #333;
+  --tx: #fff;
+  --mu: #b8b8b8;
+  --pz: #000;
+  --cap: #fff;
+}
+
+:root[data-theme="dia"] {
+  --bg: #dfe4e0;
+  --p: #f7f9f7;
+  --p2: #e6ebe7;
+  --p3: #cfd7d1;
+  --ln: #bcc6bf;
+  --tx: #101512;
+  --mu: #4c5850;
+  --pz: #c4cdc7;
+  --cap: #1b231e;
+  --ok: #23844c;
+  --ch-inv-bg: #1b231e;
+  color-scheme: light;
+}
+
+:root[data-accent="azul"] {
+  --ac: #74b2f5;
+}
+
+:root[data-accent="naranja"] {
+  --ac: #ff9d42;
+}
+
+:root[data-strip-width="estrecho"] {
+  --strip-w: 58px;
+}
+
+:root[data-strip-width="ancho"] {
+  --strip-w: 104px;
+}
+
+@media (max-width: 699.98px) {
+  :root {
+    --strip-w: 78px;
+  }
+
+  :root[data-strip-width="estrecho"] {
+    --strip-w: 64px;
+  }
+
+  :root[data-strip-width="ancho"] {
+    --strip-w: 104px;
+  }
 }

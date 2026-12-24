@@ -1,7 +1,7 @@
 {
   "name": "xair-control",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@tauri-apps/api": "^2.0.0"
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-notification": "~2.8"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",

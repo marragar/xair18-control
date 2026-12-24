@@ -1,0 +1,14 @@
+{
+  "type": 56,
+  "params": [
+    { "name": "Preamp", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Buzz", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Punch", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Crunch", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Drive", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Graves", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Agudos", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Nivel", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Caja", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

@@ -57,7 +57,7 @@ x-xair-hardware-verified: false
 | 14 | FLNG | Stereo flanger | 12 |
 | 15 | PHAS | Stereo phaser | 12 |
 | 16 | DIMC | Dimensional chorus | 7 |
-| 17 | FILT | Mood filter | 8 |
+| 17 | FILT | Mood filter | 14 |
 | 18 | ROTA | Rotary speaker | 8 |
 | 19 | PAN | Tremolo / panner | 9 |
 | 20 | SUB | Sub octaver | 10 |
@@ -118,14 +118,47 @@ sus comentarios (algunos marcados "2x" son dobles: dos juegos independientes).
   delay, Chorus) y se amplia la tabla poco a poco, sin tocar codigo.
 - Mientras un algoritmo no este descrito, la vista puede mostrar sus
   parametros como deslizadores `0..1` sin nombre.
+- Hecho: los 61 estan descritos (ver abajo), sin comprobar con la mesa.
+
+## Parametros en la app (spec 037)
+
+Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
+parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
+unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
+`min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: las
+los 61 algoritmos (specs 037 a 042). Si lo que manda la mesa no cuadra con la
+descripcion (un entero donde se espera un recorrido), ese parametro se ensena en
+crudo.
+
+En el combinator, los nombres de la medicion llegan de dos formas (GR/SBC/PEAK y
+GRA/GRB/PEAKA); la app usa la primera.
+
+En los GEQ y TruEQ la fuente solo dice que hay 32 valores de -15 a 15 dB por
+juego: la app supone 31 tercios de octava (20 Hz a 20 kHz) y un nivel general en
+el 32. En el EQ de programa, Maillot escribe «0» como primera frecuencia de
+graves; la app pone 20 Hz.
+
+En «3-tap delay» Maillot comenta «dry» en el primer parametro pero lo convierte
+como un tiempo de 1..3000 ms; la app lo trata como tiempo. En «Modulation delay»
+el tipo de reverb aparece como AMB/CLUB/HALL y como AMB/SML/LRG.
+
+En «Vintage reverb» (modulacion) y «Vintage room» (tamano, primeras reflexiones
+y reflexiones izquierda y derecha) los comentarios de Maillot dan un rango y su
+codigo otro (por ejemplo 0..10 y 0..100). La app sigue el codigo.
 
 ## Pendiente de verificar con la mesa
 
 - Que `/fx/N/type` devuelve un entero 0..60 y que coincide con esta tabla.
-- Si cambiar el tipo reinicia los parametros a sus valores por defecto.
+  La app (spec 036) lo lee y lo escribe asi.
+- Si cambiar el tipo reinicia los parametros a sus valores por defecto, y si
+  la mesa contesta ya con los nuevos justo despues.
+- Los rangos de Hall y Stereo delay contra la pantalla de la mesa.
+- «Mood filter»: el comentario de Maillot dice 8 parametros, pero su codigo
+  (`XFILT`, en `XAir_fxparse.c`) escribe 14. La app usa 14.
 - Direcciones exactas de envio a efectos desde cada canal (probablemente
   `/ch/NN/mix/07..10/level`) y de los retornos `/rtn/1..4/mix/...`.
-- Si todos los algoritmos caben en los 4 huecos o hay restricciones.
+- Si todos los algoritmos caben en los 4 huecos o hay restricciones. La app
+  ofrece todos en cualquiera.
 
 [^maillot]: Patrick-Gilles Maillot, `XAir_fxparse1.c`.
 [^xair-api]: onyx-and-iris, `xair-api-python`.

@@ -1,0 +1,164 @@
+# Instaladores de cada plataforma (spec 131). Como publicar una version:
+# docs/publicar-version.md.
+#
+# - Al subir un tag vX.Y.Z que este en main: pasa los tests, compila y deja una
+#   release en borrador con los instaladores.
+# - En un PR que toque el empaquetado, o lanzado a mano: solo compila y guarda
+#   los instaladores como artefactos del workflow.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - src-tauri/tauri.conf.json
+      - src-tauri/tauri.release.conf.json
+      - src-tauri/Info.plist
+      - src-tauri/icons/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  check-tag:
+    name: Comprobar el tag
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: El tag esta en main y coincide con la version
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME no esta en main"; exit 1; }
+          version="v$(jq -r .version package.json)"
+          [ "$version" = "$GITHUB_REF_NAME" ] \
+            || { echo "::error::el tag es $GITHUB_REF_NAME y package.json dice $version"; exit 1; }
+
+  tests:
+    name: Tests
+    needs: check-tag
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    name: Release en borrador
+    needs: tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Repetir el workflow reutiliza el borrador; nunca toca una publicada.
+          if ! state=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft); then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "xair-control $GITHUB_REF_NAME" --generate-notes
+          elif [ "$state" != "true" ]; then
+            echo "::error::la release $GITHUB_REF_NAME ya esta publicada"
+            exit 1
+          fi
+          echo "id=$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: draft
+    # En un tag hace falta el borrador; en el resto `draft` se salta.
+    if: ${{ !cancelled() && !failure() }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            targets: ""
+            args: ""
+          - name: Linux
+            # La version mas antigua: el binario vale en mas distribuciones.
+            os: ubuntu-22.04
+            targets: ""
+            args: ""
+          - name: macOS
+            os: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            args: --target universal-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Librerias de Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev build-essential patchelf xdg-utils
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Rust
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          rustup toolchain install stable --profile minimal
+          for target in ${{ matrix.targets }}; do rustup target add "$target"; done
+      # Spec 132: firmar lo necesario para que las apps instaladas se actualicen.
+      - name: Firma de actualizaciones
+        id: signing
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)" ]; then
+            echo "::warning::sin clave publica: esta version no buscara actualizaciones"
+          elif [ -z "$KEY" ]; then
+            echo "::error::falta el secreto TAURI_SIGNING_PRIVATE_KEY"
+            exit 1
+          else
+            echo "config=--config src-tauri/tauri.release.conf.json" >> "$GITHUB_OUTPUT"
+          fi
+      # Fijada a un commit (v1): este paso recibe el token y la clave de firma.
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.signing.outputs.config && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.signing.outputs.config && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        with:
+          releaseId: ${{ needs.draft.outputs.id }}
+          tagName: ${{ needs.draft.outputs.id && github.ref_name || '' }}
+          args: ${{ matrix.args }} ${{ steps.signing.outputs.config }}
+          updaterJsonPreferNsis: true
+          uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}
+
+  check-updater:
+    name: Comprobar latest.json
+    needs: [draft, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # una release en borrador solo la ve quien puede escribir
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estan todas las plataformas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)" ] || exit 0
+          gh release download "$GITHUB_REF_NAME" --pattern latest.json
+          jq -e '.platforms as $p
+            | ["windows-x86_64", "linux-x86_64", "darwin-x86_64", "darwin-aarch64"]
+            | all($p[.] != null)' latest.json

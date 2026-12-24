@@ -32,7 +32,7 @@ Cada datagrama UDP lleva un paquete OSC: un mensaje o un bundle.
    - `i` int32
    - `f` float32 IEEE 754
    - `s` string (con `\0` y relleno a 4)
-   - `b` blob (usado por medidores; aun no soportado)
+   - `b` blob (los [medidores](/protocol/meters.md))
 
 Ejemplo, fader del canal 1 a 0.75: direccion `/ch/01/mix/fader`, tags `,f`,
 argumento `0x3F400000`.
@@ -69,3 +69,12 @@ Relacionado: [Descubrimiento](/protocol/discovery.md),
   pausa solo obtuvieron respuesta a la ultima. Con 30 ms entre consultas
   respondieron todas. Al leer el estado inicial de muchos parametros hay que
   espaciar las peticiones o limitar las que estan en vuelo.
+- **Escrituras** seguidas: sin perdidas en una prueba corta (abajo). La app las
+  separa 10 ms (`WRITE_GAP` en `infra-osc`) y, tras un preset, relee y repite lo
+  que falte.
+
+## Rafagas de escritura (2026-12-24)
+
+Por la wifi de la mesa, con un solo canal: cuatro rafagas de 49 valores con la pausa de
+10 ms (0,54 s cada una) y otras de 28 valores con 0, 2, 5 y 10 ms, sin ninguna perdida.
+La pausa de 10 ms se mantiene por prudencia: la prueba es corta y con buena senal.

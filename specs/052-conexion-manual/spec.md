@@ -2,7 +2,7 @@
 
 - Issue: [#52](https://github.com/marragar/xair18-control/issues/52)
 - Epica: [#9](https://github.com/marragar/xair18-control/issues/9)
-- Estado: aprobada
+- Estado: implementada
 - Autor: claude-code/sonnet-5.6
 - Fecha: 2026-12-23
 - Maqueta: [xair-control](https://claude.ai/artifact/1URnZ2hoZLaDJJiHNnwx7D#page-dcb81aee8d83) (Conectar, ordenador y movil)

@@ -17,6 +17,8 @@ en `specs/`, en `docs/knowledge/` o en `docs/adr/`, nunca solo en el chat.
   - `crates/infra-fake` adaptador en memoria para tests y desarrollo sin mesa
   - `src/` + `tauri.conf.json` app Tauri: raiz de composicion (`state.rs`),
     comandos finos (`commands.rs`) y DTOs serde (`dto.rs`)
+  - `src/server/` servidor de musicos (HTTP + WebSocket), otro adaptador de
+    entrada; `src/hub.rs` reparte los cambios a la ventana y a los moviles
 - `src/` frontend Svelte 5: `lib/mixer-client.ts` (unico sitio con `invoke`/`listen`),
   `lib/stores/*.svelte.ts` (estado con runes), `lib/components/`
 - `specs/` especificaciones SDD; `specs/_template/` para nuevas
@@ -53,12 +55,20 @@ Repo: <https://github.com/marragar/xair18-control>. Usar `gh` para issues y PRs.
   `specs/007-nombre/`. Evita que dos personas usen el mismo numero.
 - **Ningun cambio sin spec.** Antes de codificar: issue -> `specs/NNN-nombre/`
   (`spec.md`, `plan.md`, `tasks.md`) desde `_template`, con el enlace a la issue.
-- Antes de empezar: `git pull --rebase`, asignarse la issue
+- Antes de empezar: `git switch develop && git pull --rebase`, asignarse la issue
   (`gh issue edit N --add-assignee @me`) y crear la rama `NNN-nombre`.
 - Marcar tareas en `tasks.md` al completarlas, en el mismo commit que el codigo.
 - PR con `Closes #N` (plantilla en `.github/`). Al fusionarlo la issue se cierra
-  y la epica avanza. No hacer push directo a `master` salvo cambios triviales
+  y la epica avanza. No hacer push directo a `develop` salvo cambios triviales
   de documentacion.
+- **Ramas**: `develop` es la rama de trabajo; de ella salen las ramas `NNN-nombre`
+  y a ella van sus PR. Antes de fusionar en `develop`, pasar todos los tests **en
+  local** (lista en la plantilla de PR): GitHub no los pasa ahi.
+- `main` es la version estable: solo se actualiza con un PR de `develop` a `main`,
+  donde la CI (`.github/workflows/ci.yml`) pasa todos los tests y tiene que estar
+  en verde.
+- **Versiones publicadas**: tag `vX.Y.Z` sobre `main`; pasos en
+  `docs/publicar-version.md`.
 - Tablero: <https://github.com/users/marragar/projects/1>. Columnas *Por especificar*
   (issue sin spec) -> *Lista* (spec escrita) -> *En curso* -> *En revision* (PR)
   -> *Hecho*. Mover la tarjeta al cambiar de fase

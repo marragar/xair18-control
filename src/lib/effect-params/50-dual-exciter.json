@@ -1,0 +1,19 @@
+{
+  "type": 50,
+  "params": [
+    { "name": "Frecuencia A", "kind": "log", "min": 1000, "max": 10000, "unit": "Hz" },
+    { "name": "Pico A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Zero fill A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Timbre A", "kind": "linear", "min": -50, "max": 50 },
+    { "name": "Armónicos A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Mezcla A", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Solo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Frecuencia B", "kind": "log", "min": 1000, "max": 10000, "unit": "Hz" },
+    { "name": "Pico B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Zero fill B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Timbre B", "kind": "linear", "min": -50, "max": 50 },
+    { "name": "Armónicos B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Mezcla B", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Solo B", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}
