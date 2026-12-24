@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS pregunta antes de dejar hablar con la red local (la mesa y los moviles). -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>xair-control busca el mezclador en la red local y deja que se conecten los móviles de los músicos.</string>
+</dict>
+</plist>

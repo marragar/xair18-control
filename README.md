@@ -17,6 +17,12 @@ Primera version escrita sin compilar todavia:
 
 Nada esta verificado todavia contra hardware real.
 
+## Descargar
+
+Los instaladores de cada version estan en
+[Releases](https://github.com/marragar/xair18-control/releases). Como publicar
+una: [docs/publicar-version.md](docs/publicar-version.md).
+
 ## Estructura
 
 - `src/` frontend Svelte 5 (cliente Tauri, stores y componentes)
