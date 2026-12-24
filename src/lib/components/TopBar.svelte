@@ -5,9 +5,9 @@
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { scenes } from "../stores/scenes.svelte";
-  import { PROBLEMS } from "../notices";
-  import { server } from "../stores/server.svelte";
+  import { alerts } from "../stores/alerts.svelte";
   import { settings } from "../stores/settings.svelte";
+  import AlertBell from "./AlertBell.svelte";
   import ConcertToggle from "./ConcertToggle.svelte";
 
   let { title }: { title: string } = $props();
@@ -16,22 +16,13 @@
   // En el movil no cabe en todas las pantallas: esta en la mezcla, y en las
   // demas solo si ya se esta en concierto, para poder salir.
   const concert = $derived(!narrow.current || nav.section === "mix" || settings.values.concert);
-
-  const notices = $derived(server.info?.notices ?? []);
-  // Con uno solo se lee que pasa sin abrir nada.
-  const notice = $derived.by(() => {
-    if (notices.length !== 1) return `${notices.length} avisos`;
-    const [{ bus, kind }] = notices;
-    const who = mixer.strip(`bus${bus}`)?.name || `Bus ${bus}`;
-    return `${who}: ${PROBLEMS[kind].toLowerCase()}`;
-  });
 </script>
 
 <header>
   <h1>{title}</h1>
   <button class="mixer" title="Abrir la conexión" onclick={() => nav.openConnection()}>
-    <span class="dot" aria-hidden="true"></span>
-    <span class="name">{mixer.connected?.name}, conectada</span>
+    <span class={["dot", { lost: alerts.lost }]} aria-hidden="true"></span>
+    <span class="name">{mixer.connected?.name}, {alerts.lost ? "no responde" : "conectada"}</span>
   </button>
   {#if scenes.current}
     <button class="scene" title="Abrir las escenas" onclick={() => nav.go("scenes")}>
@@ -61,9 +52,7 @@
       {feedback.howls.length ? "Posible acople" : "Acoples"}: {sourceName(feedback.channel)}
     </button>
   {/if}
-  {#if notices.length}
-    <button class="notice" onclick={() => nav.go("musicians")}>{notice}</button>
-  {/if}
+  <AlertBell />
   {#if mixer.solos > 0}
     <button class="solos" onclick={() => mixer.clearSolos()}>Quitar solos ({mixer.solos})</button>
   {/if}
@@ -116,6 +105,9 @@
     height: 12px;
     border-radius: 50%;
     background: var(--ok);
+  }
+  .dot.lost {
+    background: var(--am);
   }
   .name {
     overflow: hidden;
@@ -174,12 +166,5 @@
     min-width: 0;
     color: var(--am);
     font-size: 14px;
-  }
-  /* En el movil el aviso ocupa su propia linea. */
-  @media (max-width: 699.98px) {
-    .notice {
-      order: 1;
-      flex-basis: 100%;
-    }
   }
 </style>

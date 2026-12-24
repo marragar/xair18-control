@@ -4,6 +4,7 @@
 
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { sendNotification } from "@tauri-apps/plugin-notification";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
   GainAdvice,
@@ -225,6 +226,15 @@ export const mixerClient = {
     return invoke("watch_meters", { blocks });
   },
 
+  /** Spec 102: notificacion del sistema, sin sonido. */
+  notifySystem(title: string, body: string): void {
+    if (remote) return;
+    try {
+      sendNotification({ title, body });
+    } catch {
+      // Sin notificaciones, el aviso sigue en la campana.
+    }
+  },
   onMeters(handler: (meters: Meters) => void): Promise<UnlistenFn> {
     // El movil de un musico no los recibe.
     if (remote) return Promise.resolve(() => {});

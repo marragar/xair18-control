@@ -11,6 +11,19 @@ const OPEN_DB = -40;
 
 export type WarningKind = "clip" | "silent" | "muted";
 
+/** Cuanto se baja la ganancia o se corta de una vez. */
+export const STEP_DB = 3;
+
+export const WARNINGS = {
+  clip: {
+    title: "roza el máximo",
+    hint: `Baja ${STEP_DB} dB de ganancia`,
+    noGain: "No tiene ganancia: baja la señal donde se genera",
+  },
+  silent: { title: "casi no da señal", hint: "Mira el cable o el micro. El fader está abierto" },
+  muted: { title: "suena, pero está en mute", hint: "Puede que se te haya olvidado abrirlo" },
+} as const;
+
 export interface Listened {
   /** El pico mas alto de los ultimos segundos. */
   peak: number;

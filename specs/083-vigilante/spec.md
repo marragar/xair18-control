@@ -29,7 +29,7 @@ por olvido.
 ### Excluido
 
 - Avisar con la pantalla cerrada, por el sistema o vibrando: la maqueta lo pone
-  en Ajustes.
+  en Ajustes (ver [102](../102-avisos-automaticos/spec.md)).
 - Buses, retornos y principal.
 
 ## Requisitos funcionales
