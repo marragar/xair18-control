@@ -25,4 +25,4 @@ pub use mixer::MixerInfo;
 pub use mute::Mute;
 pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
 pub use pan::Pan;
-pub use send::{BusId, FxId, SendTap};
+pub use send::{BusId, FxId, InsertSlot, SendTap};

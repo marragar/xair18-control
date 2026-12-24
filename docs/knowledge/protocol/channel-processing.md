@@ -38,10 +38,18 @@ aplica una escala por parametro, lineal (`min + (max-min)*v`) o logaritmica
 | Gate | `gate/on`, `mode` (gate, exp2, exp3, exp4, duck), `thr` (-80..0 dB), `range` (3..60), `attack` (0..120), `hold` (log 0.02..2000), `release` (log 5..4000), `keysrc`, `filter/on`, `filter/type`, `filter/f` (log 20..20000 Hz) | |
 | Compresor | `dyn/on`, `mode` (comp, exp), `det` (peak, rms), `env` (lin, log), `thr` (-60..0 dB), `ratio` (indice de 1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100), `knee` (0..5), `mgain` (0..24 dB), `attack`, `hold`, `release`, `mix` (0..100 %), `keysrc`, `auto`, `filter/...` | |
 | EQ | `eq/on`, `eq/mode` (peq, geq, teq), bandas `eq/1..4/` con `type`, `f` (log 20..20000 Hz), `g` (-15..+15 dB), `q` (log 0.3..10) | 4 bandas |
-| Insert | `insert/on`, `insert/sel` | |
+| Insert | `insert/on` (0/1), `insert/sel` (entero) | ver [Insert](#insert) |
 | Mezcla | `mix/on`, `mix/fader`, `mix/lr` (asignado a LR) | ver [canales](/protocol/channel-addresses.md) |
 | Grupos | `grp/dca`, `grp/mute` | entero |
 | Automix | `automix/group`, `automix/weight` (-12..+12 dB) | |
+
+## Insert
+
+Canales y buses insertan un lado de un procesador: `sel` 0..8 = `OFF, FX1A,
+FX1B, FX2A, FX2B, FX3A, FX3B, FX4A, FX4B`. El master inserta uno entero:
+`/lr/insert/sel` 0..4 = `OFF, FX1..FX4`. Listas de `XAirSetScene.h` de
+P.-G. Maillot; **sin verificar**, y que los buses usen lados A/B es una
+suposicion. La app lo lee y lo escribe asi (spec 029).
 
 ## Diferencias por tipo de tira
 

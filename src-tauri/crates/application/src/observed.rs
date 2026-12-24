@@ -8,8 +8,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, Mute, Pan,
-    ParamValue, SendTap, INPUT_CHANNELS,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, Mute, Pan, ParamValue, SendTap, INPUT_CHANNELS,
 };
 
 use crate::{MixerEvent, MixerPort, PortError};
@@ -222,6 +222,24 @@ impl<M: MixerPort> MixerPort for Observed<M> {
 
     async fn get_effect_param(&self, fx: FxId, param: FxParam) -> Result<ParamValue, PortError> {
         self.inner.get_effect_param(fx, param).await
+    }
+
+    async fn set_insert_slot(&self, channel: ChannelId, slot: InsertSlot) -> Result<(), PortError> {
+        let result = self.inner.set_insert_slot(channel, slot).await;
+        self.done(result, MixerEvent::InsertSlotChanged { channel, slot })
+    }
+
+    async fn get_insert_slot(&self, channel: ChannelId) -> Result<InsertSlot, PortError> {
+        self.inner.get_insert_slot(channel).await
+    }
+
+    async fn set_insert_on(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let result = self.inner.set_insert_on(channel, on).await;
+        self.done(result, MixerEvent::InsertOnChanged { channel, on })
+    }
+
+    async fn get_insert_on(&self, channel: ChannelId) -> Result<bool, PortError> {
+        self.inner.get_insert_on(channel).await
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

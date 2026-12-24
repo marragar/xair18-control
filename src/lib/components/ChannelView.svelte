@@ -9,6 +9,7 @@
   import { BLOCK_TITLES, defaultName, stripBlocks, stripLabel, stripTitle } from "../strips";
   import type { BlockId } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
+  import InsertCard from "./InsertCard.svelte";
   import PreampCard from "./PreampCard.svelte";
   import SendsCard from "./SendsCard.svelte";
 
@@ -32,6 +33,8 @@
 {#snippet card(id: BlockId)}
   {#if id === "preamp"}
     <PreampCard {channel} />
+  {:else if id === "insert"}
+    <InsertCard {channel} />
   {:else if id === "sends"}
     <SendsCard {channel} />
   {:else}

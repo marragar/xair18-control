@@ -125,6 +125,17 @@ impl ChannelId {
         matches!(self.0, ChannelKind::Input(_) | ChannelKind::AuxReturn)
     }
 
+    /// Cuantos huecos de efecto se le pueden insertar (spec 029): un lado de
+    /// un procesador en canales y buses, uno entero en el master. Aux in y
+    /// retornos no tienen insert.
+    pub const fn insert_slots(self) -> u8 {
+        match self.0 {
+            ChannelKind::Input(_) | ChannelKind::Bus(_) => 2 * FX_RETURNS,
+            ChannelKind::Main => FX_RETURNS,
+            ChannelKind::AuxReturn | ChannelKind::FxReturn(_) => 0,
+        }
+    }
+
     /// Si la app ofrece solo en esta tira (spec 014). De momento las entradas:
     /// es lo unico cuya numeracion en la mesa esta comprobada.
     pub const fn has_solo(self) -> bool {

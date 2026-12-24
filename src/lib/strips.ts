@@ -73,7 +73,7 @@ export function linkedPair(id: string): string {
   return `${odd}-${odd + 1}`;
 }
 
-export type BlockId = "general" | "preamp" | "gate" | "eq" | "comp" | "sends";
+export type BlockId = "general" | "preamp" | "gate" | "eq" | "comp" | "insert" | "sends";
 
 export const BLOCK_TITLES: Record<BlockId, string> = {
   general: "General",
@@ -81,14 +81,15 @@ export const BLOCK_TITLES: Record<BlockId, string> = {
   gate: "Gate",
   eq: "EQ",
   comp: "Comp",
+  insert: "Insert",
   sends: "Envíos",
 };
 
 /** Los bloques que tiene cada tipo de tira, sin contar "General" (spec 021). */
 export function stripBlocks(id: string): BlockId[] {
-  if (id.startsWith("ch")) return ["preamp", "gate", "eq", "comp", "sends"];
+  if (id.startsWith("ch")) return ["preamp", "gate", "eq", "comp", "insert", "sends"];
   if (id === "aux" || id.startsWith("fx")) return ["eq", "sends"];
-  return ["eq", "comp"];
+  return ["eq", "comp", "insert"];
 }
 
 export const BUS_NUMBERS = [1, 2, 3, 4, 5, 6];
@@ -111,6 +112,18 @@ export type SendTarget = { kind: "bus" | "fx"; n: number };
 /** "B2" o "FX1". */
 export function targetLabel(target: SendTarget): string {
   return `${target.kind === "bus" ? "B" : "FX"}${target.n}`;
+}
+
+/**
+ * Los huecos de insert de una tira, sin contar "ninguno" (spec 029): el master
+ * usa un procesador entero; canales y buses, uno de sus dos lados.
+ */
+export function insertSlots(id: string): { slot: number; fx: number; side: "" | "A" | "B" }[] {
+  if (id === "lr") return FX_NUMBERS.map((fx) => ({ slot: fx, fx, side: "" }));
+  return FX_NUMBERS.flatMap((fx) => [
+    { slot: 2 * fx - 1, fx, side: "A" as const },
+    { slot: 2 * fx, fx, side: "B" as const },
+  ]);
 }
 
 /** Puntos de envio, en el orden de la mesa. */

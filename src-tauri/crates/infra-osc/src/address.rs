@@ -105,6 +105,17 @@ pub(crate) fn parse_effect_param(addr: &str) -> Option<(FxId, FxParam)> {
     Some((fx, FxParam::new(param.parse().ok()?).ok()?))
 }
 
+/// El insert de una tira: `param` es `sel` o `on`.
+pub(crate) fn insert(channel: ChannelId, param: &str) -> String {
+    format!("{}/insert/{param}", prefix(channel))
+}
+
+pub(crate) fn parse_insert(addr: &str) -> Option<(ChannelId, &str)> {
+    let (strip, param) = addr.rsplit_once("/insert/")?;
+    let channel = parse_prefix(strip).filter(|c| c.insert_slots() > 0)?;
+    Some((channel, param))
+}
+
 /// Los envios 07..10 son a efectos ([`parse_fx_send`]) y aqui no se reconocen.
 pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     let (rest, param) = addr.rsplit_once('/')?;
@@ -290,6 +301,16 @@ mod tests {
         assert_eq!(parse_fx_send("/ch/03/mix/06/level"), None);
         assert_eq!(parse_fx_send("/ch/03/mix/11/level"), None);
         assert_eq!(parse_fx_send("/rtn/1/mix/07/level"), None);
+    }
+
+    #[test]
+    fn insert_addresses_round_trip() {
+        for channel in ChannelId::strips().filter(|c| c.insert_slots() > 0) {
+            let addr = insert(channel, "sel");
+            assert_eq!(parse_insert(&addr), Some((channel, "sel")), "{addr}");
+        }
+        assert_eq!(parse_insert("/rtn/aux/insert/sel"), None);
+        assert_eq!(parse_insert("/ch/01/mix/on"), None);
     }
 
     #[test]

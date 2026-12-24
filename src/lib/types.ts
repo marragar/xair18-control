@@ -123,7 +123,17 @@ export type MixerEvent =
   | { kind: "fxsend"; id: string; fx: number; level: number; db: number | null }
   | { kind: "fxtap"; id: string; fx: number; tap: number }
   | { kind: "fxtype"; fx: number; effect: number }
-  | { kind: "fxparam"; fx: number; param: number; value: ParamValue };
+  | { kind: "fxparam"; fx: number; param: number; value: ParamValue }
+  | { kind: "insertslot"; id: string; slot: number }
+  | { kind: "inserton"; id: string; on: boolean };
+
+/** El efecto insertado en una tira (spec 029). */
+export interface InsertState {
+  id: string;
+  /** 0 ninguno; 1..8 = FX1 A..FX4 B, o 1..4 = FX 1..4 en el master. */
+  slot: number;
+  on: boolean;
+}
 
 /** Valor de un parametro de efecto: un mando (0..1) o la opcion de una lista. */
 export interface ParamValue {

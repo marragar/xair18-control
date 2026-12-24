@@ -329,6 +329,14 @@ pub enum MixerEventDto {
         param: u8,
         value: ParamValueDto,
     },
+    InsertSlot {
+        id: String,
+        slot: u8,
+    },
+    InsertOn {
+        id: String,
+        on: bool,
+    },
 }
 
 impl MixerEventDto {
@@ -396,6 +404,14 @@ impl MixerEventDto {
                 id: strip_id(channel),
                 fx: fx.number(),
                 tap: tap.index(),
+            },
+            MixerEvent::InsertSlotChanged { channel, slot } => Self::InsertSlot {
+                id: strip_id(channel),
+                slot: slot.index(),
+            },
+            MixerEvent::InsertOnChanged { channel, on } => Self::InsertOn {
+                id: strip_id(channel),
+                on,
             },
             MixerEvent::FxParamChanged { fx, param, value } => Self::FxParam {
                 fx: fx.number(),
@@ -476,6 +492,15 @@ pub struct FxParamDto {
     /// `1..=64`.
     pub param: u8,
     pub value: ParamValueDto,
+}
+
+/// El insert de una tira (spec 029).
+#[derive(Debug, Clone, Serialize)]
+pub struct InsertDto {
+    pub id: String,
+    /// 0 ninguno; ver `InsertSlot`.
+    pub slot: u8,
+    pub on: bool,
 }
 
 /// JSON no tiene -inf: se manda `null`.

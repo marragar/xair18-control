@@ -29,6 +29,8 @@ pub enum DomainError {
     EffectTypeOutOfRange(u8),
     /// Parametro de efecto fuera de `1..=64`.
     FxParamOutOfRange(u8),
+    /// Hueco de insert que la mesa no tiene.
+    InsertSlotOutOfRange(u8),
     /// Valor de mando fuera de `0.0..=1.0` o NaN.
     ParamValueOutOfRange(f32),
 }
@@ -53,6 +55,7 @@ impl fmt::Display for DomainError {
             Self::ParamValueOutOfRange(v) => {
                 write!(f, "parameter value {v} out of range 0.0..=1.0")
             }
+            Self::InsertSlotOutOfRange(s) => write!(f, "insert slot {s} out of range 0..=8"),
             Self::InvalidGain(v) => write!(f, "preamp gain {v} dB out of range -12..=60"),
         }
     }

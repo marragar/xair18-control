@@ -9,6 +9,7 @@ import type {
   ChannelState,
   EffectState,
   FxParamState,
+  InsertState,
   FxSendState,
   Link,
   MixerEvent,
@@ -164,6 +165,18 @@ export const mixerClient = {
 
   setEffectParam(fx: number, param: number, value: ParamValue): Promise<void> {
     return invoke("set_effect_param", { fx, param, value });
+  },
+
+  getInserts(): Promise<InsertState[]> {
+    return invoke("get_inserts");
+  },
+
+  setInsertSlot(id: string, slot: number): Promise<void> {
+    return invoke("set_insert_slot", { id, slot });
+  },
+
+  setInsertOn(id: string, on: boolean): Promise<void> {
+    return invoke("set_insert_on", { id, on });
   },
 
   serverStart(): Promise<ServerInfo> {

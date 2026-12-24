@@ -3,8 +3,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, Mute, Pan,
-    ParamValue, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, Mute, Pan, ParamValue, SendTap,
 };
 
 #[derive(Debug, Default)]
@@ -25,6 +25,8 @@ struct State {
     fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
     effects: HashMap<FxId, EffectType>,
     effect_params: HashMap<(FxId, FxParam), ParamValue>,
+    insert_slots: HashMap<ChannelId, InsertSlot>,
+    insert_on: HashMap<ChannelId, bool>,
     events: VecDeque<MixerEvent>,
     offline: bool,
     keepalives: usize,
@@ -384,6 +386,36 @@ impl MixerPort for FakeMixer {
         state.ensure_online()?;
         let value = state.effect_params.get(&(fx, param)).copied();
         Ok(value.unwrap_or(ParamValue::Level(0.5)))
+    }
+
+    async fn set_insert_slot(&self, channel: ChannelId, slot: InsertSlot) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.insert_slots.insert(channel, slot);
+        Ok(())
+    }
+
+    async fn get_insert_slot(&self, channel: ChannelId) -> Result<InsertSlot, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state
+            .insert_slots
+            .get(&channel)
+            .copied()
+            .unwrap_or_default())
+    }
+
+    async fn set_insert_on(&self, channel: ChannelId, on: bool) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.insert_on.insert(channel, on);
+        Ok(())
+    }
+
+    async fn get_insert_on(&self, channel: ChannelId) -> Result<bool, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.insert_on.get(&channel).copied().unwrap_or(false))
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

@@ -12,8 +12,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain, MixerInfo,
-    Mute, Pan, ParamValue, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
+    InsertSlot, MixerInfo, Mute, Pan, ParamValue, SendTap,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -112,6 +112,14 @@ pub enum MixerEvent {
         fx: FxId,
         param: FxParam,
         value: ParamValue,
+    },
+    InsertSlotChanged {
+        channel: ChannelId,
+        slot: InsertSlot,
+    },
+    InsertOnChanged {
+        channel: ChannelId,
+        on: bool,
     },
 }
 
@@ -291,6 +299,30 @@ pub trait MixerPort: Send + Sync {
         fx: FxId,
         param: FxParam,
     ) -> impl Future<Output = Result<ParamValue, PortError>> + Send;
+
+    /// Que hueco de efecto tiene insertado la tira.
+    fn set_insert_slot(
+        &self,
+        channel: ChannelId,
+        slot: InsertSlot,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_insert_slot(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<InsertSlot, PortError>> + Send;
+
+    /// Si la senal pasa por el insert.
+    fn set_insert_on(
+        &self,
+        channel: ChannelId,
+        on: bool,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_insert_on(
+        &self,
+        channel: ChannelId,
+    ) -> impl Future<Output = Result<bool, PortError>> + Send;
 
     /// Crea o renueva la suscripcion a cambios. Debe llamarse periodicamente
     /// (el X Air la caduca a los ~10 s). La periodicidad es responsabilidad
