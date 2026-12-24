@@ -1,0 +1,21 @@
+{
+  "type": 3,
+  "params": [
+    { "name": "Pre-delay", "kind": "linear", "min": 0, "max": 200, "unit": "ms" },
+    { "name": "Decay", "kind": "log", "min": 0.3, "max": 29, "unit": "s", "decimals": 2 },
+    { "name": "Tamaño", "kind": "linear", "min": 4, "max": 76 },
+    { "name": "Damping", "kind": "log", "min": 1000, "max": 20000, "unit": "Hz" },
+    { "name": "Difusión", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Nivel", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Multiplicador de graves", "kind": "log", "min": 0.25, "max": 4, "unit": "x", "decimals": 2 },
+    { "name": "Spread", "kind": "linear", "min": 0, "max": 50 },
+    { "name": "Shape", "kind": "linear", "min": 0, "max": 250 },
+    { "name": "Spin", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Eco izquierdo", "kind": "linear", "min": 0, "max": 1200, "unit": "ms" },
+    { "name": "Eco derecho", "kind": "linear", "min": 0, "max": 1200, "unit": "ms" },
+    { "name": "Feedback del eco izquierdo", "kind": "linear", "min": -100, "max": 100, "unit": "%" },
+    { "name": "Feedback del eco derecho", "kind": "linear", "min": -100, "max": 100, "unit": "%" }
+  ]
+}

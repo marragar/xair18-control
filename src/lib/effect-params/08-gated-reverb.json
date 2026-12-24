@@ -1,0 +1,15 @@
+{
+  "type": 8,
+  "params": [
+    { "name": "Pre-delay", "kind": "linear", "min": 0, "max": 200, "unit": "ms" },
+    { "name": "Decay", "kind": "linear", "min": 140, "max": 1000, "unit": "ms" },
+    { "name": "Ataque", "kind": "linear", "min": 0, "max": 30 },
+    { "name": "Densidad", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Spread", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Nivel", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Low-cut", "kind": "log", "min": 10, "max": 500, "unit": "Hz" },
+    { "name": "High-cut", "kind": "log", "min": 200, "max": 20000, "unit": "Hz" },
+    { "name": "Ganancia del shelving de agudos", "kind": "linear", "min": -30, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Difusión", "kind": "linear", "min": 1, "max": 30 }
+  ]
+}
