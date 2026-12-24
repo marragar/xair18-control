@@ -16,20 +16,35 @@ use tokio::net::UdpSocket;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MixerInfo, Mute, Pan, ParamValue, SendTap,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, SendTap, Setting,
+    SnapshotId, SnapshotName,
 };
 
 use crate::address::{self, ChannelParam};
+use crate::meters::{self, Subscriptions};
 use crate::{codec, io_err, DEFAULT_REQUEST_TIMEOUT, RECV_BUFFER_SIZE, XAIR_PORT};
 
 const INCOMING_CAPACITY: usize = 256;
+/// Los medidores van aparte para que nunca desplacen un cambio de parametro.
+const METERS_CAPACITY: usize = 16;
 
 /// Veces que se envia una consulta antes de rendirse. Es UDP: al leer toda la
 /// mesa son cientos de consultas y basta perder una.
 const QUERY_ATTEMPTS: u8 = 3;
+
+/// Separacion minima entre escrituras: la mesa descarta los mensajes en rafaga.
+/// Con 30 ms no se pierde ninguno; con menos esta sin medir.
+const WRITE_GAP: Duration = Duration::from_millis(10);
+/// Cada cuanto se le pregunta a la mesa si ya ha guardado, renombrado o borrado una
+/// escena.
+const SNAPSHOT_GAP: Duration = Duration::from_millis(200);
+/// Lo mas que se espera a ver el nombre nuevo de una escena. La mesa tarda 1,5 s en
+/// guardar (medido el 2026-12-24) y mientras tanto contesta con el de antes.
+const SNAPSHOT_NAME_WAIT: Duration = Duration::from_secs(3);
 
 /// Un mensaje de la mesa.
 #[derive(Debug, Clone)]
@@ -74,8 +89,13 @@ pub struct OscMixer {
     incoming: broadcast::Sender<Incoming>,
     events: Mutex<broadcast::Receiver<Incoming>>,
     asked: Asked,
+    meters: Mutex<broadcast::Receiver<MeterFrame>>,
+    subscriptions: Arc<Subscriptions>,
     reader: JoinHandle<()>,
+    renewer: JoinHandle<()>,
     request_timeout: Duration,
+    /// Cuando puede salir el siguiente mensaje.
+    next_message: Mutex<Instant>,
 }
 
 impl OscMixer {
@@ -100,20 +120,32 @@ impl OscMixer {
         let socket = Arc::new(socket);
 
         let (incoming, events) = broadcast::channel(INCOMING_CAPACITY);
+        let (meters_tx, meters) = broadcast::channel(METERS_CAPACITY);
+        let subscriptions = Arc::new(Subscriptions::default());
         let asked = Asked::default();
         let reader = tokio::spawn(read_loop(
             Arc::clone(&socket),
             incoming.clone(),
             Arc::clone(&asked),
+            meters_tx,
+            Arc::clone(&subscriptions),
+        ));
+        let renewer = tokio::spawn(meters::renew_loop(
+            Arc::clone(&socket),
+            Arc::clone(&subscriptions),
         ));
 
         Ok(Self {
             socket,
             incoming,
             events: Mutex::new(events),
+            meters: Mutex::new(meters),
+            subscriptions,
             asked,
             reader,
+            renewer,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
+            next_message: Mutex::new(Instant::now()),
         })
     }
 
@@ -129,9 +161,39 @@ impl OscMixer {
     }
 
     async fn send(&self, addr: &str, args: Vec<OscType>) -> Result<(), PortError> {
+        let is_write = !args.is_empty();
         let bytes = codec::encode(addr, args)?;
+        // Quien llega mientras se espera, se pone a la cola. Las consultas ya
+        // esperan su respuesta: solo guardan distancia con la ultima escritura.
+        let mut next = self.next_message.lock().await;
+        tokio::time::sleep_until(*next).await;
+        if is_write {
+            *next = Instant::now() + WRITE_GAP;
+        }
+        drop(next);
         self.socket.send(&bytes).await.map_err(io_err)?;
         Ok(())
+    }
+
+    /// Espera a que el hueco ensene `name`. Si no llega a verse no es un error: quien
+    /// llama lee el nombre que ha quedado.
+    async fn wait_snapshot_name(
+        &self,
+        id: SnapshotId,
+        name: &SnapshotName,
+    ) -> Result<(), PortError> {
+        let start = Instant::now();
+        loop {
+            self.pause(SNAPSHOT_GAP).await;
+            if self.get_snapshot_name(id).await? == *name || start.elapsed() > SNAPSHOT_NAME_WAIT {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Lo siguiente que se envie espera al menos `time`.
+    async fn pause(&self, time: Duration) {
+        *self.next_message.lock().await = Instant::now() + time;
     }
 
     /// Envia `addr` sin argumentos y espera la respuesta con la misma direccion.
@@ -160,14 +222,30 @@ impl OscMixer {
 impl Drop for OscMixer {
     fn drop(&mut self) {
         self.reader.abort();
+        self.renewer.abort();
     }
 }
 
-async fn read_loop(socket: Arc<UdpSocket>, tx: broadcast::Sender<Incoming>, asked: Asked) {
+async fn read_loop(
+    socket: Arc<UdpSocket>,
+    tx: broadcast::Sender<Incoming>,
+    asked: Asked,
+    meters_tx: broadcast::Sender<MeterFrame>,
+    subscriptions: Arc<Subscriptions>,
+) {
     let mut buf = vec![0_u8; RECV_BUFFER_SIZE];
     loop {
         match socket.recv(&mut buf).await {
             Ok(len) => {
+                if let Some((block, bytes)) = meters::split_datagram(&buf[..len]) {
+                    // Lo que ya no se quiere sigue llegando hasta caducar.
+                    if subscriptions.received(block) {
+                        if let Some(frame) = meters::parse(block, bytes) {
+                            let _ = meters_tx.send(frame);
+                        }
+                    }
+                    continue;
+                }
                 if let Ok(messages) = codec::decode(&buf[..len]) {
                     for msg in messages {
                         // Sin receptores no es un error: se descarta.
@@ -269,8 +347,6 @@ impl MixerPort for OscMixer {
         for n in 1..=address::SOLO_SWITCHES {
             self.send(&address::solo_switch(n), vec![OscType::Int(0)])
                 .await?;
-            // La mesa descarta mensajes en rafaga.
-            tokio::time::sleep(Duration::from_millis(2)).await;
         }
         Ok(())
     }
@@ -344,6 +420,52 @@ impl MixerPort for OscMixer {
     async fn get_send_tap(&self, channel: ChannelId, bus: BusId) -> Result<SendTap, PortError> {
         let reply = self.query(&address::send(channel, bus, "tap")).await?;
         codec::parse_tap(&reply)
+    }
+
+    async fn set_param(&self, channel: ChannelId, setting: Setting) -> Result<(), PortError> {
+        self.send(
+            &address::param(channel, setting.param()),
+            vec![codec::setting_arg(setting)],
+        )
+        .await
+    }
+
+    async fn get_param(&self, channel: ChannelId, param: Param) -> Result<Setting, PortError> {
+        let reply = self.query(&address::param(channel, param)).await?;
+        codec::parse_setting(param, &reply)
+    }
+
+    async fn get_snapshot_name(&self, id: SnapshotId) -> Result<SnapshotName, PortError> {
+        codec::parse_snapshot_name(&self.query(&address::snapshot_name(id)).await?)
+    }
+
+    async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
+        codec::parse_snapshot_index(&self.query(address::SNAPSHOT_INDEX).await?)
+    }
+
+    async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let arg = OscType::Int(id.number().into());
+        self.send(address::SNAPSHOT_LOAD, vec![arg]).await
+    }
+
+    async fn save_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let arg = OscType::String(name.as_str().to_owned());
+        self.send(address::SNAPSHOT_NEXT_NAME, vec![arg]).await?;
+        let arg = OscType::Int(id.number().into());
+        self.send(address::SNAPSHOT_SAVE, vec![arg]).await?;
+        self.wait_snapshot_name(id, &name).await
+    }
+
+    async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let arg = OscType::String(name.as_str().to_owned());
+        self.send(&address::snapshot_name(id), vec![arg]).await?;
+        self.wait_snapshot_name(id, &name).await
+    }
+
+    async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let arg = OscType::Int(id.number().into());
+        self.send(address::SNAPSHOT_DELETE, vec![arg]).await?;
+        self.wait_snapshot_name(id, &SnapshotName::default()).await
     }
 
     async fn set_fx_send_level(
@@ -441,6 +563,24 @@ impl MixerPort for OscMixer {
                         return Ok(event);
                     }
                 }
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return Err(PortError::NotConnected),
+            }
+        }
+    }
+
+    async fn watch_meters(&self, blocks: Vec<MeterBlock>) -> Result<(), PortError> {
+        for block in self.subscriptions.replace(&blocks) {
+            meters::subscribe(&self.socket, block).await?;
+        }
+        Ok(())
+    }
+
+    async fn next_meters(&self) -> Result<MeterFrame, PortError> {
+        let mut rx = self.meters.lock().await;
+        loop {
+            match rx.recv().await {
+                Ok(frame) => return Ok(frame),
                 Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => return Err(PortError::NotConnected),
             }

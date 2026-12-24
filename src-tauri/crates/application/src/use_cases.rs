@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap, BUSES,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MixerInfo,
+    Mute, Pan, Param, ParamBlock, SendTap, Setting, SnapshotId, SnapshotName, BUSES,
 };
 
 use crate::{AppError, DiscoveryPort, MixerEvent, MixerPort, PortError};
@@ -110,7 +111,10 @@ pub struct Preamp {
 
 /// Si la tira usa el previo de su mismo numero. Con el routing cambiado no se
 /// sabe a que entrada fisica iria la ganancia o los 48 V, asi que no se toca.
-async fn uses_own_preamp<M: MixerPort>(mixer: &M, channel: ChannelId) -> Result<bool, AppError> {
+pub(crate) async fn uses_own_preamp<M: MixerPort>(
+    mixer: &M,
+    channel: ChannelId,
+) -> Result<bool, AppError> {
     let Some(number) = channel.preamp() else {
         return Ok(false);
     };
@@ -493,6 +497,248 @@ impl<M: MixerPort> GetSends<M> {
             Err(PortError::Timeout) if !channel.is_input() => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+/// Spec: `specs/030-medidores` (RF-1).
+#[derive(Debug)]
+pub struct WatchMeters<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> WatchMeters<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Pide solo estos bloques. Vacio = ninguno.
+    pub async fn execute(&self, mut blocks: Vec<MeterBlock>) -> Result<(), AppError> {
+        blocks.sort();
+        blocks.dedup();
+        self.mixer.watch_meters(blocks).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/030-medidores` (RF-3).
+#[derive(Debug)]
+pub struct NextMeters<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> NextMeters<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self) -> Result<MeterFrame, AppError> {
+        Ok(self.mixer.next_meters().await?)
+    }
+}
+
+/// Spec: `specs/022-low-cut`.
+#[derive(Debug)]
+pub struct SetParam<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SetParam<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId, setting: Setting) -> Result<(), AppError> {
+        if !Param::all(channel).contains(&setting.param()) {
+            return Err(AppError::InvalidInput("this strip has no such parameter"));
+        }
+        self.mixer.set_param(channel, setting).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/022-low-cut`. Los parametros se leen cuando se van a ver.
+#[derive(Debug)]
+pub struct GetParams<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetParams<M> {
+    /// Parametros sin respuesta tras los que se deja de preguntar: cada uno
+    /// cuesta mas de un segundo.
+    const MAX_MISSING: usize = 2;
+
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Los de un bloque de la tira. Las direcciones no estan todas comprobadas:
+    /// lo que la mesa no conteste se omite. Si no contesta a nada, es un error.
+    pub async fn execute(
+        &self,
+        channel: ChannelId,
+        block: ParamBlock,
+    ) -> Result<Vec<Setting>, AppError> {
+        let mut out = Vec::new();
+        let mut missing = 0;
+        for param in Param::in_block(channel, block) {
+            match self.mixer.get_param(channel, param).await {
+                Ok(setting) => out.push(setting),
+                Err(PortError::Timeout) => {
+                    missing += 1;
+                    if missing >= Self::MAX_MISSING {
+                        break;
+                    }
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        if out.is_empty() && missing > 0 {
+            return Err(PortError::Timeout.into());
+        }
+        Ok(out)
+    }
+}
+
+/// Un hueco de escena.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub id: SnapshotId,
+    pub name: SnapshotName,
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct GetSnapshots<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetSnapshots<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Todos los huecos, tambien los vacios.
+    pub async fn execute(&self) -> Result<Vec<Snapshot>, AppError> {
+        let mut out = Vec::new();
+        for id in SnapshotId::all() {
+            let name = self.mixer.get_snapshot_name(id).await?;
+            out.push(Snapshot { id, name });
+        }
+        Ok(out)
+    }
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct GetCurrentSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> GetCurrentSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self) -> Result<Option<Snapshot>, AppError> {
+        let Some(id) = self.mixer.get_current_snapshot().await? else {
+            return Ok(None);
+        };
+        let name = self.mixer.get_snapshot_name(id).await?;
+        Ok(Some(Snapshot { id, name }))
+    }
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct LoadSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> LoadSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Un hueco sin nombre se da por vacio y no se carga: dejaria la mesa en un
+    /// estado que nadie ha guardado.
+    pub async fn execute(&self, id: SnapshotId) -> Result<(), AppError> {
+        if self.mixer.get_snapshot_name(id).await?.is_empty() {
+            return Err(AppError::InvalidInput("this snapshot is empty"));
+        }
+        self.mixer.load_snapshot(id).await?;
+        Ok(())
+    }
+}
+
+/// Spec: `specs/043-snapshots`.
+#[derive(Debug)]
+pub struct SaveSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> SaveSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve el nombre que queda en el hueco: la mesa no confirma al guardar.
+    pub async fn execute(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> Result<SnapshotName, AppError> {
+        if name.is_empty() {
+            return Err(AppError::InvalidInput("a snapshot needs a name"));
+        }
+        self.mixer.save_snapshot(id, name).await?;
+        Ok(self.mixer.get_snapshot_name(id).await?)
+    }
+}
+
+/// Spec: `specs/044-gestionar-snapshots`.
+#[derive(Debug)]
+pub struct RenameSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> RenameSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve el nombre que queda. Un hueco vacio con nombre pareceria una
+    /// escena.
+    pub async fn execute(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> Result<SnapshotName, AppError> {
+        if name.is_empty() {
+            return Err(AppError::InvalidInput("a snapshot needs a name"));
+        }
+        if self.mixer.get_snapshot_name(id).await?.is_empty() {
+            return Err(AppError::InvalidInput("this snapshot is empty"));
+        }
+        self.mixer.rename_snapshot(id, name).await?;
+        Ok(self.mixer.get_snapshot_name(id).await?)
+    }
+}
+
+/// Spec: `specs/044-gestionar-snapshots`.
+#[derive(Debug)]
+pub struct DeleteSnapshot<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> DeleteSnapshot<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    /// Devuelve el nombre que queda: vacio si se ha borrado.
+    pub async fn execute(&self, id: SnapshotId) -> Result<SnapshotName, AppError> {
+        self.mixer.delete_snapshot(id).await?;
+        Ok(self.mixer.get_snapshot_name(id).await?)
     }
 }
 

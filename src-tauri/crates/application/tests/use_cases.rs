@@ -7,13 +7,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use xair_application::{
-    AppError, ChannelSnapshot, ClearSolos, DiscoverMixers, FindMixer, GetChannelState, GetSends,
-    GetStrips, MixerEvent, MixerPort, NextMixerEvent, PortError, Preamp, SetChannelColor,
-    SetChannelFader, SetChannelName, SetChannelPan, SetGain, SetPhantom, SetSendLevel, SetSendTap,
-    SetSolo, ToggleMute,
+    AppError, ChannelSnapshot, ClearSolos, DeleteSnapshot, DiscoverMixers, FindMixer,
+    GetChannelState, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips,
+    LoadSnapshot, MixerEvent, MixerPort, NextMeters, NextMixerEvent, PortError, Preamp,
+    RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelFader, SetChannelName, SetChannelPan,
+    SetGain, SetParam, SetPhantom, SetSendLevel, SetSendTap, SetSolo, ToggleMute, WatchMeters,
 };
 use xair_domain::{
-    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MixerInfo, Mute, Pan, SendTap,
+    BusId, ChannelColor, ChannelId, ChannelName, Fader, Gain, MeterBlock, MeterFrame, MeterLevel,
+    MixerInfo, Mute, Pan, Param, ParamBlock, SendTap, Setting, SnapshotId, SnapshotName,
 };
 use xair_infra_fake::{FakeDiscovery, FakeMixer};
 
@@ -392,4 +394,128 @@ async fn buses_and_master_have_no_sends() {
         .execute(ChannelId::input(1).unwrap(), bus, 6)
         .await
         .is_err());
+}
+
+#[tokio::test]
+async fn meters_arrive_only_while_watched() {
+    let mixer = Arc::new(FakeMixer::new());
+    let watch = WatchMeters::new(Arc::clone(&mixer));
+    let next = NextMeters::new(Arc::clone(&mixer));
+    let values = [MeterLevel::from_raw(-2560); 40];
+    let frame = MeterFrame::new(MeterBlock::Strips, &values).unwrap();
+
+    mixer.simulate_meters(frame.clone());
+    assert_eq!(
+        next.execute().await,
+        Err(AppError::Port(PortError::Timeout))
+    );
+
+    watch
+        .execute(vec![MeterBlock::Strips, MeterBlock::Strips])
+        .await
+        .unwrap();
+    assert_eq!(mixer.watched_meters(), [MeterBlock::Strips]);
+    mixer.simulate_meters(frame.clone());
+    assert_eq!(next.execute().await, Ok(frame));
+
+    watch.execute(vec![]).await.unwrap();
+    assert!(mixer.watched_meters().is_empty());
+}
+
+#[tokio::test]
+async fn params_are_written_and_read_by_block() {
+    let mixer = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(3).unwrap();
+    let freq = Setting::new(Param::LowCutFrequency, 80.0).unwrap();
+
+    SetParam::new(Arc::clone(&mixer))
+        .execute(ch, freq)
+        .await
+        .unwrap();
+    let read = GetParams::new(mixer)
+        .execute(ch, ParamBlock::Preamp)
+        .await
+        .unwrap();
+
+    assert_eq!(read.len(), 4);
+    assert!(read.contains(&freq));
+}
+
+#[tokio::test]
+async fn a_strip_without_the_param_rejects_it() {
+    let mixer = Arc::new(FakeMixer::new());
+    let on = Setting::new(Param::LowCutOn, 1.0).unwrap();
+    let result = SetParam::new(mixer).execute(ChannelId::main(), on).await;
+    assert!(matches!(result, Err(AppError::InvalidInput(_))));
+}
+
+#[tokio::test]
+async fn params_without_answer_are_skipped() {
+    let mixer = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(1).unwrap();
+    let get = GetParams::new(Arc::clone(&mixer));
+
+    mixer.simulate_missing_param(Param::UsbTrim);
+    let read = get.execute(ch, ParamBlock::Preamp).await.unwrap();
+    assert_eq!(read.len(), 3);
+
+    for param in Param::in_block(ch, ParamBlock::Preamp) {
+        mixer.simulate_missing_param(param);
+    }
+    let result = get.execute(ch, ParamBlock::Preamp).await;
+    assert_eq!(result, Err(AppError::Port(PortError::Timeout)));
+}
+
+#[tokio::test]
+async fn a_saved_snapshot_can_be_loaded_back() {
+    let mixer = Arc::new(FakeMixer::new());
+    let ch = ChannelId::input(1).unwrap();
+    let id = SnapshotId::new(3).unwrap();
+    let name = SnapshotName::new("Teloneros").unwrap();
+    let current = GetCurrentSnapshot::new(Arc::clone(&mixer));
+    assert_eq!(current.execute().await, Ok(None));
+
+    mixer.set_fader(ch, Fader::UNITY).await.unwrap();
+    let saved = SaveSnapshot::new(Arc::clone(&mixer))
+        .execute(id, name.clone())
+        .await;
+    assert_eq!(saved.as_ref(), Ok(&name));
+    mixer.set_fader(ch, Fader::MIN).await.unwrap();
+
+    LoadSnapshot::new(Arc::clone(&mixer))
+        .execute(id)
+        .await
+        .unwrap();
+    assert_eq!(mixer.get_fader(ch).await, Ok(Fader::UNITY));
+    assert_eq!(current.execute().await.unwrap().unwrap().name, name);
+
+    let all = GetSnapshots::new(mixer).execute().await.unwrap();
+    assert_eq!(all.len(), 64);
+    assert_eq!(all.iter().filter(|s| !s.name.is_empty()).count(), 1);
+}
+
+#[tokio::test]
+async fn empty_snapshots_are_not_loaded_nor_saved_without_name() {
+    let mixer = Arc::new(FakeMixer::new());
+    let id = SnapshotId::new(1).unwrap();
+    let load = LoadSnapshot::new(Arc::clone(&mixer)).execute(id).await;
+    assert!(matches!(load, Err(AppError::InvalidInput(_))));
+    let blank = SnapshotName::new(" ").unwrap();
+    let save = SaveSnapshot::new(mixer).execute(id, blank).await;
+    assert!(matches!(save, Err(AppError::InvalidInput(_))));
+}
+
+#[tokio::test]
+async fn snapshots_are_renamed_and_deleted() {
+    let mixer = Arc::new(FakeMixer::new());
+    let id = SnapshotId::new(5).unwrap();
+    let name = |text| SnapshotName::new(text).unwrap();
+    let rename = RenameSnapshot::new(Arc::clone(&mixer));
+    let empty = rename.execute(id, name("Bis")).await;
+    assert!(matches!(empty, Err(AppError::InvalidInput(_))));
+
+    mixer.save_snapshot(id, name("Grupo")).await.unwrap();
+    assert_eq!(rename.execute(id, name("Bis")).await, Ok(name("Bis")));
+    let deleted = DeleteSnapshot::new(mixer).execute(id).await;
+    assert_eq!(deleted, Ok(name("")));
 }

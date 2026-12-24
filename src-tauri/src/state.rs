@@ -9,17 +9,19 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ClearSolos, DiscoverMixers, FindMixer, FxRack, FxSends, GetSends, GetStrips, Inserts,
-    Links, MusicianMix, NextMixerEvent, Observed, PortError, SetChannelColor, SetChannelName,
-    SetChannelPan, SetGain, SetPhantom, SetSendTap, SetSolo, SetStereoLink, TechnicianMix,
-    ToggleMute,
+    AppError, ApplyDesk, ClearSolos, CompareDesk, DeleteSnapshot, DiscoverMixers, FindMixer,
+    FxRack, FxSends, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips, Inserts,
+    Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed, PortError,
+    ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName, SetChannelPan,
+    SetGain, SetParam, SetPhantom, SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute,
+    WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
-use crate::dto::MixerEventDto;
+use crate::dto::{MetersDto, MixerEventDto};
 use crate::hub::{Hub, HubMessage, DESKTOP, MESA};
 use crate::server::{Assets, Book, MixerSource, Server};
-use crate::MIXER_EVENT;
+use crate::{METERS_EVENT, MIXER_EVENT};
 
 /// La sesion en curso. La comparten los comandos y el servidor de musicos.
 #[derive(Clone, Default)]
@@ -102,6 +104,9 @@ impl AppState {
     }
 }
 
+/// Lo que se da a la mesa para aplicar una escena antes de releerla. Sin medir.
+const SCENE_SETTLE: Duration = Duration::from_millis(300);
+
 /// El puerto tal y como escribe la ventana de la app.
 type Desk = Observed<OscMixer>;
 
@@ -130,7 +135,19 @@ pub struct Session {
     pub fx_rack: FxRack<Desk>,
     /// La escucha tal y como la toca este equipo en modo bloqueado (spec 100).
     pub mix: MusicianMix<Desk>,
-    tasks: [JoinHandle<()>; 3],
+    pub watch_meters: WatchMeters<OscMixer>,
+    pub get_params: GetParams<Desk>,
+    pub set_param: SetParam<Desk>,
+    pub get_snapshots: GetSnapshots<Desk>,
+    pub get_current_snapshot: GetCurrentSnapshot<Desk>,
+    pub load_snapshot: LoadSnapshot<Desk>,
+    pub save_snapshot: SaveSnapshot<Desk>,
+    pub rename_snapshot: RenameSnapshot<Desk>,
+    pub delete_snapshot: DeleteSnapshot<Desk>,
+    pub read_desk: ReadDesk<Desk>,
+    pub apply_desk: ApplyDesk<Desk>,
+    pub compare_desk: CompareDesk<Desk>,
+    tasks: [JoinHandle<()>; 5],
 }
 
 impl Session {
@@ -146,13 +163,16 @@ impl Session {
         let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
         let desk = hub.observe(Arc::clone(&mixer), DESKTOP);
         // La ventana se suscribe antes de que se empiece a leer la mesa.
-        let window = tokio::spawn(forward_to_window(app, hub.subscribe()));
+        let window = tokio::spawn(forward_to_window(app.clone(), hub.subscribe()));
         let keepalive = spawn_keepalive(Arc::clone(&mixer), KEEPALIVE_INTERVAL);
         let events = tokio::spawn(forward_events(
             NextMixerEvent::new(Arc::clone(&mixer)),
             hub.clone(),
         ));
+        let meters = tokio::spawn(forward_meters(app, NextMeters::new(Arc::clone(&mixer))));
+        let scenes = tokio::spawn(reload_after_scene(hub.clone()));
         Ok(Self {
+            watch_meters: WatchMeters::new(Arc::clone(&mixer)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
             // Lo que cambia solo sale como de la mesa: la ventana tambien lo pinta.
@@ -176,8 +196,19 @@ impl Session {
             stereo_link: SetStereoLink::new(Arc::clone(&desk)),
             fx_rack: FxRack::new(Arc::clone(&desk)),
             mix: MusicianMix::new(Arc::clone(&desk)),
+            get_params: GetParams::new(Arc::clone(&desk)),
+            set_param: SetParam::new(Arc::clone(&desk)),
+            get_snapshots: GetSnapshots::new(Arc::clone(&desk)),
+            get_current_snapshot: GetCurrentSnapshot::new(Arc::clone(&desk)),
+            load_snapshot: LoadSnapshot::new(Arc::clone(&desk)),
+            save_snapshot: SaveSnapshot::new(Arc::clone(&desk)),
+            rename_snapshot: RenameSnapshot::new(Arc::clone(&desk)),
+            delete_snapshot: DeleteSnapshot::new(Arc::clone(&desk)),
+            read_desk: ReadDesk::new(Arc::clone(&desk)),
+            apply_desk: ApplyDesk::new(Arc::clone(&desk)),
+            compare_desk: CompareDesk::new(Arc::clone(&desk)),
             get_strips: GetStrips::new(desk),
-            tasks: [keepalive, events, window],
+            tasks: [keepalive, events, window, meters, scenes],
         })
     }
 }
@@ -198,6 +229,37 @@ async fn forward_events(next: NextMixerEvent<OscMixer>, hub: Hub) {
             Err(AppError::Port(PortError::NotConnected)) => break,
             // Errores puntuales: pausa breve para no girar en vacio.
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
+async fn forward_meters(app: AppHandle, next: NextMeters<OscMixer>) {
+    loop {
+        match next.execute().await {
+            Ok(frame) => {
+                let _ = app.emit(METERS_EVENT, MetersDto::from(&frame));
+            }
+            Err(AppError::Port(PortError::NotConnected)) => break,
+            Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
+/// Una escena cambia la mesa entera y la mesa no cuenta cada valor: los moviles
+/// tienen que releer (specs 043 y 076). La ventana lo hace por su cuenta.
+async fn reload_after_scene(hub: Hub) {
+    let mut changes = hub.subscribe();
+    loop {
+        match changes.recv().await {
+            Ok(HubMessage::Change {
+                event: MixerEvent::SnapshotChanged { .. },
+                ..
+            }) => {
+                tokio::time::sleep(SCENE_SETTLE).await;
+                hub.reload();
+            }
+            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => break,
         }
     }
 }

@@ -4,15 +4,18 @@
   import { SECTIONS } from "../sections";
   import type { SectionId } from "../sections";
   import { mixer } from "../stores/mixer.svelte";
+  import { runShortcut } from "../stores/keyboard.svelte";
   import { nav } from "../stores/nav.svelte";
   import ChannelStrip from "./ChannelStrip.svelte";
   import ChannelView from "./ChannelView.svelte";
+  import MetersView from "./MetersView.svelte";
   import EffectsView from "./EffectsView.svelte";
   import MixerView from "./MixerView.svelte";
   import MonitorView from "./MonitorView.svelte";
   import MusiciansView from "./MusiciansView.svelte";
   import MoreView from "./MoreView.svelte";
   import PendingView from "./PendingView.svelte";
+  import ScenesView from "./ScenesView.svelte";
   import RoutingView from "./RoutingView.svelte";
   import SectionNav from "./SectionNav.svelte";
   import SettingsView from "./SettingsView.svelte";
@@ -30,6 +33,8 @@
   const master = $derived(mixer.strip("lr"));
 </script>
 
+<svelte:window onkeydown={runShortcut} />
+
 <TopBar title={SECTIONS[current].title} />
 
 <div class={["body", { narrow: narrow.current }]}>
@@ -44,6 +49,10 @@
       <ChannelView />
     {:else if current === "monitors"}
       <MonitorView />
+    {:else if current === "meters"}
+      <MetersView />
+    {:else if current === "scenes"}
+      <ScenesView />
     {:else if current === "effects"}
       <EffectsView />
     {:else if current === "routing"}

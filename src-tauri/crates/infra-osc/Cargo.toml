@@ -15,5 +15,9 @@ tokio = { workspace = true, features = ["net", "time", "sync", "rt", "macros"] }
 rosc.workspace = true
 if-addrs.workspace = true
 
+[dev-dependencies]
+# Reloj simulado en los tests de renovacion.
+tokio = { workspace = true, features = ["test-util"] }
+
 [lints]
 workspace = true

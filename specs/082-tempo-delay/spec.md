@@ -46,4 +46,4 @@ Ajustar el tiempo del delay al de la cancion exige calcularlo.
 
 - En modo concierto los parametros de «Efectos» estan bloqueados (spec 037) y la
   maqueta no los bloquea. Se decidira al probar con la mesa:
-  [ADR 0007](../../docs/adr/0007-parametros-de-efecto-en-modo-concierto.md).
+  [ADR 0009](../../docs/adr/0009-parametros-de-efecto-en-modo-concierto.md).

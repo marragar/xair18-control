@@ -17,6 +17,9 @@ sources:
   - id: official
     resource: https://cdn-media.empowertribe.com/fa303061bf2f48a7b07eba14e1c82271/X%20AIR%20Remote%20Control%20Protocol.pdf
     title: X AIR Mixer Series Remote Control Protocol (fw 1.11)
+  - id: xair-scene
+    resource: https://github.com/pmaillot/X32-Behringer/blob/master/XAirSetScene.h
+    title: XAirSetScene.h, P.-G. Maillot y Ken Mitchell
 x-xair-hardware-verified: false
 ---
 
@@ -60,6 +63,17 @@ Responden a consulta (valores de la mesa de prueba):
 | `/config/chlink/1-2` | `0` (pares de canales enlazados) |
 | `/config/buslink/1-2` | `0` (pares de buses enlazados) |
 
+## Tablas de fuentes (de la comunidad)
+
+De `XAirSetScene.h`[^xair-scene]. Explican los valores leidos en la mesa: `26` en
+`aux/01/src` seria Bus 1 y `10` en `pos`, despues del fader.
+
+- `/routing/aux/NN/src`: 0..15 canales, 16-17 aux L/R, 18..25 FX 1..4 L/R, 26..31
+  buses 1..6, 32..35 envios a efectos, 36 L, 37 R, 38..55 USB 1..18.
+- `/routing/usb/NN/src`: lo mismo hasta 37.
+- `pos`: 0 AIN, 2 IN, 4 PREEQ, 6 POSTEQ, 8 PRE, 10 POST; los impares, lo mismo
+  contando el mute.
+
 ## Enlaces estereo
 
 Entradas: `/config/chlink/1-2`, `3-4` ... `15-16`. Buses: `/config/buslink/1-2`,
@@ -80,4 +94,5 @@ o en la app oficial y apuntar las direcciones que llegan.
 
 [^xair-api]: onyx-and-iris, `xair-api-python`.
 [^forum]: behringer.world.
+[^xair-scene]: P.-G. Maillot y K. Mitchell, `X32-Behringer`.
 [^official]: Music Group, *X AIR Mixer Series Remote Control Protocol* (fw 1.11).

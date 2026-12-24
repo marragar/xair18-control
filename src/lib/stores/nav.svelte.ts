@@ -9,6 +9,8 @@ class NavStore {
   showConnection = $state(false);
   /** Tira que se ve en "Canal" (spec 012). */
   selected = $state("ch1");
+  /** Si en "Mezcla" se marca la tira elegida: desde que se usa el teclado (spec 072). */
+  marked = $state(false);
   /** Bloque abierto en "Canal" (spec 021). Se mantiene al cambiar de tira. */
   block = $state<BlockId>("general");
   /** Capa de tiras que se ve en "Mezcla" (spec 016). */
@@ -17,6 +19,8 @@ class NavStore {
   sendTo = $state<SendTarget | null>(null);
   /** Bus que se ve en "Escuchas" (spec 047). */
   monitorBus = $state(1);
+  /** Que se ve en "Escenas" en pantallas estrechas; en las demas caben las dos cosas. */
+  scenesPlace = $state<"mixer" | "device">("mixer");
   /** Procesador que se ve en "Efectos" (spec 036). */
   processor = $state(1);
   /** Pulso y figura de "Tempo para el delay" (spec 082). */
@@ -27,6 +31,11 @@ class NavStore {
 
   go(section: SectionId): void {
     this.section = section;
+  }
+
+  mark(id: string): void {
+    this.selected = id;
+    this.marked = true;
   }
 
   openChannel(id: string): void {

@@ -1,7 +1,7 @@
 //! Traduccion entre `ChannelId` y direcciones OSC del X Air.
 //! Ver `docs/knowledge/protocol/channel-addresses.md`.
 
-use xair_domain::{BusId, ChannelId, ChannelKind, FxId, FxParam, BUSES};
+use xair_domain::{BusId, ChannelId, ChannelKind, FxId, FxParam, Param, SnapshotId, BUSES};
 
 /// Parametro de tira soportado por el adaptador.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +127,84 @@ pub(crate) fn parse_send(addr: &str) -> Option<(ChannelId, BusId, &str)> {
     Some((channel, BusId::new(number.parse().ok()?).ok()?, param))
 }
 
+/// Lo que va detras de la tira en la direccion de un parametro de procesado.
+const fn param_suffix(param: Param) -> &'static str {
+    match param {
+        Param::LowCutOn => "/preamp/hpon",
+        Param::LowCutFrequency => "/preamp/hpf",
+        Param::UsbTrim => "/preamp/rtntrim",
+        Param::PolarityInverted => "/preamp/invert",
+        Param::GateOn => "/gate/on",
+        Param::GateMode => "/gate/mode",
+        Param::GateThreshold => "/gate/thr",
+        Param::GateRange => "/gate/range",
+        Param::GateAttack => "/gate/attack",
+        Param::GateHold => "/gate/hold",
+        Param::GateRelease => "/gate/release",
+        Param::GateKeySource => "/gate/keysrc",
+        Param::GateFilterOn => "/gate/filter/on",
+        Param::GateFilterType => "/gate/filter/type",
+        Param::GateFilterFrequency => "/gate/filter/f",
+        Param::CompOn => "/dyn/on",
+        Param::CompMode => "/dyn/mode",
+        Param::CompDetector => "/dyn/det",
+        Param::CompEnvelope => "/dyn/env",
+        Param::CompThreshold => "/dyn/thr",
+        Param::CompRatio => "/dyn/ratio",
+        Param::CompKnee => "/dyn/knee",
+        Param::CompMakeup => "/dyn/mgain",
+        Param::CompAttack => "/dyn/attack",
+        Param::CompHold => "/dyn/hold",
+        Param::CompRelease => "/dyn/release",
+        Param::CompAuto => "/dyn/auto",
+        Param::CompMix => "/dyn/mix",
+        Param::CompKeySource => "/dyn/keysrc",
+        Param::CompFilterOn => "/dyn/filter/on",
+        Param::CompFilterType => "/dyn/filter/type",
+        Param::CompFilterFrequency => "/dyn/filter/f",
+        Param::EqOn => "/eq/on",
+        Param::EqType(band) => match band.number() {
+            1 => "/eq/1/type",
+            2 => "/eq/2/type",
+            3 => "/eq/3/type",
+            _ => "/eq/4/type",
+        },
+        Param::EqFrequency(band) => match band.number() {
+            1 => "/eq/1/f",
+            2 => "/eq/2/f",
+            3 => "/eq/3/f",
+            _ => "/eq/4/f",
+        },
+        Param::EqGain(band) => match band.number() {
+            1 => "/eq/1/g",
+            2 => "/eq/2/g",
+            3 => "/eq/3/g",
+            _ => "/eq/4/g",
+        },
+        Param::EqQ(band) => match band.number() {
+            1 => "/eq/1/q",
+            2 => "/eq/2/q",
+            3 => "/eq/3/q",
+            _ => "/eq/4/q",
+        },
+    }
+}
+
+pub(crate) fn param(channel: ChannelId, param: Param) -> String {
+    format!("{}{}", prefix(channel), param_suffix(param))
+}
+
+pub(crate) fn parse_param(addr: &str) -> Option<(ChannelId, Param)> {
+    // "/ch/01/preamp/hpf": la tira son los dos primeros tramos.
+    let end = addr.match_indices('/').nth(2)?.0;
+    let (strip, suffix) = addr.split_at(end);
+    let channel = parse_prefix(strip)?;
+    Param::all(channel)
+        .into_iter()
+        .find(|p| param_suffix(*p) == suffix)
+        .map(|p| (channel, p))
+}
+
 const SOLO_PREFIX: &str = "/-stat/solosw/";
 /// Indices de solo que se apagan al quitar todos. La mesa numera las entradas
 /// del 01 al 16; el resto de la numeracion esta sin confirmar y apagar de mas
@@ -177,6 +255,24 @@ pub(crate) fn parse_stereo_link(addr: &str) -> Option<ChannelId> {
     };
     // Solo las parejas que existen: nada de "2-3".
     (stereo_link(channel)? == addr).then_some(channel)
+}
+
+const SNAPSHOT_PREFIX: &str = "/-snap/";
+/// Ultima escena cargada o guardada.
+pub(crate) const SNAPSHOT_INDEX: &str = "/-snap/index";
+pub(crate) const SNAPSHOT_LOAD: &str = "/-snap/load";
+pub(crate) const SNAPSHOT_SAVE: &str = "/-snap/save";
+pub(crate) const SNAPSHOT_DELETE: &str = "/-snap/delete";
+/// Nombre que tendra lo proximo que se guarde.
+pub(crate) const SNAPSHOT_NEXT_NAME: &str = "/-snap/name";
+
+pub(crate) fn snapshot_name(id: SnapshotId) -> String {
+    format!("{SNAPSHOT_PREFIX}{:02}/name", id.number())
+}
+
+pub(crate) fn parse_snapshot_name(addr: &str) -> Option<SnapshotId> {
+    let n = addr.strip_prefix(SNAPSHOT_PREFIX)?.strip_suffix("/name")?;
+    SnapshotId::new(n.parse().ok()?).ok()
 }
 
 const HEADAMP_PREFIX: &str = "/headamp/";
@@ -291,6 +387,38 @@ mod tests {
         assert_eq!(parse("/rtn/5/mix/on"), None);
         assert_eq!(parse("/ch/01/config/insrc"), None);
         assert_eq!(parse("/xinfo"), None);
+    }
+
+    #[test]
+    fn param_addresses_round_trip() {
+        let ch = ChannelId::input(3).unwrap();
+        assert_eq!(param(ch, Param::LowCutFrequency), "/ch/03/preamp/hpf");
+        for channel in ChannelId::strips() {
+            for p in Param::all(channel) {
+                assert_eq!(parse_param(&param(channel, p)), Some((channel, p)));
+            }
+        }
+        let band = xair_domain::EqBand::ALL[3];
+        assert_eq!(param(ch, Param::EqGain(band)), "/ch/03/eq/4/g");
+        assert_eq!(parse_param("/ch/03/eq/5/g"), None);
+        assert_eq!(parse_param("/lr/preamp/hpf"), None);
+        assert_eq!(parse_param("/ch/03/preamp"), None);
+        assert_eq!(parse_param("/xinfo"), None);
+    }
+
+    #[test]
+    fn snapshot_names_have_two_digits() {
+        let id = SnapshotId::new(3).unwrap();
+        assert_eq!(snapshot_name(id), "/-snap/03/name");
+        assert_eq!(parse_snapshot_name("/-snap/03/name"), Some(id));
+        for other in [
+            SNAPSHOT_INDEX,
+            SNAPSHOT_NEXT_NAME,
+            "/-snap/65/name",
+            "/-snap/03/scope",
+        ] {
+            assert_eq!(parse_snapshot_name(other), None);
+        }
     }
 
     #[test]

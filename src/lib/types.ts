@@ -42,6 +42,69 @@ export interface SendState {
   tap: number;
 }
 
+/** Grupo de medidores que la mesa manda junto (spec 030). */
+export type MeterBlock = "strips" | "inputs" | "outputs" | "effects" | "dynamics";
+
+export interface Meters {
+  block: MeterBlock;
+  /** dB por punto (`ch1`, `lr`, `fxsend1`, `monitor`, `in1`, `usb1`...): uno o dos valores. */
+  levels: Record<string, number[]>;
+}
+
+/** Bloque de parametros de procesado de una tira (spec 022). */
+export type ParamBlock = "preamp" | "gate" | "comp" | "eq";
+
+/** Valor de un parametro de procesado. */
+export interface Setting {
+  /** Por ejemplo `lowcut.freq`. */
+  param: string;
+  /** En su unidad: dB, Hz, ms, indice de una lista o 0/1. */
+  value: number;
+  /** Posicion 0..1 en el recorrido del control. */
+  position: number;
+  min: number;
+  max: number;
+}
+
+/** Un hueco de escena de la mesa (spec 043). Sin nombre = vacio. */
+export interface Scene {
+  number: number;
+  name: string;
+}
+
+/** Las copias de la mesa guardadas en este dispositivo (spec 046). */
+export interface Copies {
+  folder: string;
+  files: { name: string; modified: number }[];
+}
+
+/** Lo que conviene saber de una copia antes de ponerla. */
+export interface CopySummary {
+  strips: number;
+  /** Tiras con los 48 V encendidos. */
+  phantom: string[];
+}
+
+/** Resultado de escribir muchos valores en la mesa. */
+export interface Applied {
+  changed: number;
+  failed: number;
+}
+
+/** Niveles en dB (null = -inf); lo demas, en su unidad. */
+export type ControlValue = number | boolean | string | null;
+
+/** Un control que no esta como en la referencia (spec 085). */
+export interface Difference {
+  id: string;
+  /** "fader", "muted", "name", "color", "pan", "gain", "phantom", "send", "tap" o un parametro. */
+  control: string;
+  /** Solo en "send" y "tap". */
+  bus: number | null;
+  before: ControlValue;
+  now: ControlValue;
+}
+
 /** Envio de una tira a un efecto (spec 028). */
 export interface FxSendState {
   id: string;
@@ -109,6 +172,8 @@ export interface Device {
 }
 
 export type MixerEvent =
+  | { kind: "scene"; number: number }
+  | { kind: "scenename"; number: number; name: string }
   | { kind: "fader"; id: string; fader: number; db: number | null }
   | { kind: "mute"; id: string; muted: boolean }
   | { kind: "name"; id: string; name: string }
@@ -120,6 +185,7 @@ export type MixerEvent =
   | { kind: "phantom"; id: string; on: boolean }
   | { kind: "send"; id: string; bus: number; level: number; db: number | null }
   | { kind: "tap"; id: string; bus: number; tap: number }
+  | ({ kind: "param"; id: string } & Setting)
   | { kind: "fxsend"; id: string; fx: number; level: number; db: number | null }
   | { kind: "fxtap"; id: string; fx: number; tap: number }
   | { kind: "fxtype"; fx: number; effect: number }

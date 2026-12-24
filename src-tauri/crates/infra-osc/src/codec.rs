@@ -5,8 +5,9 @@ use std::net::IpAddr;
 use rosc::{OscMessage, OscPacket, OscType};
 use xair_application::{MixerEvent, PortError};
 use xair_domain::{
-    ChannelColor, ChannelName, EffectType, Fader, Gain, InsertSlot, MixerInfo, Mute, Pan,
-    ParamValue, SendTap, CHANNEL_NAME_MAX_CHARS,
+    ChannelColor, ChannelName, EffectType, Fader, Gain, InsertSlot, MixerInfo, Mute, Pan, Param,
+    ParamValue, SendTap, Setting, SnapshotId, SnapshotName, CHANNEL_NAME_MAX_CHARS,
+    SNAPSHOT_NAME_MAX_CHARS,
 };
 
 use crate::address::{self, ChannelParam};
@@ -104,6 +105,33 @@ pub(crate) fn parse_name(msg: &OscMessage) -> Result<ChannelName, PortError> {
     }
 }
 
+pub(crate) fn parse_snapshot_name(msg: &OscMessage) -> Result<SnapshotName, PortError> {
+    match msg.args.first() {
+        Some(OscType::String(s)) => SnapshotName::new(
+            s.chars()
+                .filter(|c| !c.is_control())
+                .take(SNAPSHOT_NAME_MAX_CHARS)
+                .collect::<String>(),
+        )
+        .map_err(|e| PortError::Protocol(e.to_string())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected name payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
+/// `None` si la mesa da un numero que no es un hueco: no hay escena cargada.
+pub(crate) fn parse_snapshot_index(msg: &OscMessage) -> Result<Option<SnapshotId>, PortError> {
+    match msg.args.first() {
+        Some(OscType::Int(v)) => Ok(u8::try_from(*v).ok().and_then(|n| SnapshotId::new(n).ok())),
+        other => Err(PortError::Protocol(format!(
+            "unexpected snapshot payload on {}: {other:?}",
+            msg.addr
+        ))),
+    }
+}
+
 pub(crate) fn parse_color(msg: &OscMessage) -> Result<ChannelColor, PortError> {
     let index = match msg.args.first() {
         Some(OscType::Int(v)) => u8::try_from(*v).ok(),
@@ -180,6 +208,34 @@ pub(crate) fn parse_tap(msg: &OscMessage) -> Result<SendTap, PortError> {
     })
 }
 
+/// Lo continuo viaja como posicion `0.0..=1.0`; lo demas, como entero.
+pub(crate) fn setting_arg(setting: Setting) -> OscType {
+    if setting.param().scale().is_discrete() {
+        // Los valores son indices pequenos: la conversion es exacta.
+        #[allow(clippy::cast_possible_truncation)]
+        OscType::Int(setting.value() as i32)
+    } else {
+        OscType::Float(setting.position())
+    }
+}
+
+pub(crate) fn parse_setting(param: Param, msg: &OscMessage) -> Result<Setting, PortError> {
+    let setting = match (msg.args.first(), param.scale().is_discrete()) {
+        (Some(OscType::Int(v)), true) => {
+            u8::try_from(*v).ok().map(|v| Setting::new(param, v.into()))
+        }
+        (Some(OscType::Float(v)), false) => Some(Setting::at(param, *v)),
+        _ => None,
+    };
+    match setting {
+        Some(Ok(setting)) => Ok(setting),
+        _ => Err(PortError::Protocol(format!(
+            "unexpected payload on {}: {:?}",
+            msg.addr, msg.args
+        ))),
+    }
+}
+
 /// El algoritmo de `/fx/N/type`: un entero.
 pub(crate) fn parse_effect(msg: &OscMessage) -> Result<EffectType, PortError> {
     match msg.args.first() {
@@ -236,6 +292,17 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             _ => None,
         };
     }
+    if msg.addr == address::SNAPSHOT_INDEX {
+        return parse_snapshot_index(msg)
+            .ok()
+            .flatten()
+            .map(|id| MixerEvent::SnapshotChanged { id });
+    }
+    if let Some(id) = address::parse_snapshot_name(&msg.addr) {
+        return parse_snapshot_name(msg)
+            .ok()
+            .map(|name| MixerEvent::SnapshotRenamed { id, name });
+    }
     if let Some(channel) = address::parse_stereo_link(&msg.addr) {
         return parse_switch(msg)
             .ok()
@@ -262,6 +329,11 @@ pub(crate) fn to_event(msg: &OscMessage) -> Option<MixerEvent> {
             }
             _ => None,
         };
+    }
+    if let Some((channel, param)) = address::parse_param(&msg.addr) {
+        return parse_setting(param, msg)
+            .ok()
+            .map(|setting| MixerEvent::ParamChanged { channel, setting });
     }
     if let Some(fx) = address::parse_effect_type(&msg.addr) {
         return parse_effect(msg)
@@ -403,5 +475,42 @@ mod tests {
             None
         );
         assert_eq!(to_event(&msg("/xinfo", vec![])), None);
+    }
+
+    #[test]
+    fn snapshot_messages_become_events() {
+        let id = SnapshotId::new(7).unwrap();
+        let index = |n| to_event(&msg("/-snap/index", vec![OscType::Int(n)]));
+        assert_eq!(index(7), Some(MixerEvent::SnapshotChanged { id }));
+        assert_eq!(index(0), None);
+        assert_eq!(index(-1), None);
+        let name = SnapshotName::new("Prueba").unwrap();
+        assert_eq!(
+            to_event(&msg(
+                "/-snap/07/name",
+                vec![OscType::String("Prueba".into())]
+            )),
+            Some(MixerEvent::SnapshotRenamed { id, name })
+        );
+    }
+
+    #[test]
+    fn params_travel_as_position_or_index() {
+        let channel = ChannelId::input(5).unwrap();
+        let trim = Setting::new(Param::UsbTrim, 9.0).unwrap();
+        let on = Setting::new(Param::LowCutOn, 1.0).unwrap();
+        assert_eq!(setting_arg(trim), OscType::Float(0.75));
+        assert_eq!(setting_arg(on), OscType::Int(1));
+        for (addr, setting) in [("rtntrim", trim), ("hpon", on)] {
+            let incoming = msg(&format!("/ch/05/preamp/{addr}"), vec![setting_arg(setting)]);
+            assert_eq!(
+                to_event(&incoming),
+                Some(MixerEvent::ParamChanged { channel, setting })
+            );
+        }
+        // Tipo equivocado o fuera de la lista.
+        for arg in [OscType::Float(1.0), OscType::Int(2), OscType::Int(-1)] {
+            assert!(parse_setting(Param::LowCutOn, &msg("/x", vec![arg])).is_err());
+        }
     }
 }

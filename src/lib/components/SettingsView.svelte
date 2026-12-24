@@ -1,9 +1,17 @@
 <script lang="ts">
   // Specs 019 y 070: ajustes guardados en el dispositivo.
+  import { MediaQuery } from "svelte/reactivity";
+  import { hasKeyboard } from "../stores/keyboard.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { CHOICES, settings, type Settings } from "../stores/settings.svelte";
   import { defaultName, stripLabel } from "../strips";
+  import ShortcutsCard from "./ShortcutsCard.svelte";
   import VersionCard from "./VersionCard.svelte";
+
+  const narrow = new MediaQuery("max-width: 699.98px");
+  // Spec 072: los atajos, en su propia pestana y solo con teclado.
+  let tab = $state<"general" | "shortcuts">("general");
+  const tabs = $derived(hasKeyboard && !narrow.current);
 
   const choosable = $derived(mixer.channels.filter((c) => c.id !== "lr"));
 
@@ -39,6 +47,12 @@
           note: "Más anchas para dedos, más estrechas para ver todo",
         },
         { kind: "switch", key: "dbScale", label: "Escala de dB junto al fader" },
+        {
+          kind: "choice",
+          key: "peakHold",
+          label: "Retención de pico",
+          note: "Con Siempre, las marcas se borran en Niveles",
+        },
       ],
     },
     {
@@ -61,7 +75,10 @@
     },
     {
       title: "Seguridad",
-      rows: [{ kind: "switch", key: "confirmPhantom", label: "Preguntar antes de dar phantom" }],
+      rows: [
+        { kind: "switch", key: "confirmPhantom", label: "Preguntar antes de dar phantom" },
+        { kind: "switch", key: "confirmScene", label: "Preguntar antes de cargar una escena" },
+      ],
     },
   ];
 
@@ -72,56 +89,68 @@
 </script>
 
 <section class="settings">
-  {#each GROUPS as group (group.title)}
+  {#if tabs}
+    <div class="segmented tabs" role="group" aria-label="Ajustes">
+      <button aria-pressed={tab === "general"} onclick={() => (tab = "general")}>General</button>
+      <button aria-pressed={tab === "shortcuts"} onclick={() => (tab = "shortcuts")}>
+        Atajos de teclado
+      </button>
+    </div>
+  {/if}
+  {#if tabs && tab === "shortcuts"}
+    <ShortcutsCard />
+  {:else}
+    {#each GROUPS as group (group.title)}
+      <div class="card">
+        <h2>{group.title}</h2>
+        {#each group.rows.filter((r) => r.key !== "myBus" || settings.values.role === "musico") as row (row.key)}
+          <div class="row">
+            <span>
+              {row.label}
+              {#if row.note}<small class="muted-text">{row.note}</small>{/if}
+            </span>
+            {#if row.kind === "choice"}
+              <div class="segmented" role="group" aria-label={row.label}>
+                {#each CHOICES[row.key] as [value, text] (value)}
+                  <button
+                    aria-pressed={settings.values[row.key] === value}
+                    onclick={() => settings.set(row.key, value)}
+                  >
+                    {text}
+                  </button>
+                {/each}
+              </div>
+            {:else}
+              <button
+                class="switch"
+                role="switch"
+                aria-label={row.label}
+                aria-checked={settings.values[row.key]}
+                onclick={() => settings.set(row.key, !settings.values[row.key])}
+              >
+                {settings.values[row.key] ? "Sí" : "No"}
+              </button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/each}
+
     <div class="card">
-      <h2>{group.title}</h2>
-      {#each group.rows.filter((r) => r.key !== "myBus" || settings.values.role === "musico") as row (row.key)}
-        <div class="row">
-          <span>
-            {row.label}
-            {#if row.note}<small class="muted-text">{row.note}</small>{/if}
-          </span>
-          {#if row.kind === "choice"}
-            <div class="segmented" role="group" aria-label={row.label}>
-              {#each CHOICES[row.key] as [value, text] (value)}
-                <button
-                  aria-pressed={settings.values[row.key] === value}
-                  onclick={() => settings.set(row.key, value)}
-                >
-                  {text}
-                </button>
-              {/each}
-            </div>
-          {:else}
-            <button
-              class="switch"
-              role="switch"
-              aria-label={row.label}
-              aria-checked={settings.values[row.key]}
-              onclick={() => settings.set(row.key, !settings.values[row.key])}
-            >
-              {settings.values[row.key] ? "Sí" : "No"}
-            </button>
-          {/if}
-        </div>
-      {/each}
+      <h2>Mi capa</h2>
+      <p class="muted-text">Las tiras que quieres tener juntas en Mezcla. Se guarda en este dispositivo.</p>
+      <div class="chips" role="group" aria-label="Tiras de Mi capa">
+        {#each choosable as c (c.id)}
+          <button aria-pressed={settings.values.myLayer.includes(c.id)} onclick={() => toggle(c.id)}>
+            <span class="mono">{stripLabel(c.id)}</span>
+            {c.name || defaultName(c.id)}
+          </button>
+        {/each}
+      </div>
     </div>
-  {/each}
 
-  <div class="card">
-    <h2>Mi capa</h2>
-    <p class="muted-text">Las tiras que quieres tener juntas en Mezcla. Se guarda en este dispositivo.</p>
-    <div class="chips" role="group" aria-label="Tiras de Mi capa">
-      {#each choosable as c (c.id)}
-        <button aria-pressed={settings.values.myLayer.includes(c.id)} onclick={() => toggle(c.id)}>
-          <span class="mono">{stripLabel(c.id)}</span>
-          {c.name || defaultName(c.id)}
-        </button>
-      {/each}
-    </div>
-  </div>
-
-  <VersionCard />
+    <VersionCard />
+  {/if}
 </section>
 
 <style>
@@ -140,6 +169,9 @@
     flex-direction: column;
     gap: 10px;
     max-width: 800px;
+  }
+  .tabs {
+    align-self: flex-start;
   }
   .row {
     display: flex;

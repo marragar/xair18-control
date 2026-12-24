@@ -4,24 +4,38 @@
   import { MediaQuery } from "svelte/reactivity";
   import { STRIP_COLORS } from "../colors";
   import { mixer } from "../stores/mixer.svelte";
+  import { symbolOf } from "../stores/symbols";
+  import { SYMBOLS } from "../symbols";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
-  import { BLOCK_TITLES, defaultName, stripBlocks, stripLabel, stripTitle } from "../strips";
+  import { BLOCK_TITLES, defaultName, hasSends, stripBlocks, stripLabel, stripTitle } from "../strips";
   import type { BlockId } from "../strips";
+  import Icon from "./Icon.svelte";
   import ChannelStrip from "./ChannelStrip.svelte";
+  import CompCard from "./CompCard.svelte";
+  import EqCard from "./EqCard.svelte";
+  import GateCard from "./GateCard.svelte";
   import InsertCard from "./InsertCard.svelte";
   import PreampCard from "./PreampCard.svelte";
+  import PresetBar from "./PresetBar.svelte";
   import SendsCard from "./SendsCard.svelte";
+  import SymbolPicker from "./SymbolPicker.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
-  let colors = $state(false);
+  /** Panel abierto bajo la cabecera. */
+  let panel = $state<"color" | "symbol" | null>(null);
 
   const channel = $derived(mixer.strip(nav.selected) ?? mixer.channels[0]);
+  const symbol = $derived(channel ? symbolOf(channel) : null);
   // En estrecho no hay vista general: se ve un bloque cada vez.
   const tabs = $derived<BlockId[]>(
     channel ? [...(narrow.current ? [] : (["general"] as const)), ...stripBlocks(channel.id)] : [],
   );
   const block = $derived(tabs.includes(nav.block) ? nav.block : tabs[0]);
+
+  function toggle(which: "color" | "symbol"): void {
+    panel = panel === which ? null : which;
+  }
 
   function step(by: number): void {
     const ids = mixer.channels.map((c) => c.id);
@@ -33,6 +47,13 @@
 {#snippet card(id: BlockId)}
   {#if id === "preamp"}
     <PreampCard {channel} />
+  {:else if id === "gate"}
+    <GateCard {channel} />
+  {:else if id === "comp" && channel.id.startsWith("ch")}
+    <CompCard {channel} />
+  {:else if id === "eq" && hasSends(channel.id)}
+    <!-- Las tiras con envios son las que tienen el EQ de 4 bandas. -->
+    <EqCard {channel} />
   {:else if id === "insert"}
     <InsertCard {channel} />
   {:else if id === "sends"}
@@ -85,13 +106,22 @@
 
       <button
         class="paint"
-        aria-expanded={colors && !settings.values.concert}
+        aria-expanded={panel === "color" && !settings.values.concert}
         disabled={settings.values.concert}
-        onclick={() => (colors = !colors)}
+        onclick={() => toggle("color")}
         style:--hue={(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]).hue}
       >
         <span class="swatch" aria-hidden="true"></span>
         Color
+      </button>
+      <button
+        class="paint"
+        aria-expanded={panel === "symbol"}
+        aria-label="Símbolo"
+        onclick={() => toggle("symbol")}
+      >
+        {#if symbol}<Icon path={SYMBOLS[symbol].icon} />{/if}
+        {#if !narrow.current || !symbol}Símbolo{/if}
       </button>
 
       <div class="segmented tabs" role="group" aria-label="Bloques del canal">
@@ -103,7 +133,9 @@
       </div>
     </div>
 
-    {#if colors && !settings.values.concert}
+    {#if panel === "symbol"}
+      <SymbolPicker {channel} />
+    {:else if panel === "color" && !settings.values.concert}
       <div class="colors" role="group" aria-label="Color">
         {#each STRIP_COLORS as color (color.index)}
           <button
@@ -116,6 +148,12 @@
           ></button>
         {/each}
       </div>
+    {/if}
+
+    {#if hasSends(channel.id) && block !== "sends"}
+      {#key channel.id}
+        <PresetBar {channel} {block} />
+      {/key}
     {/if}
 
     <div class="body">

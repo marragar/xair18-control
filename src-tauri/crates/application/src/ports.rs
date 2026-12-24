@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MixerInfo, Mute, Pan, ParamValue, SendTap,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, SendTap, Setting,
+    SnapshotId, SnapshotName,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -94,6 +95,18 @@ pub enum MixerEvent {
         channel: ChannelId,
         bus: BusId,
         tap: SendTap,
+    },
+    ParamChanged {
+        channel: ChannelId,
+        setting: Setting,
+    },
+    /// Se ha cargado o guardado una escena.
+    SnapshotChanged {
+        id: SnapshotId,
+    },
+    SnapshotRenamed {
+        id: SnapshotId,
+        name: SnapshotName,
     },
     FxSendLevelChanged {
         channel: ChannelId,
@@ -255,6 +268,51 @@ pub trait MixerPort: Send + Sync {
         bus: BusId,
     ) -> impl Future<Output = Result<SendTap, PortError>> + Send;
 
+    /// Parametro de procesado de una tira. Los que tiene cada tira los dice
+    /// [`Param::in_block`].
+    fn set_param(
+        &self,
+        channel: ChannelId,
+        setting: Setting,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn get_param(
+        &self,
+        channel: ChannelId,
+        param: Param,
+    ) -> impl Future<Output = Result<Setting, PortError>> + Send;
+
+    /// Nombre de un hueco de escena; vacio si no se ha usado.
+    fn get_snapshot_name(
+        &self,
+        id: SnapshotId,
+    ) -> impl Future<Output = Result<SnapshotName, PortError>> + Send;
+
+    /// La ultima escena cargada o guardada. `None` si no hay ninguna.
+    fn get_current_snapshot(
+        &self,
+    ) -> impl Future<Output = Result<Option<SnapshotId>, PortError>> + Send;
+
+    /// Cambia el estado entero de la mesa.
+    fn load_snapshot(&self, id: SnapshotId) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Guarda el estado actual, sustituyendo lo que hubiera.
+    fn save_snapshot(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Cambia el nombre sin tocar lo guardado.
+    fn rename_snapshot(
+        &self,
+        id: SnapshotId,
+        name: SnapshotName,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    fn delete_snapshot(&self, id: SnapshotId)
+        -> impl Future<Output = Result<(), PortError>> + Send;
+
     /// Cuanto manda `channel` al efecto `fx`.
     fn set_fx_send_level(
         &self,
@@ -339,6 +397,17 @@ pub trait MixerPort: Send + Sync {
 
     /// Espera el siguiente cambio notificado por el mezclador.
     fn next_event(&self) -> impl Future<Output = Result<MixerEvent, PortError>> + Send;
+
+    /// Bloques de medidores que se quieren recibir; sustituye a los anteriores.
+    /// Mantener viva la peticion es responsabilidad de infraestructura.
+    fn watch_meters(
+        &self,
+        blocks: Vec<MeterBlock>,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
+
+    /// Espera la siguiente lectura de un bloque pedido. Si se consumen despacio
+    /// se pierden las mas antiguas.
+    fn next_meters(&self) -> impl Future<Output = Result<MeterFrame, PortError>> + Send;
 }
 
 /// Descubrimiento de mezcladores en la red local.

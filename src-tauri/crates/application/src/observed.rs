@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, Mute, Pan, ParamValue, SendTap, INPUT_CHANNELS,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, SendTap, Setting, SnapshotId,
+    SnapshotName, INPUT_CHANNELS,
 };
 
 use crate::{MixerEvent, MixerPort, PortError};
@@ -246,6 +247,50 @@ impl<M: MixerPort> MixerPort for Observed<M> {
 
     async fn get_insert_on(&self, channel: ChannelId) -> Result<bool, PortError> {
         self.inner.get_insert_on(channel).await
+    }
+
+    async fn set_param(&self, channel: ChannelId, setting: Setting) -> Result<(), PortError> {
+        let result = self.inner.set_param(channel, setting).await;
+        self.done(result, MixerEvent::ParamChanged { channel, setting })
+    }
+
+    async fn get_param(&self, channel: ChannelId, param: Param) -> Result<Setting, PortError> {
+        self.inner.get_param(channel, param).await
+    }
+
+    async fn get_snapshot_name(&self, id: SnapshotId) -> Result<SnapshotName, PortError> {
+        self.inner.get_snapshot_name(id).await
+    }
+
+    async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
+        self.inner.get_current_snapshot().await
+    }
+
+    async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let result = self.inner.load_snapshot(id).await;
+        self.done(result, MixerEvent::SnapshotChanged { id })
+    }
+
+    /// Sin aviso: guardar no cambia nada de lo que ven los demas.
+    async fn save_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        self.inner.save_snapshot(id, name).await
+    }
+
+    async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let result = self.inner.rename_snapshot(id, name.clone()).await;
+        self.done(result, MixerEvent::SnapshotRenamed { id, name })
+    }
+
+    async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        self.inner.delete_snapshot(id).await
+    }
+
+    async fn watch_meters(&self, blocks: Vec<MeterBlock>) -> Result<(), PortError> {
+        self.inner.watch_meters(blocks).await
+    }
+
+    async fn next_meters(&self) -> Result<MeterFrame, PortError> {
+        self.inner.next_meters().await
     }
 
     async fn keepalive(&self) -> Result<(), PortError> {

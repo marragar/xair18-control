@@ -5,6 +5,7 @@
 //! una llamada a un caso de uso (CLAUDE.md, regla 5).
 
 mod commands;
+mod desk_file;
 mod dto;
 mod hub;
 mod server;
@@ -16,6 +17,8 @@ use tauri::{Emitter, Manager};
 
 /// Nombre del evento que recibe el frontend con cada cambio del mezclador.
 pub const MIXER_EVENT: &str = "mixer-event";
+/// Evento con cada lectura de medidores (spec 030).
+pub const METERS_EVENT: &str = "mixer-meters";
 /// Ha cambiado algo de los musicos: avisos o permisos (spec 101).
 pub const MUSICIANS_EVENT: &str = "musicians-changed";
 
@@ -57,6 +60,24 @@ pub fn run() {
             commands::get_bus_sends,
             commands::set_send_level,
             commands::set_send_tap,
+            commands::watch_meters,
+            commands::get_params,
+            commands::set_param,
+            commands::set_param_position,
+            commands::get_snapshots,
+            commands::get_current_snapshot,
+            commands::load_snapshot,
+            commands::save_snapshot,
+            commands::rename_snapshot,
+            commands::delete_snapshot,
+            commands::list_copies,
+            commands::save_copy,
+            commands::open_copy,
+            commands::check_copy,
+            commands::apply_copy,
+            commands::remember_desk,
+            commands::get_differences,
+            commands::restore_strips,
             commands::get_channel_fx_sends,
             commands::get_fx_sends,
             commands::set_fx_send_level,

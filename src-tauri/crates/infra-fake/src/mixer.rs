@@ -4,8 +4,18 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, Mute, Pan, ParamValue, SendTap,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, SendTap, Setting, SnapshotId,
+    SnapshotName,
 };
+
+/// Lo que guarda una escena del fake: basta para comprobar que se recupera.
+#[derive(Debug, Clone)]
+struct Saved {
+    name: SnapshotName,
+    faders: HashMap<ChannelId, Fader>,
+    mutes: HashMap<ChannelId, Mute>,
+    params: HashMap<(ChannelId, Param), Setting>,
+}
 
 #[derive(Debug, Default)]
 struct State {
@@ -21,6 +31,10 @@ struct State {
     phantoms: HashSet<ChannelId>,
     send_levels: HashMap<(ChannelId, BusId), Fader>,
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
+    params: HashMap<(ChannelId, Param), Setting>,
+    silent: HashSet<Param>,
+    snapshots: HashMap<SnapshotId, Saved>,
+    current_snapshot: Option<SnapshotId>,
     fx_send_levels: HashMap<(ChannelId, FxId), Fader>,
     fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
     effects: HashMap<FxId, EffectType>,
@@ -28,6 +42,8 @@ struct State {
     insert_slots: HashMap<ChannelId, InsertSlot>,
     insert_on: HashMap<ChannelId, bool>,
     events: VecDeque<MixerEvent>,
+    watched: Vec<MeterBlock>,
+    meters: VecDeque<MeterFrame>,
     offline: bool,
     keepalives: usize,
 }
@@ -122,6 +138,24 @@ impl FakeMixer {
         state
             .events
             .push_back(MixerEvent::FaderChanged { channel, fader });
+    }
+
+    /// Simula que la mesa no conoce la direccion de un parametro.
+    pub fn simulate_missing_param(&self, param: Param) {
+        self.lock().silent.insert(param);
+    }
+
+    /// Bloques de medidores pedidos.
+    pub fn watched_meters(&self) -> Vec<MeterBlock> {
+        self.lock().watched.clone()
+    }
+
+    /// Simula una lectura de medidores. Como la mesa, solo llega si se ha pedido.
+    pub fn simulate_meters(&self, frame: MeterFrame) {
+        let mut state = self.lock();
+        if state.watched.contains(&frame.block) {
+            state.meters.push_back(frame);
+        }
     }
 
     /// Simula que otro cliente cambia un mute.
@@ -324,6 +358,86 @@ impl MixerPort for FakeMixer {
             .unwrap_or_default())
     }
 
+    async fn set_param(&self, channel: ChannelId, setting: Setting) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.params.insert((channel, setting.param()), setting);
+        Ok(())
+    }
+
+    /// Por defecto, a mitad de recorrido lo continuo y a cero lo demas.
+    async fn get_param(&self, channel: ChannelId, param: Param) -> Result<Setting, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        if state.silent.contains(&param) {
+            return Err(PortError::Timeout);
+        }
+        let position = if param.scale().is_discrete() {
+            0.0
+        } else {
+            0.5
+        };
+        match state.params.get(&(channel, param)) {
+            Some(setting) => Ok(*setting),
+            None => Setting::at(param, position).map_err(|e| PortError::Protocol(e.to_string())),
+        }
+    }
+
+    async fn get_snapshot_name(&self, id: SnapshotId) -> Result<SnapshotName, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let saved = state.snapshots.get(&id);
+        Ok(saved.map(|s| s.name.clone()).unwrap_or_default())
+    }
+
+    async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        Ok(state.current_snapshot)
+    }
+
+    async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        if let Some(saved) = state.snapshots.get(&id).cloned() {
+            state.faders = saved.faders;
+            state.mutes = saved.mutes;
+            state.params = saved.params;
+            state.current_snapshot = Some(id);
+        }
+        Ok(())
+    }
+
+    async fn save_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        let saved = Saved {
+            name,
+            faders: state.faders.clone(),
+            mutes: state.mutes.clone(),
+            params: state.params.clone(),
+        };
+        state.snapshots.insert(id, saved);
+        state.current_snapshot = Some(id);
+        Ok(())
+    }
+
+    async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        if let Some(saved) = state.snapshots.get_mut(&id) {
+            saved.name = name;
+        }
+        Ok(())
+    }
+
+    async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.snapshots.remove(&id);
+        Ok(())
+    }
+
     async fn set_fx_send_level(
         &self,
         channel: ChannelId,
@@ -444,5 +558,19 @@ impl MixerPort for FakeMixer {
         let mut state = self.lock();
         state.ensure_online()?;
         state.events.pop_front().ok_or(PortError::Timeout)
+    }
+
+    async fn watch_meters(&self, blocks: Vec<MeterBlock>) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.watched = blocks;
+        Ok(())
+    }
+
+    /// No bloquea, como `next_event`.
+    async fn next_meters(&self) -> Result<MeterFrame, PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.meters.pop_front().ok_or(PortError::Timeout)
     }
 }

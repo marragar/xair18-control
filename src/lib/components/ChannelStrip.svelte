@@ -2,14 +2,23 @@
   import { onDestroy } from "svelte";
   import { STRIP_COLORS } from "../colors";
   import { formatDb } from "../fader";
+  import { meters } from "../stores/meters.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
+  import { symbolOf } from "../stores/symbols";
+  import { SYMBOLS } from "../symbols";
+  import Icon from "./Icon.svelte";
+  import Meter from "./Meter.svelte";
+  import ReductionBar from "./ReductionBar.svelte";
   import PanControl from "./PanControl.svelte";
   import {
     defaultName,
+    hasComp,
     hasFxSends,
+    hasGate,
     hasSends,
+    isStereo,
     linkedPair,
     showsPan,
     stripLabel,
@@ -37,6 +46,7 @@
 
   const color = $derived(STRIP_COLORS[channel.color] ?? STRIP_COLORS[0]);
   const title = $derived(stripTitle(channel.id));
+  const symbol = $derived(symbolOf(channel));
   const name = $derived(channel.name || defaultName(channel.id));
 
   const sending = $derived(
@@ -58,6 +68,14 @@
       ? `Envío de ${title} al ${to!.kind === "bus" ? "bus" : "efecto"} ${to!.n}`
       : `Fader ${title}`,
   );
+
+  // Spec 072: la tira sobre la que actua el teclado.
+  const marked = $derived(
+    nav.section === "mix" && nav.marked && nav.selected === channel.id && settings.values.useShortcuts,
+  );
+
+  // Spec 020: los niveles se piden mientras haya alguna tira a la vista.
+  $effect(() => meters.watch("strips"));
 
   const ZERO_DB = 0.75;
   /** Pixeles que hay que mover el mando para que empiece el arrastre. */
@@ -125,7 +143,7 @@
     const sign = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
     if (!sign) return;
     event.preventDefault();
-    set(level + sign * (settings.values.fineKeys ? 0.002 : 0.01));
+    set(level + sign * settings.fineStep);
   }
 
   // Si se cambia de seccion en pleno arrastre no llega el pointerup, y los
@@ -133,7 +151,12 @@
   onDestroy(() => dragging(false));
 </script>
 
-<div class="strip" class:muted={channel.muted}>
+<div
+  class={["strip", { muted: channel.muted, marked }]}
+  {@attach (node) => {
+    if (marked) node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }}
+>
   <button
     class={["head", { inverted: color.inverted }]}
     style:--hue={color.hue}
@@ -141,7 +164,9 @@
     onclick={() => nav.openChannel(channel.id)}
   >
     <span class="number mono">
-      {stripLabel(channel.id)}{#if channel.phantom}<span class="phantom">48V</span>{/if}
+      {stripLabel(channel.id)}
+      {#if channel.phantom}<span class="phantom">48V</span>{/if}
+      {#if symbol}<Icon path={SYMBOLS[symbol].icon} />{/if}
     </span>
     {#if name}
       <span class="name">{name}</span>
@@ -170,6 +195,21 @@
         {/each}
       </div>
     {/if}
+    <div class="meter">
+      <Meter
+        reading={meters.reading("strips", channel.id)}
+        label={`Nivel ${title}`}
+        channels={isStereo(channel.id) ? 2 : 1}
+      />
+    </div>
+    <div class="reductions">
+      {#if hasGate(channel.id)}
+        <ReductionBar id={channel.id} by="gate" label={`Cuánto baja el gate, ${title}`} />
+      {/if}
+      {#if hasComp(channel.id)}
+        <ReductionBar id={channel.id} by="comp" label={`Cuánto baja el compresor, ${title}`} />
+      {/if}
+    </div>
     <div class="track" aria-hidden="true"></div>
     <input
       bind:this={input}
@@ -240,6 +280,9 @@
     overflow: hidden;
     min-height: 0;
   }
+  .marked {
+    box-shadow: inset 0 0 0 2px var(--ac);
+  }
   .head {
     display: flex;
     flex-direction: column;
@@ -266,15 +309,26 @@
     box-shadow: inset 0 -3px var(--hue);
   }
   .number {
+    display: flex;
+    align-items: center;
+    gap: 3px;
     font-size: 13px;
   }
+  .number > :global(svg) {
+    width: 19px;
+    height: 19px;
+  }
+  /* Con los 48 V al lado hay que apretarse. */
+  .phantom + :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
   .phantom {
-    margin-left: 5px;
-    padding: 0 3px;
+    padding: 0 1px;
     border-radius: 3px;
     background: var(--am);
     color: var(--am-ink);
-    font-size: 11px;
+    font-size: 10px;
   }
   .name {
     max-width: 100%;
@@ -310,12 +364,18 @@
     height: 40px;
   }
   .fader {
+    /* El recorrido va desplazado para dejar sitio al medidor. Con el ancho
+       normal (68 px) no sobra ni un pixel: escala, medidor, mando y barras. */
+    --cap-w: 36px;
+    --axis: calc(50% + 8px);
     position: relative;
     flex: 1;
     min-height: 130px;
   }
   /* El centro del mando (32 px de alto) se mueve entre 16 px y alto - 16 px. */
   .scale,
+  .meter,
+  .reductions,
   .track {
     position: absolute;
     top: 16px;
@@ -324,7 +384,7 @@
   .scale {
     left: 0;
     right: 0;
-    font-size: 11px;
+    font-size: 10px;
     color: var(--mu);
   }
   .scale span {
@@ -332,8 +392,18 @@
     left: 0;
     transform: translateY(-50%);
   }
+  .meter {
+    left: calc(var(--axis) - var(--cap-w) / 2 - 7px);
+    width: 7px;
+  }
+  /* A la derecha del mando. */
+  .reductions {
+    left: calc(var(--axis) + var(--cap-w) / 2 + 1px);
+    display: flex;
+    gap: 1px;
+  }
   .track {
-    left: 50%;
+    left: var(--axis);
     width: 6px;
     margin-left: -3px;
     border-radius: 3px;
@@ -342,10 +412,10 @@
   input[type="range"] {
     position: absolute;
     top: 0;
-    left: 50%;
-    width: 36px;
+    left: var(--axis);
+    width: var(--cap-w);
     height: 100%;
-    margin: 0 0 0 -18px;
+    margin: 0 0 0 calc(var(--cap-w) / -2);
     padding: 0;
     appearance: none;
     opacity: 0;
@@ -359,21 +429,21 @@
      valor toma un clic. */
   input[type="range"]::-webkit-slider-thumb {
     appearance: none;
-    width: 36px;
+    width: var(--cap-w);
     height: 32px;
   }
   input[type="range"]::-moz-range-thumb {
-    width: 36px;
+    width: var(--cap-w);
     height: 32px;
     border: 0;
   }
   .cap {
     position: absolute;
     top: calc((100% - 32px) * (1 - var(--value)));
-    left: 50%;
-    width: 36px;
+    left: var(--axis);
+    width: var(--cap-w);
     height: 32px;
-    margin-left: -18px;
+    margin-left: calc(var(--cap-w) / -2);
     border-radius: 5px;
     background: linear-gradient(var(--cap) 46%, var(--pz) 46%, var(--pz) 54%, var(--cap) 54%);
     box-shadow: 0 2px 5px #000a;
@@ -400,6 +470,21 @@
   /* Que se note que no es el fader principal. */
   .sending .cap {
     background: linear-gradient(var(--ac) 46%, var(--pz) 46%, var(--pz) 54%, var(--ac) 54%);
+  }
+  /* Tira estrecha, 58 px: todo mas justo. */
+  :global(:root[data-strip-width="estrecho"]) .strip {
+    padding: 0 3px 8px;
+  }
+  :global(:root[data-strip-width="estrecho"]) .head {
+    margin: 0 -3px;
+  }
+  :global(:root[data-strip-width="estrecho"]) .fader {
+    --cap-w: 30px;
+    --axis: calc(50% + 7px);
+  }
+  :global(:root[data-strip-width="estrecho"]) .reductions {
+    --bar-w: 2px;
+    margin-left: -1px;
   }
   .db {
     text-align: center;

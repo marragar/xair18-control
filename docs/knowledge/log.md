@@ -2,6 +2,9 @@
 
 ## 2026-12-24
 
+* **Verificado** (2026-12-24): guardar, renombrar, cargar y borrar [escenas](/protocol/snapshots.md), y poner una copia.
+* **Verificado** (2026-12-24): escritura del [procesado de canal](/protocol/channel-processing.md) en una entrada y [rafagas](/protocol/osc-transport.md) sin perdidas.
+* **Verificado** (2026-12-24, solo lectura): orden de `gate/mode` por su valor de fabrica, formato y caducidad de los [medidores](/protocol/meters.md) y direcciones de [escenas](/protocol/snapshots.md).
 * **Resto de efectos** (spec 042): descritos los combinados, el combinator, los de color, amplis y pitch; quedan descritos los 61, ninguno probado con la mesa ([efectos](/protocol/effects.md)).
 * **Dinamica y ecualizacion** (spec 041): descritos los algoritmos 27 a 38 y 41 a 47 sin probar con la mesa; las bandas de los GEQ son una suposicion ([efectos](/protocol/effects.md)).
 * **Modulacion** (spec 040): descritos los algoritmos 13 a 20 sin probar con la mesa; el mood filter tiene 14 parametros segun el codigo de Maillot, no 8 ([efectos](/protocol/effects.md)).
@@ -13,6 +16,15 @@
 
 ## 2026-12-23
 
+* **Update**: la app tambien separa 10 ms cada consulta de la ultima escritura ([transporte](/protocol/osc-transport.md)) y deja 200 ms tras guardar, renombrar o borrar una escena ([escenas](/protocol/snapshots.md)). Sin medir con la mesa.
+* **Update**: no hay forma publicada de leer una escena sin cargarla ([escenas](/protocol/snapshots.md), spec 085): se compara con el estado al cargarla.
+* **Update**: la app guarda la mesa en un archivo y la recupera ([escenas](/protocol/snapshots.md), spec 046). Sin probar con la mesa.
+* **Update**: la app lista, carga, guarda, renombra y borra escenas con `/-snap/...` ([escenas](/protocol/snapshots.md), specs 043 y 044). Sin probar con la mesa.
+* **Update**: la app separa 10 ms sus escrituras ([transporte](/protocol/osc-transport.md), spec 074): un preset son unos 45 valores seguidos. Falta comprobar con la mesa que baste.
+* **Update**: la app lee y cambia compresor y EQ de 4 bandas (specs 024 y 025) y pide `/meters/6`, lo que bajan gates y compresores ([medidores](/protocol/meters.md), spec 035). Sin probar con la mesa: paso de `dyn/mix`, orden de `eq/N/type` y signo de `/meters/6`.
+* **Update**: listas y pasos de [procesado de canal](/protocol/channel-processing.md) y tablas de fuentes de [routing](/protocol/routing.md), de un programa de la comunidad. El orden de los modos del gate no coincide entre fuentes.
+* **Update**: la app lee y cambia low-cut, trim de USB y polaridad (spec 022). Sin probar con la mesa.
+* **Update**: la app pide y descifra `/meters/1`, `/2`, `/3` y `/5` ([medidores](/protocol/meters.md), specs 030 a 033). Orden de bytes, de aux y de retornos sin verificar. `sniff --meters N` los ensena.
 * **Efectos** (spec 036): la app lee y escribe `/fx/N/type` como entero 0..60 y muestra la tabla de algoritmos. Sin probar con la mesa ([efectos](/protocol/effects.md)).
 * **Envios a efectos** (spec 028): la app lee y escribe `/ch/NN/mix/07..10/level` y `/tap` como FX1-FX4, y en `/rtn/aux` por analogia. Sin probar con la mesa ([procesado de canal](/protocol/channel-processing.md)).
 * **Envios** (spec 027): la app lee y escribe `/{ch,rtn}/.../mix/01..06/level` y `/tap`. En retornos y aux, por analogia: sin verificar ([procesado de canal](/protocol/channel-processing.md)).

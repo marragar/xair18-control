@@ -25,6 +25,12 @@ pub enum DomainError {
     InvalidGain(f32),
     /// Punto de envio que la mesa no tiene.
     SendTapOutOfRange(u8),
+    /// Valor de un parametro fuera de su rango o NaN.
+    InvalidParam(f32),
+    /// Hueco de escena que la mesa no tiene.
+    SnapshotOutOfRange(u8),
+    /// Nombre de escena demasiado largo o con caracteres de control.
+    InvalidSnapshotName,
     /// Algoritmo de efecto que la mesa no tiene.
     EffectTypeOutOfRange(u8),
     /// Parametro de efecto fuera de `1..=64`.
@@ -50,6 +56,9 @@ impl fmt::Display for DomainError {
             Self::ColorOutOfRange(c) => write!(f, "color {c} out of range"),
             Self::InvalidPan(v) => write!(f, "pan value {v} out of range 0.0..=1.0"),
             Self::SendTapOutOfRange(t) => write!(f, "send tap {t} out of range 0..=5"),
+            Self::InvalidParam(v) => write!(f, "parameter value {v} out of range"),
+            Self::SnapshotOutOfRange(n) => write!(f, "snapshot {n} out of range 1..=64"),
+            Self::InvalidSnapshotName => write!(f, "invalid snapshot name"),
             Self::EffectTypeOutOfRange(t) => write!(f, "effect type {t} out of range 0..=60"),
             Self::FxParamOutOfRange(p) => write!(f, "effect parameter {p} out of range 1..=64"),
             Self::ParamValueOutOfRange(v) => {

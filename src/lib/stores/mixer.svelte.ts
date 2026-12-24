@@ -1,16 +1,19 @@
 // Estado de la conexion y de las tiras (specs 002 y 012).
 
+import { LatestSender } from "../latest";
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
+import { stripTitle } from "../strips";
 import type {
   ChannelState,
   FxSendState,
-  MixerEvent,
   InsertState,
+  MixerEvent,
   MixerInfo,
-  ParamValue,
   Nudge,
+  ParamValue,
   SendState,
 } from "../types";
+import { history } from "./history.svelte";
 import { settings } from "./settings.svelte";
 
 /** Controles que se arrastran. */
@@ -18,6 +21,17 @@ type Control = "fader" | "pan" | "send" | "fxsend" | "fxparam";
 
 const LOCKED = "Modo concierto: eso está bloqueado. Sal del modo para cambiarlo.";
 const NOTICE_MS = 3500;
+
+/** Como llamar a cada cosa al deshacerla. */
+const FIELD_NAMES = {
+  fader: "fader",
+  pan: "paneo",
+  gain: "ganancia",
+  muted: "mute",
+  phantom: "48 V",
+  name: "nombre",
+  color: "color",
+};
 
 function sendKey(id: string, bus: number): string {
   return `${id}:${bus}`;
@@ -30,6 +44,8 @@ class MixerStore {
   channels = $state<ChannelState[]>([]);
   /** Envios ya leidos, por `tira:bus`. Se piden cuando se van a ver. */
   sends = $state<Record<string, SendState>>({});
+  /** Sube cada vez que cambia la mesa entera: la pantalla se monta de nuevo. */
+  generation = $state(0);
   /** Lo mismo para los envios a efectos, por `tira:efecto` (spec 028). */
   fxSends = $state<Record<string, FxSendState>>({});
   /** Algoritmo de cada procesador, por su numero (spec 036). */
@@ -40,11 +56,14 @@ class MixerStore {
   /** El insert de cada tira que tiene, ya leido (spec 029). */
   inserts = $state<Record<string, InsertState>>({});
 
+  /** Aviso de que lo leido en otros stores ya no vale (spec 058). */
+  onReread: () => void = () => {};
+
   /** Controles que el usuario esta arrastrando, como `fader:ch1` (RF-7). */
   #dragging = new Set<string>();
-  /** Envios continuos en curso por clave y ultimo envio pendiente. */
-  #inFlight = new Set<string>();
-  #pending = new Map<string, () => Promise<void>>();
+  /** Mutes a medio cambiar, por tira. */
+  #muting = new Map<string, Promise<void>>();
+  #sender = new LatestSender((e) => (this.error = errorMessage(e)));
   #unlisten: UnlistenFn | null = null;
 
   async connect(info: MixerInfo): Promise<void> {
@@ -54,7 +73,9 @@ class MixerStore {
       await mixerClient.connect(info.ip);
       this.#unlisten ??= await mixerClient.onMixerEvent((e) => this.#apply(e));
       this.channels = await mixerClient.getStrips();
-      this.connected = info;
+      // Un objeto nuevo por sesion: los demas stores lo comparan para saber si
+      // lo que tienen leido es de antes, tambien al volver a la misma mesa.
+      this.connected = { ...info };
     } catch (e) {
       this.error = errorMessage(e);
       await this.disconnect();
@@ -69,11 +90,27 @@ class MixerStore {
     await mixerClient.disconnect().catch(() => {});
     this.connected = null;
     this.channels = [];
+    this.#forgetRead();
+    history.clear();
+  }
+
+  #forgetRead(): void {
     this.sends = {};
     this.fxSends = {};
     this.effects = {};
     this.fxParams = {};
     this.inserts = {};
+  }
+
+  /** Vuelve a leerlo todo, por ejemplo al cargar una escena (spec 043). */
+  async refresh(): Promise<void> {
+    const session = this.connected;
+    const channels = await mixerClient.getStrips();
+    if (this.connected !== session) return;
+    this.channels = channels;
+    this.#forgetRead();
+    this.#dragging.clear();
+    this.generation++;
   }
 
   strip(id: string): ChannelState | undefined {
@@ -114,6 +151,15 @@ class MixerStore {
     const key = sendKey(id, fx);
     const send = this.fxSends[key];
     if (!send) return;
+    const before = send.level;
+    history.record({
+      key: `fxsend:${key}`,
+      label: `envío del ${stripTitle(id)} al efecto ${fx}`,
+      after: value,
+      current: () => this.fxSends[key]?.level,
+      restore: () => this.setFxSendLevel(id, fx, before),
+      continuous: true,
+    });
     send.level = value;
     void this.#latest(`fxsend:${key}`, async () => {
       const db = await mixerClient.setFxSendLevel(id, fx, value);
@@ -122,7 +168,7 @@ class MixerStore {
   }
 
   async setFxSendTap(id: string, fx: number, tap: number): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const send = this.fxSend(id, fx);
     if (!send) return;
     const before = send.tap;
@@ -147,7 +193,7 @@ class MixerStore {
   }
 
   async setEffect(fx: number, effect: number): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     try {
       // Se apunta cuando ya esta mandado: al verlo se piden sus parametros.
       await mixerClient.setEffect(fx, effect);
@@ -194,7 +240,7 @@ class MixerStore {
   }
 
   setEffectParam(fx: number, param: number, value: ParamValue): void {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const params = this.fxParams[fx];
     if (!params) return;
     params[param] = value;
@@ -226,7 +272,7 @@ class MixerStore {
     value: InsertState[K],
     write: () => Promise<void>,
   ): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const insert = this.inserts[id];
     if (!insert) return;
     const before = insert[key];
@@ -241,7 +287,7 @@ class MixerStore {
 
   /** `id` es la tira impar de la pareja. */
   async setStereoLink(id: string, linked: boolean): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const session = this.connected;
     try {
       await mixerClient.setStereoLink(id, linked);
@@ -254,6 +300,9 @@ class MixerStore {
       this.sends = {};
       this.fxSends = {};
       this.inserts = {};
+      // El procesado tambien puede haber cambiado, y con el lo que se deshace.
+      this.onReread();
+      history.clear();
     } catch (e) {
       this.error = errorMessage(e);
     }
@@ -301,6 +350,15 @@ class MixerStore {
       this.#warn(`El bus ${bus} es una copia. Suelta el enlace en Herramientas para tocarlo.`);
       return;
     }
+    const before = send.level;
+    history.record({
+      key: `send:${key}`,
+      label: `envío del ${stripTitle(id)} al bus ${bus}`,
+      after: value,
+      current: () => this.sends[key]?.level,
+      restore: () => this.setSendLevel(id, bus, before),
+      continuous: true,
+    });
     send.level = value;
     void this.#latest(`send:${key}`, async () => {
       const set = await mixerClient.setSendLevel(id, bus, value);
@@ -317,7 +375,7 @@ class MixerStore {
    * envios. Es el unico sitio por el que se escribe, asi que se comprueba aqui
    * ademas de desactivar los controles.
    */
-  #locked(): boolean {
+  locked(): boolean {
     if (!settings.values.concert) return false;
     this.#warn(LOCKED);
     return true;
@@ -351,15 +409,24 @@ class MixerStore {
   }
 
   async setSendTap(id: string, bus: number, tap: number): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const send = this.send(id, bus);
     if (!send) return;
     const before = send.tap;
+    const key = `tap:${sendKey(id, bus)}`;
+    history.record({
+      key,
+      label: `punto de envío del ${stripTitle(id)} al bus ${bus}`,
+      after: tap,
+      current: () => this.send(id, bus)?.tap,
+      restore: () => void this.setSendTap(id, bus, before),
+    });
     send.tap = tap;
     try {
       await mixerClient.setSendTap(id, bus, tap);
     } catch (e) {
       send.tap = before;
+      history.drop(key);
       this.error = errorMessage(e);
     }
   }
@@ -375,7 +442,10 @@ class MixerStore {
   /** Actualiza la UI al instante y envia a la mesa. */
   setFader(id: string, value: number): void {
     const ch = this.strip(id);
-    if (ch) ch.fader = value;
+    if (ch) {
+      this.#record(ch, "fader", value, (before) => this.setFader(id, before), true);
+      ch.fader = value;
+    }
     void this.#latest(`fader:${id}`, async () => {
       const db = await mixerClient.setFader(id, value);
       const strip = this.strip(id);
@@ -384,43 +454,73 @@ class MixerStore {
   }
 
   setPan(id: string, value: number): void {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const ch = this.strip(id);
-    if (ch) ch.pan = value;
+    if (ch) {
+      this.#record(ch, "pan", value, (before) => before !== null && this.setPan(id, before), true);
+      ch.pan = value;
+    }
     void this.#latest(`pan:${id}`, () => mixerClient.setPan(id, value));
   }
 
+  /**
+   * Cambia la pantalla al instante. La mesa lee el mute y lo invierte: dos
+   * seguidos van en fila, para que el segundo vea lo que ha hecho el primero.
+   */
   async toggleMute(id: string): Promise<void> {
-    try {
-      const muted = await mixerClient.toggleMute(id);
-      const ch = this.strip(id);
-      if (ch) ch.muted = muted;
-    } catch (e) {
-      this.error = errorMessage(e);
+    const strip = this.strip(id);
+    if (strip) {
+      this.#record(strip, "muted", !strip.muted, () => void this.toggleMute(id));
+      strip.muted = !strip.muted;
     }
+    const turn = (this.#muting.get(id) ?? Promise.resolve()).then(async () => {
+      const last = () => this.#muting.get(id) === turn;
+      try {
+        const muted = await mixerClient.toggleMute(id);
+        if (!last()) return;
+        const ch = this.strip(id);
+        if (ch) ch.muted = muted;
+        history.settle(`muted:${id}`, muted);
+      } catch (e) {
+        const ch = this.strip(id);
+        if (ch) ch.muted = !ch.muted;
+        history.drop(`muted:${id}`);
+        this.error = errorMessage(e);
+      } finally {
+        if (last()) this.#muting.delete(id);
+      }
+    });
+    this.#muting.set(id, turn);
+    await turn;
   }
 
   /** Ganancia en dB, dentro de lo que admite la mesa. */
   setGain(id: string, db: number): void {
-    if (this.#locked()) return;
+    if (this.locked()) return;
     const ch = this.strip(id);
     if (!ch || ch.gain === null || Number.isNaN(db)) return;
     const value = Math.min(60, Math.max(-12, db));
     const before = ch.gain;
+    this.#record(ch, "gain", value, (gain) => gain !== null && this.setGain(id, gain), true);
     ch.gain = value;
     void this.#latest(`gain:${id}`, async () => {
       try {
         const sent = await mixerClient.setGain(id, value);
-        if (ch.gain === value) ch.gain = sent;
+        if (ch.gain === value) {
+          ch.gain = sent;
+          history.settle(`gain:${id}`, sent);
+        }
       } catch (e) {
         ch.gain = before;
+        history.drop(`gain:${id}`);
         throw e;
       }
     });
   }
 
   async setPhantom(id: string, on: boolean): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
+    this.#recordChoice(id, "phantom", on, (before) => this.setPhantom(id, before === true));
     await this.#optimistic(id, "phantom", on, () => mixerClient.setPhantom(id, on));
   }
 
@@ -444,13 +544,45 @@ class MixerStore {
   }
 
   async setName(id: string, name: string): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
+    this.#recordChoice(id, "name", name, (before) => this.setName(id, before));
     await this.#optimistic(id, "name", name, () => mixerClient.setName(id, name));
   }
 
   async setColor(id: string, color: number): Promise<void> {
-    if (this.#locked()) return;
+    if (this.locked()) return;
+    this.#recordChoice(id, "color", color, (before) => this.setColor(id, before));
     await this.#optimistic(id, "color", color, () => mixerClient.setColor(id, color));
+  }
+
+  /** Apunta un cambio para poder deshacerlo. Se llama antes de hacerlo. */
+  #record<K extends keyof typeof FIELD_NAMES>(
+    ch: ChannelState,
+    key: K,
+    after: NonNullable<ChannelState[K]>,
+    restore: (before: ChannelState[K]) => void,
+    continuous = false,
+  ): void {
+    const before = ch[key];
+    if (before === after) return;
+    history.record({
+      key: `${key}:${ch.id}`,
+      label: `${FIELD_NAMES[key]} del ${stripTitle(ch.id)}`,
+      after,
+      current: () => this.strip(ch.id)?.[key] ?? undefined,
+      restore: () => restore(before),
+      continuous,
+    });
+  }
+
+  #recordChoice<K extends "phantom" | "name" | "color">(
+    id: string,
+    key: K,
+    after: NonNullable<ChannelState[K]>,
+    restore: (before: ChannelState[K]) => Promise<void>,
+  ): void {
+    const ch = this.strip(id);
+    if (ch) this.#record(ch, key, after, (before) => void restore(before));
   }
 
   /** Cambia la pantalla y, si la mesa no lo acepta, vuelve atras. */
@@ -468,32 +600,14 @@ class MixerStore {
       await send();
     } catch (e) {
       ch[key] = before;
+      history.drop(`${key}:${id}`);
       this.error = errorMessage(e);
     }
   }
 
-  /**
-   * Para controles que se arrastran: si ya hay un envio en curso con la misma
-   * clave, solo se guarda el ultimo (sin cola).
-   */
-  async #latest(key: string, send: () => Promise<void>): Promise<void> {
-    if (this.#inFlight.has(key)) {
-      this.#pending.set(key, send);
-      return;
-    }
-    this.#inFlight.add(key);
-    try {
-      await send();
-    } catch (e) {
-      this.error = errorMessage(e);
-    } finally {
-      this.#inFlight.delete(key);
-    }
-    const next = this.#pending.get(key);
-    if (next) {
-      this.#pending.delete(key);
-      await this.#latest(key, next);
-    }
+  /** Para controles que se arrastran: sin cola, solo se manda lo ultimo. */
+  #latest(key: string, send: () => Promise<void>): Promise<void> {
+    return this.#sender.send(key, send);
   }
 
   #apply(event: MixerEvent): void {
@@ -512,6 +626,7 @@ class MixerStore {
       if (send) send.tap = event.tap;
       return;
     }
+    if (event.kind === "scene" || event.kind === "scenename") return;
     if (event.kind === "insertslot") {
       const insert = this.inserts[event.id];
       if (insert) insert.slot = event.slot;
@@ -556,6 +671,8 @@ class MixerStore {
         ch.db = event.db;
         break;
       case "mute":
+        // Al invertirlo se lee antes: ese aviso trae el valor viejo.
+        if (this.#muting.has(event.id)) return;
         ch.muted = event.muted;
         break;
       case "link":

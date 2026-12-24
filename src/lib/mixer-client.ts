@@ -6,19 +6,28 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
+  Applied,
   ChannelState,
+  Copies,
+  CopySummary,
+  Difference,
   EffectState,
   FxParamState,
-  InsertState,
   FxSendState,
+  InsertState,
   Link,
+  MeterBlock,
+  Meters,
   MixerEvent,
   MixerInfo,
-  ParamValue,
   Nudge,
+  ParamBlock,
+  ParamValue,
   Problem,
+  Scene,
   SendState,
   ServerInfo,
+  Setting,
   UpdateStatus,
 } from "./types";
 
@@ -26,6 +35,7 @@ export { Denied, type Hello } from "./remote";
 export type { UnlistenFn };
 
 const MIXER_EVENT = "mixer-event";
+const METERS_EVENT = "mixer-meters";
 const MUSICIANS_EVENT = "musicians-changed";
 
 /** La pagina la ha servido la app a un navegador, no esta dentro de ella. */
@@ -131,6 +141,95 @@ export const mixerClient = {
 
   setSendTap(id: string, bus: number, tap: number): Promise<void> {
     return invoke("set_send_tap", { id, bus, tap });
+  },
+
+  /** Bloques de medidores que se quieren recibir; sustituye a los anteriores. */
+  watchMeters(blocks: MeterBlock[]): Promise<void> {
+    return invoke("watch_meters", { blocks });
+  },
+
+  onMeters(handler: (meters: Meters) => void): Promise<UnlistenFn> {
+    // El movil de un musico no los recibe.
+    if (remote) return Promise.resolve(() => {});
+    return listen<Meters>(METERS_EVENT, (e) => handler(e.payload));
+  },
+
+  getParams(id: string, block: ParamBlock): Promise<Setting[]> {
+    return invoke("get_params", { id, block });
+  },
+
+  /** Valor en la unidad del parametro. Devuelve lo enviado, ya redondeado. */
+  setParam(id: string, param: string, value: number): Promise<Setting> {
+    return invoke("set_param", { id, param, value });
+  },
+
+  /** Como `setParam`, con la posicion 0..1 del control. */
+  setParamPosition(id: string, param: string, position: number): Promise<Setting> {
+    return invoke("set_param_position", { id, param, position });
+  },
+
+  /** Los 64 huecos de escena. */
+  getSnapshots(): Promise<Scene[]> {
+    return invoke("get_snapshots");
+  },
+
+  /** La ultima escena cargada o guardada. */
+  getCurrentSnapshot(): Promise<Scene | null> {
+    return invoke("get_current_snapshot");
+  },
+
+  loadSnapshot(number: number): Promise<void> {
+    return invoke("load_snapshot", { number });
+  },
+
+  /** Devuelve el nombre que ha quedado en el hueco. */
+  saveSnapshot(number: number, name: string): Promise<string> {
+    return invoke("save_snapshot", { number, name });
+  },
+
+  /** Devuelve el nombre que ha quedado. */
+  renameSnapshot(number: number, name: string): Promise<string> {
+    return invoke("rename_snapshot", { number, name });
+  },
+
+  /** Devuelve el nombre que ha quedado: vacio si se ha borrado. */
+  deleteSnapshot(number: number): Promise<string> {
+    return invoke("delete_snapshot", { number });
+  },
+
+  listCopies(): Promise<Copies> {
+    return invoke("list_copies");
+  },
+
+  /** Lee la mesa entera y la guarda. Devuelve cuantos valores faltan. */
+  saveCopy(name: string, overwrite: boolean): Promise<number> {
+    return invoke("save_copy", { name, overwrite });
+  },
+
+  openCopy(name: string): Promise<string> {
+    return invoke("open_copy", { name });
+  },
+
+  /** Comprueba una copia sin tocar la mesa. */
+  checkCopy(content: string): Promise<CopySummary> {
+    return invoke("check_copy", { content });
+  },
+
+  applyCopy(content: string): Promise<Applied> {
+    return invoke("apply_copy", { content });
+  },
+
+  /** El estado de ahora pasa a ser la referencia. Devuelve cuantos valores faltan. */
+  rememberDesk(): Promise<number> {
+    return invoke("remember_desk");
+  },
+
+  getDifferences(): Promise<Difference[]> {
+    return invoke("get_differences");
+  },
+
+  restoreStrips(ids: string[]): Promise<Applied> {
+    return invoke("restore_strips", { ids });
   },
 
   getChannelFxSends(id: string): Promise<FxSendState[]> {

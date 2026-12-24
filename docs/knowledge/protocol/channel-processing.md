@@ -11,6 +11,9 @@ sources:
   - id: xair-api
     resource: https://github.com/onyx-and-iris/xair-api-python
     title: xair-api-python (strip.py, shared.py, bus.py, lr.py, rtn.py, util.py)
+  - id: xair-scene
+    resource: https://github.com/pmaillot/X32-Behringer/blob/master/XAirSetSceneParse.c
+    title: XAirSetScene.h y XAirSetSceneParse.c, P.-G. Maillot y Ken Mitchell (listas y pasos)
 x-xair-hardware-verified: false
 ---
 
@@ -35,13 +38,36 @@ aplica una escala por parametro, lineal (`min + (max-min)*v`) o logaritmica
 | Polaridad | `preamp/invert` | 0/1 |
 | Low-cut on | `preamp/hpon` | 0/1 |
 | Low-cut frecuencia | `preamp/hpf` | log 20..400 Hz |
-| Gate | `gate/on`, `mode` (gate, exp2, exp3, exp4, duck), `thr` (-80..0 dB), `range` (3..60), `attack` (0..120), `hold` (log 0.02..2000), `release` (log 5..4000), `keysrc`, `filter/on`, `filter/type`, `filter/f` (log 20..20000 Hz) | |
+| Gate | `gate/on`, `mode` (ver listas), `thr` (-80..0 dB), `range` (3..60), `attack` (0..120), `hold` (log 0.02..2000), `release` (log 5..4000), `keysrc`, `filter/on`, `filter/type`, `filter/f` (log 20..20000 Hz) | |
 | Compresor | `dyn/on`, `mode` (comp, exp), `det` (peak, rms), `env` (lin, log), `thr` (-60..0 dB), `ratio` (indice de 1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100), `knee` (0..5), `mgain` (0..24 dB), `attack`, `hold`, `release`, `mix` (0..100 %), `keysrc`, `auto`, `filter/...` | |
 | EQ | `eq/on`, `eq/mode` (peq, geq, teq), bandas `eq/1..4/` con `type`, `f` (log 20..20000 Hz), `g` (-15..+15 dB), `q` (log 0.3..10) | 4 bandas |
 | Insert | `insert/on` (0/1), `insert/sel` (entero) | ver [Insert](#insert) |
 | Mezcla | `mix/on`, `mix/fader`, `mix/lr` (asignado a LR) | ver [canales](/protocol/channel-addresses.md) |
 | Grupos | `grp/dca`, `grp/mute` | entero |
 | Automix | `automix/group`, `automix/weight` (-12..+12 dB) | |
+
+## Pasos y listas
+
+De un programa que carga escenas en el X Air[^xair-scene]. Coincide con lo medido
+en la mesa en lo que se ha podido comparar (low-cut, puntos de envio, fuente de
+las salidas), pero sin probar uno a uno:
+
+- **Pasos**: umbrales 0,5 dB; trim 0,25 dB; ganancia de EQ 0,25 dB; ganancia del
+  compresor 0,5 dB; ataque 1 ms; rango del gate 1 dB; `knee` 1. Los logaritmicos
+  tienen 100 pasos, salvo frecuencias de EQ y filtros (200) y Q (71).
+- **Q del EQ**: va al reves, `0.0` = Q 10 y `1.0` = Q 0,3.
+- `gate/mode`: 0 exp 2:1, 1 exp 3:1, 2 exp 4:1, 3 gate, 4 ducker. Es el orden de
+  `xair-api-python` y del X32. En la mesa el valor de fabrica es `3` (leido el
+  2026-12-24), lo que descarta el orden de la otra fuente, con el gate en el 0. Falta
+  verlo escrito en otra app.
+- `dyn/mode`: 0 compresor, 1 expansor. `dyn/det`: 0 pico, 1 RMS. `dyn/env`: 0
+  lineal, 1 logaritmica.
+- `dyn/ratio`: 1.1, 1.3, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 20, 100.
+- `keysrc` (gate y compresor): 0 el propio canal, 1..16 canales, 17..22 buses 1..6.
+- `filter/type`: 0 LC6, 1 LC12, 2 HC6, 3 HC12 (corte de graves o agudos, dB por
+  octava) y 4..8 paso banda de Q 1, 2, 3, 5 y 10.
+- `eq/N/type`: 0 LCut, 1 LShv, 2 PEQ, 3 VEQ, 4 HShv, 5 HCut.
+- `config/insrc`: 0..15 entradas 1..16, 16 apagado. `config/rtnsrc`: 0..17 USB 1..18.
 
 ## Insert
 
@@ -59,6 +85,15 @@ suposicion. La app lo lee y lo escribe asi (spec 029).
 | `/bus/1..6` | config, compresor, insert, GEQ, EQ de **6 bandas**, mezcla, grupos. Sin preamp ni gate |
 | `/fxsend/1..4` | config, mezcla y grupos |
 | `/lr` | config, compresor, insert, GEQ, EQ de 6 bandas, mezcla |
+
+## Escritura verificada con la mesa (2026-12-24, XR18V2 fw 1.19)
+
+En la entrada 16, los 49 parametros de la app (previo, gate, compresor y EQ de 4
+bandas) se escriben y se releen bien en todas las opciones de lista y en seis puntos de
+cada escala continua. Un valor entre dos pasos de una escala logaritmica se queda en el
+**paso de abajo**, no en el mas cercano (Q pedido 6,50, queda en 6,74), asi que la app
+redondea al paso antes de escribir. Recorridos todos los pasos: 100 en low-cut, hold y
+release, 200 en frecuencias de EQ y filtros y 71 en Q.
 
 ## Verificado con la mesa (2026-12-09, XR18V2 fw 1.19)
 
@@ -91,7 +126,8 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 - Tabla de nombres de colores.
 - Numeracion de `/-stat/solosw/NN` para buses, retornos y LR. La app solo pone
   solo en entradas y para quitarlos todos envia 0 a `01..50` (spec 014).
-- Gate, compresor y EQ: rangos y tablas de la libreria sin comprobar.
+- Gate, compresor y EQ: falta contrastar en otra app los nombres de las listas y los
+  valores con unidades. Los buses y el master no se han escrito.
 - Envios de `/rtn/aux` y `/rtn/1..4` (`mix/0B/level` y `mix/0B/tap`): la app
   los usa por analogia con las entradas (spec 027).
 - Que la ley de `mix/0B/level` sea la misma que la del fader: la app pinta sus
@@ -104,3 +140,4 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 Relacionado: [Direcciones de canal](/protocol/channel-addresses.md), [Medidores](/protocol/meters.md).
 
 [^xair-api]: onyx-and-iris, `xair-api-python`.
+[^xair-scene]: P.-G. Maillot y K. Mitchell, `X32-Behringer`.
