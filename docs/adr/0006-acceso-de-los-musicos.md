@@ -38,6 +38,7 @@ Reglas para la via del ordenador:
   componentes.
 - La app abre un puerto en la red local: hace falta controlar quien entra
   (invitacion por QR, pausar y quitar acceso) y avisar del cortafuegos.
+  La conexion no va cifrada ([ADR 0010](0010-moviles-sin-cifrar.md)).
 - Si se cierra la app del ordenador, el sonido sigue igual, pero los musicos
   conectados a el no pueden ajustar hasta que se abra otra vez.
 - En la via directa el bloqueo solo existe en la app: quien este en la red de la
