@@ -439,7 +439,7 @@ async fn params_are_written_and_read_by_block() {
         .await
         .unwrap();
 
-    assert_eq!(read.len(), 4);
+    assert_eq!(read.len(), 5);
     assert!(read.contains(&freq));
 }
 
@@ -459,7 +459,7 @@ async fn params_without_answer_are_skipped() {
 
     mixer.simulate_missing_param(Param::UsbTrim);
     let read = get.execute(ch, ParamBlock::Preamp).await.unwrap();
-    assert_eq!(read.len(), 3);
+    assert_eq!(read.len(), 4);
 
     for param in Param::in_block(ch, ParamBlock::Preamp) {
         mixer.simulate_missing_param(param);

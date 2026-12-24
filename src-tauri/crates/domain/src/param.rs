@@ -74,7 +74,7 @@ impl Scale {
 /// Grupo de parametros que se ve y se lee junto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ParamBlock {
-    /// Low-cut, trim de USB y polaridad. La ganancia va aparte ([`crate::Gain`]):
+    /// Fuente (analogica o USB), low-cut, trim de USB y polaridad. La ganancia va aparte ([`crate::Gain`]):
     /// es del previo fisico, no de la tira.
     Preamp,
     Gate,
@@ -117,6 +117,8 @@ impl GeqBand {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Param {
+    /// Si la tira escucha su canal USB en vez de su conector (spec 054).
+    UsbInput,
     LowCutOn,
     /// Hz.
     LowCutFrequency,
@@ -204,7 +206,8 @@ const fn linear(min: f32, max: f32, step: f32) -> Scale {
 impl Param {
     pub const fn scale(self) -> Scale {
         match self {
-            Self::LowCutOn
+            Self::UsbInput
+            | Self::LowCutOn
             | Self::PolarityInverted
             | Self::GateOn
             | Self::GateFilterOn
@@ -260,6 +263,7 @@ impl Param {
     pub fn in_block(channel: ChannelId, block: ParamBlock) -> Vec<Self> {
         match (block, channel.kind()) {
             (ParamBlock::Preamp, ChannelKind::Input(_)) => vec![
+                Self::UsbInput,
                 Self::LowCutOn,
                 Self::LowCutFrequency,
                 Self::UsbTrim,
@@ -489,7 +493,7 @@ mod tests {
     #[test]
     fn only_inputs_have_preamp_params() {
         let of = |channel| Param::in_block(channel, ParamBlock::Preamp).len();
-        assert_eq!(of(ChannelId::input(1).unwrap()), 4);
+        assert_eq!(of(ChannelId::input(1).unwrap()), 5);
         assert_eq!(of(ChannelId::main()), 0);
     }
 }

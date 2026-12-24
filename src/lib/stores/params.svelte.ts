@@ -12,6 +12,7 @@ import { mixer } from "./mixer.svelte";
 const BLOCK_NAMES: Record<string, string> = {
   lowcut: "low-cut",
   usb: "trim de USB",
+  "usb.input": "fuente de entrada",
   polarity: "polaridad",
   gate: "gate",
   comp: "compresor",
@@ -194,7 +195,7 @@ class ParamsStore {
     const before = now.value;
     history.record({
       key: keyOf(id, param),
-      label: `${BLOCK_NAMES[param.split(".")[0]] ?? param} del ${stripTitle(id)}`,
+      label: `${BLOCK_NAMES[param] ?? BLOCK_NAMES[param.split(".")[0]] ?? param} del ${stripTitle(id)}`,
       after: position,
       current: () => this.get(id, param)?.position,
       restore: () => void this.set(id, param, before),

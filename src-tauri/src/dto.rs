@@ -159,6 +159,7 @@ const GEQ_IDS: [&str; GeqBand::COUNT as usize] = [
 /// Nombre de un parametro en el frontend.
 pub fn param_id(param: Param) -> &'static str {
     match param {
+        Param::UsbInput => "usb.input",
         Param::LowCutOn => "lowcut.on",
         Param::LowCutFrequency => "lowcut.freq",
         Param::UsbTrim => "usb.trim",

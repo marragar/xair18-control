@@ -4,6 +4,7 @@ import type { SectionId } from "../sections";
 import type { BlockId, LayerId, SendTarget } from "../strips";
 
 export type ToolId = "copy" | "concert" | "tempo" | "differences" | "copies";
+export type RouteTab = "inputs" | "links";
 
 class NavStore {
   section = $state<SectionId>("mix");
@@ -23,6 +24,8 @@ class NavStore {
   monitorBus = $state(1);
   /** Herramienta que se ve en "Herramientas". */
   tool = $state<ToolId>("concert");
+  /** Apartado de "Routing". */
+  route = $state<RouteTab>("inputs");
   /** Procesador que se ve en "Efectos" (spec 036). */
   processor = $state(1);
   /** Pulso y figura de "Tempo para el delay" (spec 082). */
