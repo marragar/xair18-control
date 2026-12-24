@@ -3,6 +3,7 @@
   // (spec 081), tempo para el delay (spec 082), que ha cambiado desde la escena
   // (spec 085), copias y registro (spec 086) y GainAssist (spec 059).
   import AutoEqCard from "./AutoEqCard.svelte";
+  import ClashCard from "./ClashCard.svelte";
   import ConcertList from "./ConcertList.svelte";
   import CopiesCard from "./CopiesCard.svelte";
   import CopyMixes from "./CopyMixes.svelte";
@@ -22,6 +23,7 @@
       tools: [
         { id: "feedback", label: "Detector de acoples" },
         { id: "gains", label: "Ganancias guiadas" },
+        { id: "clashes", label: "Choques de frecuencias" },
         { id: "autoeq", label: "Auto EQ de sala" },
       ],
     },
@@ -68,6 +70,8 @@
   <div class="panel">
     {#if nav.tool === "feedback"}
       <FeedbackCard />
+    {:else if nav.tool === "clashes"}
+      <ClashCard />
     {:else if nav.tool === "gains"}
       <GainGuideCard />
     {:else if nav.tool === "autoeq"}
