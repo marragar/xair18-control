@@ -76,6 +76,8 @@ pub fn run() {
             commands::set_send_tap,
             commands::watch_meters,
             commands::set_analyzer,
+            commands::get_surround,
+            commands::place_surround,
             commands::get_params,
             commands::set_param,
             commands::set_param_position,

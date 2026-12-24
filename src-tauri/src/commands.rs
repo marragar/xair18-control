@@ -10,10 +10,10 @@ use std::time::Duration;
 use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
-use xair_application::{CutOutcome, Grant, ScopeEdit, Touched};
+use xair_application::{CutOutcome, Grant, ScopeEdit, Speakers, Touched};
 use xair_domain::{
-    room_proposal, BusId, ChannelId, Fader, FxId, Mute, Output, Pan, Param, ParamBlock, Route,
-    Setting, SnapshotId, SnapshotName, TargetCurve,
+    room_proposal, BusId, ChannelId, Depth, Fader, FxId, Mute, Output, Pan, Param, ParamBlock,
+    Route, Setting, SnapshotId, SnapshotName, TargetCurve,
 };
 use xair_infra_osc::XAIR_PORT;
 
@@ -21,11 +21,11 @@ use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
     finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
     parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
-    AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, CutDto, DeviceDto, DifferenceDto,
-    DoneDto, EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto,
-    MasterEqDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto,
+    AppliedDto, BusLevelDto, ChannelStateDto, CopiesDto, CopySummaryDto, CutDto, DeviceDto,
+    DifferenceDto, DoneDto, EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto,
+    LinkDto, MasterEqDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto,
     RecordDto, RoomProposalDto, RouteDto, SceneDto, ScopeResultDto, SendDto, SentGainDto,
-    ServerDto, SettingDto, StepDto,
+    ServerDto, SettingDto, StepDto, SurroundDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -264,6 +264,63 @@ pub async fn set_send_level(
         .await
         .map_err(msg)?;
     Ok(finite_db(level))
+}
+
+fn parse_speakers(front: u8, rear: u8) -> CmdResult<Speakers> {
+    let bus = |n| BusId::new(n).map_err(msg);
+    Speakers::new(bus(front)?, bus(rear)?).map_err(msg)
+}
+
+/// Spec 066. `front` y `rear` son el bus impar de cada pareja.
+#[tauri::command]
+pub async fn get_surround(
+    state: State<'_, AppState>,
+    id: String,
+    front: u8,
+    rear: u8,
+) -> CmdResult<SurroundDto> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let speakers = parse_speakers(front, rear)?;
+    let read = session.surround.read(channel, speakers).await;
+    Ok(read.map_err(msg)?.into())
+}
+
+/// Spec 066.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn place_surround(
+    state: State<'_, AppState>,
+    id: String,
+    front: u8,
+    rear: u8,
+    x: f32,
+    depth: f32,
+    level_db: f32,
+    gesture: u32,
+) -> CmdResult<Vec<BusLevelDto>> {
+    let session = state.session().await?;
+    let channel = parse_strip(&id)?;
+    let speakers = parse_speakers(front, rear)?;
+    let x = Pan::new(x).map_err(msg)?;
+    let depth = Depth {
+        level_db,
+        front: depth,
+    };
+    let technician = session.technician.lock().await;
+    let written = session
+        .surround
+        .place(&technician, channel, speakers, x, depth, gesture)
+        .await
+        .map_err(msg)?;
+    Ok(written
+        .into_iter()
+        .map(|(bus, level)| BusLevelDto {
+            bus: bus.number(),
+            level: level.value(),
+            db: finite_db(level),
+        })
+        .collect())
 }
 
 /// Spec 100. "Mas de mi" en un dispositivo bloqueado en `bus`, sin tope.

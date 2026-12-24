@@ -4,6 +4,7 @@ import { LatestSender } from "../latest";
 import { errorMessage, mixerClient, type UnlistenFn } from "../mixer-client";
 import { stripTitle } from "../strips";
 import type {
+  BusLevel,
   ChannelState,
   FxSendState,
   InsertState,
@@ -349,6 +350,17 @@ class MixerStore {
       }
     } catch (e) {
       this.error = errorMessage(e);
+    }
+  }
+
+  /** Envios que se han escrito sin pasar por aqui (spec 066). */
+  showSends(id: string, levels: BusLevel[]): void {
+    for (const { bus, level, db } of levels) {
+      const send = this.sends[sendKey(id, bus)];
+      if (send) {
+        send.level = level;
+        send.db = db;
+      }
     }
   }
 

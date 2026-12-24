@@ -133,6 +133,8 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 
 ## Sin confirmar
 
+- Con dos buses enlazados, la app (spec 066) escribe el paneo en el bus impar
+  (`/ch/NN/mix/01/pan` para la pareja 1-2) y el nivel en los dos buses.
 - A que numero de `headamp` corresponde cada canal cuando el routing no es el
   de fabrica. La app (spec 015) solo toca `/headamp/NN` si
   `/ch/NN/config/insrc` vale `NN-1`.

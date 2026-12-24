@@ -32,6 +32,7 @@ struct State {
     phantoms: HashSet<ChannelId>,
     send_levels: HashMap<(ChannelId, BusId), Fader>,
     send_taps: HashMap<(ChannelId, BusId), SendTap>,
+    send_pans: HashMap<(ChannelId, BusId), Pan>,
     params: HashMap<(ChannelId, Param), Setting>,
     silent: HashSet<Param>,
     snapshots: HashMap<SnapshotId, Saved>,
@@ -365,6 +366,25 @@ impl MixerPort for FakeMixer {
     async fn get_send_level(&self, channel: ChannelId, bus: BusId) -> Result<Fader, PortError> {
         self.lock().ensure_online()?;
         Ok(self.send_level(channel, bus))
+    }
+
+    async fn set_send_pan(
+        &self,
+        channel: ChannelId,
+        bus: BusId,
+        pan: Pan,
+    ) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.send_pans.insert((channel, bus), pan);
+        Ok(())
+    }
+
+    async fn get_send_pan(&self, channel: ChannelId, bus: BusId) -> Result<Pan, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let pan = state.send_pans.get(&(channel, bus)).copied();
+        Ok(pan.unwrap_or(Pan::CENTER))
     }
 
     async fn set_send_tap(
