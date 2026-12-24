@@ -21,6 +21,7 @@
 
   let chosen = $state("");
   let copied = $state("");
+  let forgetting = $state(false);
 
   onMount(() => {
     void server.refresh();
@@ -76,6 +77,11 @@
   function visit(bus: number): void {
     nav.monitorBus = bus;
     nav.go("monitors");
+  }
+
+  function forgetAll(): void {
+    forgetting = false;
+    server.forgetAll();
   }
 
   async function copy(): Promise<void> {
@@ -254,6 +260,23 @@
           <div class="card"><p class="muted-text">Nadie está usando esta escucha.</p></div>
         {/each}
 
+        <div class="card memory">
+          <p class="muted-text">
+            La app recuerda los móviles, sus permisos y los códigos QR para la próxima vez.
+          </p>
+          {#if forgetting}
+            <div class="ask" role="alertdialog" aria-label="Confirmar">
+              <span>Ningún móvil podrá entrar sin escanear un código nuevo.</span>
+              <span class="actions">
+                <button class="danger" onclick={forgetAll}>Sí, olvidarlos</button>
+                <button onclick={() => (forgetting = false)}>Cancelar</button>
+              </span>
+            </div>
+          {:else}
+            <button onclick={() => (forgetting = true)}>Olvidar a todos</button>
+          {/if}
+        </div>
+
         <div class="card">
           <p class="muted-text">
             Los móviles hablan con esta app, no con la mesa, y la app solo deja pasar lo de su
@@ -420,6 +443,27 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px 16px;
+  }
+  .memory {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .memory p {
+    flex: 1 1 240px;
+  }
+  .ask {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 2px var(--am);
   }
   .state {
     display: inline-block;

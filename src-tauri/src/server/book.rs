@@ -1,9 +1,10 @@
 //! Quien puede entrar y con que permisos (specs 076 y 077). El codigo de
 //! invitacion de un bus se canjea por uno propio de cada movil, para poder
-//! pausarlo o quitarlo sin tocar a los demas. Todo vive en memoria: al cerrar la
-//! app dejan de valer.
+//! pausarlo o quitarlo sin tocar a los demas. Las invitaciones y los moviles se
+//! recuerdan al cerrar la app (spec 160); los avisos no.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,12 +13,15 @@ use tokio::sync::watch;
 use xair_application::Grant;
 use xair_domain::{BusId, ChannelId, Fader, BUSES};
 
+use super::memory::{self, Saved, SavedDevice};
+
 /// Moviles recordados. Para que un codigo de invitacion no sirva para llenar la
 /// memoria.
 const MAX_DEVICES: usize = 64;
 
 /// Que parece ser el aparato, segun su navegador.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Phone,
     Tablet,
@@ -61,7 +65,8 @@ pub struct Notice {
 #[derive(Debug)]
 struct Device {
     id: u32,
-    token: String,
+    /// Resumen de su codigo; el codigo solo lo tiene el movil.
+    key: String,
     kind: Kind,
     grant: Grant,
     paused: bool,
@@ -102,6 +107,37 @@ struct Inner {
     /// Escuchas que copian a otra (spec 060).
     locked: Vec<BusId>,
     last_notice: u32,
+    /// Donde se recuerda; sin el, todo vive en memoria.
+    file: Option<PathBuf>,
+}
+
+impl Inner {
+    fn save(&self) -> Result<(), String> {
+        let Some(file) = &self.file else {
+            return Ok(());
+        };
+        let invites = self
+            .invites
+            .iter()
+            .map(|(bus, token)| (bus.number(), token.clone()))
+            .collect();
+        let devices = self
+            .devices
+            .iter()
+            .map(|d| SavedDevice {
+                id: d.id,
+                key: d.key.clone(),
+                kind: d.kind,
+                bus: d.grant.bus.number(),
+                master: d.grant.master,
+                ceiling: d.grant.ceiling.value(),
+                paused: d.paused,
+            })
+            .collect();
+        memory::write(file, &Saved::new(invites, devices)).map_err(|e| {
+            format!("vale por ahora, pero no se ha podido guardar para la próxima vez: {e}")
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -131,6 +167,7 @@ fn new_token() -> Result<String, getrandom::Error> {
 pub struct Connection {
     book: Arc<Book>,
     id: u32,
+    token: String,
 }
 
 impl Connection {
@@ -149,7 +186,7 @@ impl Connection {
                 .get(&device.grant.bus)
                 .cloned()
                 .unwrap_or_default(),
-            token: device.token.clone(),
+            token: self.token.clone(),
             notice: inner
                 .notices
                 .iter()
@@ -211,6 +248,40 @@ impl Book {
         self.changes.send_modify(|v| *v = v.wrapping_add(1));
     }
 
+    /// Recupera lo recordado en `file` y desde ahora lo apunta alli.
+    pub fn remember_in(&self, file: PathBuf) {
+        let saved = memory::read(&file);
+        let mut inner = self.lock();
+        inner.invites = saved
+            .invites
+            .into_iter()
+            .filter(|(_, token)| memory::is_hex(token, 32))
+            .filter_map(|(bus, token)| Some((BusId::new(bus).ok()?, token)))
+            .collect();
+        inner.devices = saved
+            .devices
+            .into_iter()
+            .filter(|d| memory::is_hex(&d.key, 64))
+            .filter_map(|d| {
+                Some(Device {
+                    id: d.id,
+                    key: d.key,
+                    kind: d.kind,
+                    grant: Grant {
+                        master: d.master,
+                        ceiling: Fader::new(d.ceiling).ok()?,
+                        ..Grant::full(BusId::new(d.bus).ok()?)
+                    },
+                    paused: d.paused,
+                    connections: 0,
+                })
+            })
+            .take(MAX_DEVICES)
+            .collect();
+        inner.last_id = inner.devices.iter().map(|d| d.id).max().unwrap_or(0);
+        inner.file = Some(file);
+    }
+
     /// Avisa de cambios en los permisos.
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.changes.subscribe()
@@ -220,6 +291,7 @@ impl Book {
     pub fn invites(&self) -> Result<Vec<(BusId, String)>, getrandom::Error> {
         let mut inner = self.lock();
         let mut out = Vec::new();
+        let known = inner.invites.len();
         for bus in (1..=BUSES).filter_map(|n| BusId::new(n).ok()) {
             let token = match inner.invites.get(&bus) {
                 Some(token) => token.clone(),
@@ -230,6 +302,10 @@ impl Book {
                 }
             };
             out.push((bus, token));
+        }
+        if inner.invites.len() != known {
+            // Si no se puede guardar, la proxima vez habra codigos nuevos.
+            let _ = inner.save();
         }
         Ok(out)
     }
@@ -242,9 +318,10 @@ impl Book {
         kind: Kind,
     ) -> Result<Option<Connection>, getrandom::Error> {
         let mut inner = self.lock();
-        let id = if let Some(device) = inner.devices.iter_mut().find(|d| d.token == token) {
+        let key = memory::key(token);
+        let (id, token) = if let Some(device) = inner.devices.iter_mut().find(|d| d.key == key) {
             device.connections += 1;
-            device.id
+            (device.id, token.to_owned())
         } else {
             let Some(bus) = inner
                 .invites
@@ -269,7 +346,7 @@ impl Book {
             let id = inner.last_id;
             inner.devices.push(Device {
                 id,
-                token,
+                key: memory::key(&token),
                 kind,
                 // De entrada, como en la maqueta: con volumen general y sin
                 // poder pasar de 0 dB.
@@ -280,11 +357,14 @@ impl Book {
                 paused: false,
                 connections: 1,
             });
-            id
+            // Si no se puede guardar, la proxima vez tendra que volver a entrar.
+            let _ = inner.save();
+            (id, token)
         };
         Ok(Some(Connection {
             book: Arc::clone(self),
             id,
+            token,
         }))
     }
 
@@ -302,19 +382,27 @@ impl Book {
             .collect()
     }
 
-    pub fn set_rules(&self, id: u32, master: bool, ceiling: Fader) {
-        if let Some(device) = self.lock().devices.iter_mut().find(|d| d.id == id) {
+    /// Los errores de estas tres ordenes avisan de que el cambio vale ahora pero
+    /// se perdera al cerrar la app.
+    pub fn set_rules(&self, id: u32, master: bool, ceiling: Fader) -> Result<(), String> {
+        let saved = {
+            let mut inner = self.lock();
+            let Some(device) = inner.devices.iter_mut().find(|d| d.id == id) else {
+                return Ok(());
+            };
             device.grant.master = master;
             device.grant.ceiling = ceiling;
-        }
+            inner.save()
+        };
         self.changed();
+        saved
     }
 
     /// Al pausar se renueva la invitacion del bus: con la vieja no puede volver
     /// a entrar como si fuera otro.
-    pub fn set_paused(&self, id: u32, paused: bool) -> Result<(), getrandom::Error> {
-        let token = new_token()?;
-        {
+    pub fn set_paused(&self, id: u32, paused: bool) -> Result<(), String> {
+        let token = new_token().map_err(|e| e.to_string())?;
+        let saved = {
             let mut inner = self.lock();
             let Some(device) = inner.devices.iter_mut().find(|d| d.id == id) else {
                 return Ok(());
@@ -324,15 +412,16 @@ impl Book {
             if paused {
                 inner.invites.insert(bus, token);
             }
-        }
+            inner.save()
+        };
         self.changed();
-        Ok(())
+        saved
     }
 
     /// Quita el acceso y renueva la invitacion del bus. Los demas siguen dentro.
-    pub fn remove(&self, id: u32) -> Result<(), getrandom::Error> {
-        let token = new_token()?;
-        {
+    pub fn remove(&self, id: u32) -> Result<(), String> {
+        let token = new_token().map_err(|e| e.to_string())?;
+        let saved = {
             let mut inner = self.lock();
             let Some(at) = inner.devices.iter().position(|d| d.id == id) else {
                 return Ok(());
@@ -340,9 +429,24 @@ impl Book {
             let bus = inner.devices.remove(at).grant.bus;
             inner.invites.insert(bus, token);
             inner.notices.retain(|n| n.device != id);
-        }
+            inner.save()
+        };
         self.changed();
-        Ok(())
+        saved
+    }
+
+    /// Quita el acceso a todos y cambia todas las invitaciones (spec 160).
+    pub fn forget_all(&self) -> Result<(), String> {
+        let saved = {
+            let mut inner = self.lock();
+            inner.devices.clear();
+            inner.notices.clear();
+            // `invites` crea las nuevas cuando se pidan.
+            inner.invites.clear();
+            inner.save()
+        };
+        self.changed();
+        saved
     }
 
     /// Los avisos sin atender, el mas antiguo primero.
@@ -509,6 +613,120 @@ mod tests {
         assert!(phone.view().unwrap().grant.locked);
         book.set_locked(Vec::new());
         assert!(!phone.view().unwrap().grant.locked);
+    }
+
+    /// Un registro que recuerda en una carpeta temporal propia de la prueba.
+    fn remembering(test: &str) -> (Arc<Book>, PathBuf) {
+        let folder = format!("xair-musicos-{}-{test}", std::process::id());
+        let file = std::env::temp_dir().join(folder).join("musicos.json");
+        let book = Arc::new(Book::default());
+        book.remember_in(file.clone());
+        (book, file)
+    }
+
+    fn reopen(file: &std::path::Path) -> Arc<Book> {
+        let book = Arc::new(Book::default());
+        book.remember_in(file.to_owned());
+        book
+    }
+
+    #[test]
+    fn phones_and_their_rules_are_still_there_next_time() {
+        let (book, file) = remembering("vuelven");
+        let codes = book.invites().unwrap();
+        let first = book.connect(&codes[2].1, Kind::Phone).unwrap().unwrap();
+        let own = first.view().unwrap().token;
+        let id = book.devices()[0].id;
+        let ceiling = Fader::from_db(-6.0).unwrap();
+        book.set_rules(id, false, ceiling).unwrap();
+        drop(first);
+
+        let next = reopen(&file);
+        assert_eq!(next.invites().unwrap(), codes);
+        assert!(!next.devices()[0].connected);
+        let again = next.connect(&own, Kind::Phone).unwrap().unwrap();
+        let view = again.view().unwrap();
+        assert_eq!(view.grant.bus.number(), 3);
+        assert_eq!(view.grant.ceiling, ceiling);
+        assert!(!view.grant.master);
+        assert_eq!(view.token, own);
+        assert_eq!(next.devices().len(), 1);
+        // Uno nuevo no repite numero.
+        let other = next.connect(&codes[0].1, Kind::Tablet).unwrap().unwrap();
+        assert_ne!(next.devices()[1].id, id);
+        drop((again, other));
+
+        // Lo que se guarda no sirve para entrar como ese movil.
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains(&own));
+        assert!(next
+            .connect(&memory::key(&own), Kind::Phone)
+            .unwrap()
+            .is_none());
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn pauses_removals_and_forgetting_are_remembered_too() {
+        let (book, file) = remembering("fuera");
+        let code = invite(&book, 1);
+        let one = book.connect(&code, Kind::Phone).unwrap().unwrap();
+        let two = book.connect(&code, Kind::Phone).unwrap().unwrap();
+        let (first, second) = (one.view().unwrap().token, two.view().unwrap().token);
+        let ids: Vec<_> = book.devices().iter().map(|d| d.id).collect();
+        book.remove(ids[0]).unwrap();
+        book.set_paused(ids[1], true).unwrap();
+
+        let next = reopen(&file);
+        assert!(next.connect(&first, Kind::Phone).unwrap().is_none());
+        assert!(next.connect(&code, Kind::Phone).unwrap().is_none());
+        assert!(next.devices()[0].paused);
+
+        let inside = next.connect(&second, Kind::Phone).unwrap().unwrap();
+        let fresh = invite(&next, 1);
+        next.forget_all().unwrap();
+        assert!(inside.view().is_none());
+        let last = reopen(&file);
+        assert!(last.devices().is_empty());
+        assert!(last.connect(&second, Kind::Phone).unwrap().is_none());
+        assert!(last.connect(&fresh, Kind::Phone).unwrap().is_none());
+        assert_ne!(invite(&last, 1), fresh);
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_file_lets_nobody_in() {
+        let (_, file) = remembering("roto");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        for bad in [
+            "hola",
+            r#"{"version":2,"invites":{"1":"00000000000000000000000000000000"},"devices":[]}"#,
+            r#"{"version":1,"invites":{"1":"","9":"00000000000000000000000000000000"},"devices":[]}"#,
+        ] {
+            std::fs::write(&file, bad).unwrap();
+            let book = reopen(&file);
+            assert!(book.connect("", Kind::Phone).unwrap().is_none(), "{bad}");
+            assert!(book
+                .connect("00000000000000000000000000000000", Kind::Phone)
+                .unwrap()
+                .is_none());
+        }
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_change_that_cannot_be_saved_says_so_and_still_counts() {
+        let (book, file) = remembering("sin-disco");
+        let phone = book
+            .connect(&invite(&book, 1), Kind::Phone)
+            .unwrap()
+            .unwrap();
+        // Con una carpeta donde iba el archivo no se puede escribir.
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        assert!(book.remove(book.devices()[0].id).is_err());
+        assert!(phone.view().is_none());
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 
     #[test]

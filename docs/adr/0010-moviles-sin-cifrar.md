@@ -57,6 +57,8 @@ Se mantiene HTTP sin cifrar. La proteccion se pone en la red:
   entrar un movil nuevo queda en
   [#157](https://github.com/marragar/xair18-control/issues/157). No sirve contra
   el robo del codigo de un movil.
+- Desde la spec 160 los codigos se recuerdan entre sesiones: uno capturado sigue
+  valiendo otro dia, hasta que se quite ese movil o se pulse «Olvidar a todos».
 - El volumen general sigue sin tope (spec 077). Ponerlo seria otra decision.
 - Si algun dia hay acceso desde fuera de la red local, o el musico puede hacer
   algo mas que ajustar su escucha, hay que revisar esta decision.
