@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Verificado** (2026-12-24): escritura del [procesado de canal](/protocol/channel-processing.md) en una entrada y [rafagas](/protocol/osc-transport.md) sin perdidas.
 * **Verificado** (2026-12-24, solo lectura): orden de `gate/mode` por su valor de fabrica, formato y caducidad de los [medidores](/protocol/meters.md) y direcciones de [escenas](/protocol/snapshots.md).
 * **Delays** (spec 039): descritos 3-tap, 4-tap y modulation delay con los rangos de Maillot, sin probar con la mesa ([efectos](/protocol/effects.md)).
 * **Reverbs** (spec 038): descritos los parametros de los algoritmos 1 a 9 con los rangos de Maillot, sin probar con la mesa; en algunos la fuente se contradice ([efectos](/protocol/effects.md)).

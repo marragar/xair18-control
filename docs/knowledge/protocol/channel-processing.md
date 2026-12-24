@@ -86,6 +86,14 @@ suposicion. La app lo lee y lo escribe asi (spec 029).
 | `/fxsend/1..4` | config, mezcla y grupos |
 | `/lr` | config, compresor, insert, GEQ, EQ de 6 bandas, mezcla |
 
+## Escritura verificada con la mesa (2026-12-24, XR18V2 fw 1.19)
+
+En la entrada 16, los 49 parametros de la app (previo, gate, compresor y EQ de 4
+bandas) se escriben y se releen bien en todas las opciones de lista y en seis puntos de
+cada escala continua. Excepcion: el **Q** pedido entre dos de sus 71 pasos se queda en
+el paso de abajo, no en el mas cercano (6,50 queda en 6,74; hasta un 5 % de
+diferencia). La app muestra el valor pedido hasta que relee.
+
 ## Verificado con la mesa (2026-12-09, XR18V2 fw 1.19)
 
 Con el ejemplo `sniff`: consultas sin argumentos y cambios hechos desde
@@ -117,7 +125,8 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 - Tabla de nombres de colores.
 - Numeracion de `/-stat/solosw/NN` para buses, retornos y LR. La app solo pone
   solo en entradas y para quitarlos todos envia 0 a `01..50` (spec 014).
-- Gate, compresor y EQ: rangos y tablas de la libreria sin comprobar.
+- Gate, compresor y EQ: falta contrastar en otra app los nombres de las listas y los
+  valores con unidades. Los buses y el master no se han escrito.
 - Envios de `/rtn/aux` y `/rtn/1..4` (`mix/0B/level` y `mix/0B/tap`): la app
   los usa por analogia con las entradas (spec 027).
 - Que la ley de `mix/0B/level` sea la misma que la del fader: la app pinta sus
