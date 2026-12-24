@@ -245,7 +245,12 @@ fn linked_by(param: Param) -> Option<Linked> {
         | Param::EqMode
         | Param::GeqGain(_) => Some(Linked::Eq),
         // Son de cada entrada.
-        Param::UsbInput | Param::UsbTrim | Param::PolarityInverted => None,
+        Param::UsbInput
+        | Param::UsbTrim
+        | Param::PolarityInverted
+        | Param::AutomixOn
+        | Param::AutomixGroup
+        | Param::AutomixWeight => None,
     }
 }
 

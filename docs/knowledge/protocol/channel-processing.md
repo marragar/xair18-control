@@ -44,7 +44,7 @@ aplica una escala por parametro, lineal (`min + (max-min)*v`) o logaritmica
 | Insert | `insert/on` (0/1), `insert/sel` (entero) | ver [Insert](#insert) |
 | Mezcla | `mix/on`, `mix/fader`, `mix/lr` (asignado a LR) | ver [canales](/protocol/channel-addresses.md) |
 | Grupos | `grp/dca`, `grp/mute` | entero |
-| Automix | `automix/group`, `automix/weight` (-12..+12 dB) | |
+| Automix | `automix/group` (0 fuera, 1 X, 2 Y), `automix/weight` (-12..+12 dB) | el grupo se enciende en `/config/amixenable/X` e `Y` (0/1) |
 
 ## Pasos y listas
 
@@ -133,6 +133,12 @@ Existen tambien (responden a consulta): `config/insrc`, `config/rtnsrc`,
 
 ## Sin confirmar
 
+- Automix (spec 080). `xair-api-python` y el X32 dan `automix/weight` de -12 a
+  +12 dB; el cargador de escenas de Maillot[^xair-scene] lo escribe como -24 a +12.
+  La app usa -12..+12, lineal en pasos de 0,5. Los grupos (`OFF`, `X`, `Y`) y
+  `/config/amixenable/X` son de esa segunda fuente. Falta ver con la mesa el
+  rango, que `/xremote` avise de `amixenable` y que canales admiten automix (la
+  app ofrece los 16).
 - Con dos buses enlazados, la app (spec 066) escribe el paneo en el bus impar
   (`/ch/NN/mix/01/pan` para la pareja 1-2) y el nivel en los dos buses.
 - A que numero de `headamp` corresponde cada canal cuando el routing no es el
