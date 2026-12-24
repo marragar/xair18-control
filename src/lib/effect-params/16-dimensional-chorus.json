@@ -1,0 +1,12 @@
+{
+  "type": 16,
+  "params": [
+    { "name": "Activo", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Entrada", "kind": "list", "options": ["Mono", "Estéreo"] },
+    { "name": "Dry", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Modo 1", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Modo 2", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Modo 3", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Modo 4", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

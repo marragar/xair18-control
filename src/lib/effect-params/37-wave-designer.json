@@ -1,0 +1,11 @@
+{
+  "type": 37,
+  "params": [
+    { "name": "Ataque A", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Sustain A", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Ganancia A", "kind": "linear", "min": -24, "max": 24, "unit": "dB", "decimals": 1 },
+    { "name": "Ataque B", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Sustain B", "kind": "linear", "min": -100, "max": 100 },
+    { "name": "Ganancia B", "kind": "linear", "min": -24, "max": 24, "unit": "dB", "decimals": 1 }
+  ]
+}

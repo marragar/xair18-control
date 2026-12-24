@@ -6,6 +6,7 @@
   import { CHOICES, settings, type Settings } from "../stores/settings.svelte";
   import { defaultName, stripLabel } from "../strips";
   import ShortcutsCard from "./ShortcutsCard.svelte";
+  import VersionCard from "./VersionCard.svelte";
 
   const narrow = new MediaQuery("max-width: 699.98px");
   // Spec 072: los atajos, en su propia pestana y solo con teclado.
@@ -147,6 +148,8 @@
         {/each}
       </div>
     </div>
+
+    <VersionCard />
   {/if}
 </section>
 

@@ -1,4 +1,4 @@
-# Pasa todos los tests solo al llevar develop a main.
+# Pasa todos los tests solo al llevar develop a main (y antes de una release).
 # Los PR contra develop se comprueban en local (ver la plantilla de PR).
 name: CI
 
@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

@@ -1,0 +1,13 @@
+{
+  "type": 54,
+  "params": [
+    { "name": "Activo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Contorno de graves A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Proceso A", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Ganancia de salida A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Activo B", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Contorno de graves B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Proceso B", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Ganancia de salida B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 }
+  ]
+}

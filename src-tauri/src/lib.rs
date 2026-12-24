@@ -10,6 +10,7 @@ mod dto;
 mod hub;
 mod server;
 mod state;
+mod update;
 
 use state::AppState;
 use tauri::{Emitter, Manager};
@@ -27,6 +28,9 @@ pub fn run() {
     let result = tauri::Builder::default()
         .manage(AppState::new())
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             let handle = app.handle().clone();
             let mut changes = app.state::<AppState>().book.subscribe();
             tauri::async_runtime::spawn(async move {
@@ -99,6 +103,8 @@ pub fn run() {
             commands::musician_remove,
             commands::musician_own,
             commands::notice_seen,
+            update::check_update,
+            update::install_update,
         ])
         .run(tauri::generate_context!());
 

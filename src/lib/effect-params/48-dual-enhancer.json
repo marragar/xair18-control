@@ -1,0 +1,23 @@
+{
+  "type": 48,
+  "params": [
+    { "name": "Ganancia de salida A", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Spread A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ganancia de graves A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Frecuencia de graves A", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Ganancia de medios A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Q de medios A", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Ganancia de agudos A", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Frecuencia de agudos A", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Solo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de salida B", "kind": "linear", "min": -12, "max": 12, "unit": "dB", "decimals": 1 },
+    { "name": "Spread B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ganancia de graves B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Frecuencia de graves B", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Ganancia de medios B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Q de medios B", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Ganancia de agudos B", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Frecuencia de agudos B", "kind": "linear", "min": 1, "max": 50 },
+    { "name": "Solo B", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}

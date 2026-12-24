@@ -1,0 +1,15 @@
+{
+  "type": 20,
+  "params": [
+    { "name": "Activo A", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Rango A", "kind": "list", "options": ["Grave", "Medio", "Agudo"] },
+    { "name": "Señal directa A", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Octava -1 A", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Octava -2 A", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Activo B", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Rango B", "kind": "list", "options": ["Grave", "Medio", "Agudo"] },
+    { "name": "Señal directa B", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Octava -1 B", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Octava -2 B", "kind": "linear", "min": 0, "max": 100, "unit": "%" }
+  ]
+}

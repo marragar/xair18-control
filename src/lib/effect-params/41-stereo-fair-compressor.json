@@ -1,0 +1,12 @@
+{
+  "type": 41,
+  "params": [
+    { "name": "Activo", "kind": "list", "options": ["No", "Sí"] },
+    { "name": "Ganancia de entrada", "kind": "linear", "min": -20, "max": 0, "unit": "dB", "decimals": 1 },
+    { "name": "Umbral", "kind": "linear", "min": 0, "max": 10, "decimals": 1 },
+    { "name": "Tiempo", "kind": "linear", "min": 0, "max": 6, "decimals": 1 },
+    { "name": "Bias", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Ganancia de salida", "kind": "linear", "min": -18, "max": 6, "unit": "dB", "decimals": 1 },
+    { "name": "Balance", "kind": "linear", "min": -100, "max": 100 }
+  ]
+}

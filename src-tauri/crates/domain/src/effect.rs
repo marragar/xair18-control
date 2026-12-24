@@ -8,7 +8,7 @@ pub const EFFECT_TYPES: u8 = 61;
 /// dos juegos. Sin verificar con hardware.
 const PARAM_COUNTS: [u8; EFFECT_TYPES as usize] = [
     12, 10, 16, 16, 16, 12, 10, 13, 10, 9, // reverbs
-    12, 15, 15, 11, 12, 12, 7, 8, 8, 9, 10, // delays y modulacion
+    12, 15, 15, 11, 12, 12, 7, 14, 8, 9, 10, // delays y modulacion
     12, 12, 12, 12, 12, 13, // combinados y delay modulado
     64, 32, 64, 32, 6, 6, 11, 22, 9, 18, // EQ y de-essers
     6, 8, 29, 58, 7, 14, 14, 5, 10, 6, 12, // dinamica

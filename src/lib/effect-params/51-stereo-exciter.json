@@ -1,0 +1,12 @@
+{
+  "type": 51,
+  "params": [
+    { "name": "Frecuencia", "kind": "log", "min": 1000, "max": 10000, "unit": "Hz" },
+    { "name": "Pico", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Zero fill", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Timbre", "kind": "linear", "min": -50, "max": 50 },
+    { "name": "Armónicos", "kind": "linear", "min": 0, "max": 100 },
+    { "name": "Mezcla", "kind": "linear", "min": 0, "max": 100, "unit": "%" },
+    { "name": "Solo", "kind": "list", "options": ["No", "Sí"] }
+  ]
+}
