@@ -18,6 +18,8 @@ class NavStore {
   block = $state<BlockId>("general");
   /** Capa de tiras que se ve en "Mezcla" (spec 016). */
   layer = $state<LayerId>("inputs");
+  /** Grupo abierto en la capa "Grupos" (spec 061); null = la lista. */
+  group = $state<number | null>(null);
   /** A donde van los envios que mueven los faders de "Mezcla"; null = el fader principal. */
   sendTo = $state<SendTarget | null>(null);
   /** Bus que se ve en "Escuchas" (spec 047). */

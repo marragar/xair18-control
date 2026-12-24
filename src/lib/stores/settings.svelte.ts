@@ -1,7 +1,7 @@
 // Ajustes de la app, guardados en el dispositivo (specs 019 y 070).
 
 import { DEFAULT_SHORTCUTS, type ActionId, type Shortcuts } from "../shortcuts";
-import type { Link } from "../types";
+import type { Group, Link } from "../types";
 
 export interface Settings {
   theme: "noche" | "escenario" | "dia";
@@ -49,6 +49,8 @@ export interface Settings {
   ownChannels: string[][];
   /** Escuchas enlazadas; las mantiene esta app, no la mesa (spec 060). */
   links: Link[];
+  /** Grupos de canales; los mantiene esta app, no la mesa (spec 061). */
+  groups: Group[];
   /** Efectos marcados en el catalogo, por su numero en la mesa (spec 036). */
   favoriteFx: number[];
 }
@@ -79,6 +81,7 @@ export const DEFAULT_SETTINGS: Settings = {
   concert: false,
   ownChannels: [[], [], [], [], [], []],
   links: [],
+  groups: [],
   favoriteFx: [],
 };
 
@@ -125,6 +128,27 @@ export const CHOICES = {
 
 const KEY = "xair-control.settings";
 
+const LINKABLE = ["fader", "sends", "mute", "solo", "pan", "gate", "comp", "eq"];
+
+function isGroup(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { id, name, color, symbol, members, linked, level, db } = value as Record<string, unknown>;
+  return (
+    Number.isInteger(id) &&
+    typeof name === "string" &&
+    Number.isInteger(color) &&
+    typeof symbol === "string" &&
+    Array.isArray(members) &&
+    members.every((m) => typeof m === "string") &&
+    Array.isArray(linked) &&
+    linked.every((l) => LINKABLE.includes(l as string)) &&
+    typeof level === "number" &&
+    level >= 0 &&
+    level <= 1 &&
+    (db === null || typeof db === "number")
+  );
+}
+
 const isBus = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 6;
 
 function isLink(value: unknown): boolean {
@@ -150,6 +174,7 @@ function fits(key: keyof Settings, value: unknown): boolean {
   if (key === "myLayer") return ids(value);
   if (key === "favoriteFx") return Array.isArray(value) && value.every(Number.isInteger);
   if (key === "links") return Array.isArray(value) && value.every(isLink);
+  if (key === "groups") return Array.isArray(value) && value.every(isGroup);
   if (key === "ownChannels") return Array.isArray(value) && value.length === 6 && value.every(ids);
   if (key === "lockedBus") {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;

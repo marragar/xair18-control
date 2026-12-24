@@ -3,6 +3,7 @@
 import { shortcutOf, type ActionId } from "../shortcuts";
 import { hasFxSends, hasSends, LAYERS, layerStrips } from "../strips";
 import type { ChannelState } from "../types";
+import { groups } from "./groups.svelte";
 import { history } from "./history.svelte";
 import { mixer } from "./mixer.svelte";
 import { nav } from "./nav.svelte";
@@ -18,7 +19,7 @@ const REPEATS: ActionId[] = ["previous", "next", "faderUp", "faderDown"];
 function strips(): ChannelState[] {
   if (nav.section === "channel") return mixer.channels;
   if (nav.section !== "mix") return [];
-  return layerStrips(nav.layer, mixer.channels, settings.values.myLayer);
+  return layerStrips(nav.layer, mixer.channels, groups.chosen(nav.layer));
 }
 
 function step(by: number): void {

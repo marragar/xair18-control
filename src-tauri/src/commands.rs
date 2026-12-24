@@ -11,16 +11,19 @@ use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
 use xair_application::{Grant, ScopeEdit, Touched};
-use xair_domain::{BusId, Fader, FxId, Output, Route, Setting, SnapshotId, SnapshotName};
+use xair_domain::{
+    BusId, Fader, FxId, Mute, Output, Pan, Route, Setting, SnapshotId, SnapshotName,
+};
 use xair_infra_osc::XAIR_PORT;
 
 use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
     finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
-    parse_scope_item, parse_scope_preset, parse_source, parse_strip, strip_id, AppliedDto,
-    ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto, FxParamDto,
-    FxSendDto, SentGainDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
-    RecallScopeDto, RecordDto, RouteDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
+    parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
+    AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto,
+    FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto,
+    NudgeDto, ParamValueDto, RecallScopeDto, RecordDto, RouteDto, SceneDto, ScopeResultDto,
+    SendDto, SentGainDto, ServerDto, SettingDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -77,6 +80,7 @@ pub async fn connect_mixer(
         local,
         &state.hub,
         &state.links,
+        &state.groups,
         &state.journal,
     )
     .await
@@ -110,16 +114,17 @@ pub async fn set_fader(
     state: State<'_, AppState>,
     id: String,
     value: f32,
+    gesture: u32,
 ) -> CmdResult<Option<f32>> {
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
     let fader = Fader::new(value).map_err(msg)?;
-    // Por aqui, para que las escuchas que siguen a la principal se enteren.
+    // Por aqui, para que las escuchas que siguen a la principal y los grupos se enteren.
     session
         .technician
         .lock()
         .await
-        .set_fader(channel, fader)
+        .set_fader(channel, fader, gesture)
         .await
         .map_err(msg)?;
     Ok(finite_db(fader))
@@ -131,6 +136,8 @@ pub async fn toggle_mute(state: State<'_, AppState>, id: String) -> CmdResult<bo
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
     let mute = session.toggle_mute.execute(channel).await.map_err(msg)?;
+    let technician = session.technician.lock().await;
+    technician.follow_mute(channel, mute).await.map_err(msg)?;
     Ok(mute.is_muted())
 }
 
@@ -155,7 +162,9 @@ pub async fn set_color(state: State<'_, AppState>, id: String, color: u8) -> Cmd
 pub async fn set_pan(state: State<'_, AppState>, id: String, value: f32) -> CmdResult<()> {
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
-    session.set_pan.execute(channel, value).await.map_err(msg)
+    let pan = Pan::new(value).map_err(msg)?;
+    let technician = session.technician.lock().await;
+    technician.set_pan(channel, pan).await.map_err(msg)
 }
 
 /// Spec 014.
@@ -163,7 +172,9 @@ pub async fn set_pan(state: State<'_, AppState>, id: String, value: f32) -> CmdR
 pub async fn set_solo(state: State<'_, AppState>, id: String, on: bool) -> CmdResult<()> {
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
-    session.set_solo.execute(channel, on).await.map_err(msg)
+    session.set_solo.execute(channel, on).await.map_err(msg)?;
+    let technician = session.technician.lock().await;
+    technician.follow_solo(channel, on).await.map_err(msg)
 }
 
 /// Spec 014.
@@ -237,6 +248,7 @@ pub async fn set_send_level(
     id: String,
     bus: u8,
     value: f32,
+    gesture: u32,
 ) -> CmdResult<Option<f32>> {
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
@@ -246,7 +258,7 @@ pub async fn set_send_level(
         .technician
         .lock()
         .await
-        .set_send(channel, bus, level)
+        .set_send(channel, bus, level, gesture)
         .await
         .map_err(msg)?;
     Ok(finite_db(level))
@@ -351,6 +363,11 @@ pub async fn set_param(
         .execute(channel, setting)
         .await
         .map_err(msg)?;
+    let technician = session.technician.lock().await;
+    technician
+        .follow_param(channel, setting)
+        .await
+        .map_err(msg)?;
     Ok(setting.into())
 }
 
@@ -368,6 +385,11 @@ pub async fn set_param_position(
     session
         .set_param
         .execute(channel, setting)
+        .await
+        .map_err(msg)?;
+    let technician = session.technician.lock().await;
+    technician
+        .follow_param(channel, setting)
         .await
         .map_err(msg)?;
     Ok(setting.into())
@@ -647,14 +669,15 @@ pub async fn set_fx_send_level(
     id: String,
     fx: u8,
     value: f32,
+    gesture: u32,
 ) -> CmdResult<Option<f32>> {
     let session = state.session().await?;
     let channel = parse_strip(&id)?;
     let fx = FxId::new(fx).map_err(msg)?;
     let level = Fader::new(value).map_err(msg)?;
-    session
-        .fx_sends
-        .set_level(channel, fx, level)
+    let technician = session.technician.lock().await;
+    technician
+        .set_fx_send(channel, fx, level, gesture)
         .await
         .map_err(msg)?;
     Ok(finite_db(level))
@@ -901,7 +924,11 @@ pub async fn copy_mix(
         .map(parse_bus)
         .collect::<CmdResult<Vec<_>>>()?;
     let technician = session.technician.lock().await;
-    technician.copy(from, &to, mute).await.map_err(msg)
+    technician
+        .technician()
+        .copy(from, &to, mute)
+        .await
+        .map_err(msg)
 }
 
 /// Spec 060. Apaga todos los envios de `buses`.
@@ -913,7 +940,67 @@ pub async fn reset_mix(state: State<'_, AppState>, buses: Vec<u8>) -> CmdResult<
         .map(parse_bus)
         .collect::<CmdResult<Vec<_>>>()?;
     let technician = session.technician.lock().await;
-    technician.reset(&buses).await.map_err(msg)
+    technician.technician().reset(&buses).await.map_err(msg)
+}
+
+/// Spec 061. Sustituye todos los grupos, incluido el temporal de «elegir varios».
+#[tauri::command]
+pub fn set_groups(state: State<'_, AppState>, groups: Vec<GroupDto>) -> CmdResult<()> {
+    let groups = groups
+        .into_iter()
+        .map(GroupDto::parse)
+        .collect::<CmdResult<Vec<_>>>()?;
+    state.groups.replace(groups);
+    Ok(())
+}
+
+/// Spec 061. El fader de un grupo pasa de `from` a `to`.
+#[tauri::command]
+pub async fn move_group(
+    state: State<'_, AppState>,
+    group: u32,
+    ids: Vec<String>,
+    from: f32,
+    to: f32,
+    gesture: u32,
+) -> CmdResult<Option<f32>> {
+    let session = state.session().await?;
+    let members = parse_strips(&ids)?;
+    let from = Fader::new(from).map_err(msg)?;
+    let to = Fader::new(to).map_err(msg)?;
+    let technician = session.technician.lock().await;
+    technician
+        .move_group(group, &members, from, to, gesture)
+        .await
+        .map_err(msg)?;
+    Ok(finite_db(to))
+}
+
+/// Spec 061.
+#[tauri::command]
+pub async fn set_group_mute(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    muted: bool,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let members = parse_strips(&ids)?;
+    let mute = if muted { Mute::MUTED } else { Mute::UNMUTED };
+    let technician = session.technician.lock().await;
+    technician.set_mutes(&members, mute).await.map_err(msg)
+}
+
+/// Spec 061.
+#[tauri::command]
+pub async fn set_group_solo(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    on: bool,
+) -> CmdResult<()> {
+    let session = state.session().await?;
+    let members = parse_strips(&ids)?;
+    let technician = session.technician.lock().await;
+    technician.set_solos(&members, on).await.map_err(msg)
 }
 
 /// Spec 101. El tecnico ha visto un aviso.

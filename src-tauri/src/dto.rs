@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use xair_application::{
-    Applied, Author, ChannelSnapshot, FxSendState, Link, LinkMode, MixSource, MixerEvent, Nudge,
-    Record, SendState, Snapshot, StripLabel, Touched,
+    Applied, Author, ChannelSnapshot, FxSendState, Group, Link, LinkMode, Linked, MixSource,
+    MixerEvent, Nudge, Record, SendState, Snapshot, StripLabel, Touched,
 };
 use xair_domain::{
     BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Coverage, Desk, Fader, GeqBand,
@@ -623,6 +623,52 @@ impl From<&Nudge> for NudgeDto {
 pub struct InviteDto {
     pub bus: u8,
     pub token: String,
+}
+
+/// Grupo de canales (spec 061).
+#[derive(Debug, Clone, Deserialize)]
+pub struct GroupDto {
+    pub members: Vec<String>,
+    pub linked: Vec<LinkedDto>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkedDto {
+    Fader,
+    Sends,
+    Mute,
+    Solo,
+    Pan,
+    Gate,
+    Comp,
+    Eq,
+}
+
+impl GroupDto {
+    pub fn parse(self) -> Result<Group, String> {
+        Ok(Group {
+            members: parse_strips(&self.members)?,
+            linked: self
+                .linked
+                .into_iter()
+                .map(|linked| match linked {
+                    LinkedDto::Fader => Linked::Fader,
+                    LinkedDto::Sends => Linked::Sends,
+                    LinkedDto::Mute => Linked::Mute,
+                    LinkedDto::Solo => Linked::Solo,
+                    LinkedDto::Pan => Linked::Pan,
+                    LinkedDto::Gate => Linked::Gate,
+                    LinkedDto::Comp => Linked::Comp,
+                    LinkedDto::Eq => Linked::Eq,
+                })
+                .collect(),
+        })
+    }
+}
+
+pub fn parse_strips(ids: &[String]) -> Result<Vec<ChannelId>, String> {
+    ids.iter().map(|id| parse_strip(id)).collect()
 }
 
 /// Enlace entre escuchas (spec 060). `from` = `null` es la mezcla principal.

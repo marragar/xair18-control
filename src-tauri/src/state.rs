@@ -9,11 +9,11 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AnalyzeStrip, AppError, ApplyDesk, AssistedGain, Author, ClearSolos, CompareDesk, DeleteSnapshot,
-    DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetRecallScope,
-    GetRoutes, GetSends, GetSnapshots, GetStrips, Inserts, Journal, Links, LoadSnapshot,
-    MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed, PortError, ReadDesk,
-    RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName, SetChannelPan, SetGain,
+    AnalyzeStrip, AppError, ApplyDesk, AssistedGain, Author, ClearSolos, CompareDesk,
+    DeleteSnapshot, DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams,
+    GetRecallScope, GetRoutes, GetSends, GetSnapshots, GetStrips, GroupedMix, Groups, Inserts,
+    Journal, Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed,
+    PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName, SetGain,
     SetParam, SetPhantom, SetRecallScope, SetRoute, SetSendTap, SetSolo, SetStereoLink,
     TechnicianMix, ToggleMute, Touched, WatchMeters,
 };
@@ -89,6 +89,8 @@ pub struct AppState {
     pub book: Arc<Book>,
     /// Escuchas enlazadas (spec 060). Duran mas que la conexion con la mesa.
     pub links: Arc<Links>,
+    /// Grupos de canales (spec 061). Tambien duran mas que la conexion.
+    pub groups: Arc<Groups>,
     pub journal: SharedJournal,
     /// El servidor de musicos, si esta encendido (spec 076).
     pub server: Mutex<Option<Server>>,
@@ -105,6 +107,7 @@ impl AppState {
             hub: Hub::new(),
             book: Arc::new(Book::default()),
             links: Arc::new(Links::default()),
+            groups: Arc::new(Groups::default()),
             journal: SharedJournal::default(),
             server: Mutex::new(None),
         }
@@ -144,12 +147,11 @@ pub struct Session {
     pub ip: IpAddr,
     /// Faders y envios pasan por aqui, de uno en uno: con enlaces cada
     /// escritura lee antes, y si se cruzan se descuadran (spec 060).
-    pub technician: Mutex<TechnicianMix<Desk>>,
+    pub technician: Mutex<GroupedMix<Desk>>,
     pub toggle_mute: ToggleMute<Desk>,
     pub get_strips: GetStrips<Desk>,
     pub set_name: SetChannelName<Desk>,
     pub set_color: SetChannelColor<Desk>,
-    pub set_pan: SetChannelPan<Desk>,
     pub set_gain: SetGain<Desk>,
     /// La ganancia con GainAssist (spec 059).
     pub assisted_gain: AssistedGain<Desk>,
@@ -193,12 +195,15 @@ impl Session {
         local: Option<IpAddr>,
         hub: &Hub,
         links: &Arc<Links>,
+        groups: &Arc<Groups>,
         journal: &SharedJournal,
     ) -> Result<Self, AppError> {
         let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
         let desk = hub.observe(Arc::clone(&mixer), DESKTOP);
         // Las escrituras en bloque se apuntan como una sola linea.
         let bulk = hub.observe(Arc::clone(&mixer), BULK);
+        // Lo que cambia solo no es de quien usa la app: la ventana tambien lo pinta.
+        let follow = hub.observe(Arc::clone(&mixer), LINKED);
         let log = tokio::spawn(record_changes(
             hub.clone(),
             hub.subscribe(),
@@ -218,21 +223,21 @@ impl Session {
             analyze_strip: AnalyzeStrip::new(Arc::clone(&mixer)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
-            // Lo que cambia solo no es de quien usa la app: la ventana tambien lo pinta.
-            technician: Mutex::new(TechnicianMix::new(
+            technician: Mutex::new(GroupedMix::new(
+                TechnicianMix::new(Arc::clone(&desk), Arc::clone(&follow), Arc::clone(links)),
+                TechnicianMix::new(Arc::clone(&follow), Arc::clone(&follow), Arc::clone(links)),
                 Arc::clone(&desk),
-                hub.observe(Arc::clone(&mixer), LINKED),
-                Arc::clone(links),
+                Arc::clone(&follow),
+                Arc::clone(groups),
             )),
             toggle_mute: ToggleMute::new(Arc::clone(&desk)),
             set_name: SetChannelName::new(Arc::clone(&desk)),
             set_color: SetChannelColor::new(Arc::clone(&desk)),
-            set_pan: SetChannelPan::new(Arc::clone(&desk)),
             set_solo: SetSolo::new(Arc::clone(&desk)),
             clear_solos: ClearSolos::new(Arc::clone(&desk)),
             set_gain: SetGain::new(Arc::clone(&desk)),
             // Lo compensado tambien lo tiene que pintar la ventana.
-            assisted_gain: AssistedGain::new(Arc::clone(&desk), hub.observe(Arc::clone(&mixer), LINKED)),
+            assisted_gain: AssistedGain::new(Arc::clone(&desk), follow),
             set_phantom: SetPhantom::new(Arc::clone(&desk)),
             get_sends: GetSends::new(Arc::clone(&desk)),
             set_send_tap: SetSendTap::new(Arc::clone(&desk)),
