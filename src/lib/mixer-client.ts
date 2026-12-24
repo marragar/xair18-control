@@ -22,6 +22,8 @@ import type {
   InsertState,
   Link,
   LinkedParam,
+  MacroStep,
+  Ran,
   MeterBlock,
   Meters,
   MixerEvent,
@@ -114,6 +116,11 @@ export const mixerClient = {
 
   clearSolos(): Promise<void> {
     return invoke("clear_solos");
+  },
+
+  /** Spec 063. */
+  runSteps(steps: MacroStep[]): Promise<Ran> {
+    return invoke("run_steps", { steps });
   },
 
   /** Spec 061. La app los mantiene mientras esta abierta. */

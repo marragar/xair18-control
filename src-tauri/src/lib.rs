@@ -56,6 +56,7 @@ pub fn run() {
             commands::clear_solos,
             commands::set_gain,
             commands::set_groups,
+            commands::run_steps,
             commands::move_group,
             commands::set_group_mute,
             commands::set_group_solo,

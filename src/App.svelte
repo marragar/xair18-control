@@ -14,6 +14,7 @@
   import { server } from "./lib/stores/server.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
   import { groups } from "./lib/stores/groups.svelte";
+  import { macros } from "./lib/stores/macros.svelte";
   import { settings } from "./lib/stores/settings.svelte";
   import { update } from "./lib/stores/update.svelte";
 
@@ -25,6 +26,9 @@
     void reconnectLast();
     void update.check(true);
   });
+
+  // Spec 063: las macros que se disparan solas.
+  $effect(() => macros.watch());
 
   // Tambien con el dispositivo bloqueado: hay que enterarse de que cambia la escena.
   $effect(() => {

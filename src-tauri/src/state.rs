@@ -12,9 +12,9 @@ use xair_application::{
     AnalyzeStrip, AppError, ApplyDesk, AssistedGain, Author, ClearSolos, CompareDesk,
     DeleteSnapshot, DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams,
     GetRecallScope, GetRoutes, GetSends, GetSnapshots, GetStrips, GroupedMix, Groups, Inserts,
-    Journal, Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed,
-    PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName, SetGain,
-    SetParam, SetPhantom, SetRecallScope, SetRoute, SetSendTap, SetSolo, SetStereoLink,
+    Journal, Links, LoadSnapshot, Macros, MixerEvent, MusicianMix, NextMeters, NextMixerEvent,
+    Observed, PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName,
+    SetGain, SetParam, SetPhantom, SetRecallScope, SetRoute, SetSendTap, SetSolo, SetStereoLink,
     TechnicianMix, ToggleMute, Touched, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
@@ -155,6 +155,7 @@ pub struct Session {
     pub set_gain: SetGain<Desk>,
     /// La ganancia con GainAssist (spec 059).
     pub assisted_gain: AssistedGain<Desk>,
+    pub macros: Macros<Desk>,
     pub set_phantom: SetPhantom<Desk>,
     pub set_solo: SetSolo<Desk>,
     pub clear_solos: ClearSolos<Desk>,
@@ -223,6 +224,10 @@ impl Session {
             analyze_strip: AnalyzeStrip::new(Arc::clone(&mixer)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
+            macros: Macros::new(
+                TechnicianMix::new(Arc::clone(&follow), Arc::clone(&follow), Arc::clone(links)),
+                Arc::clone(&follow),
+            ),
             technician: Mutex::new(GroupedMix::new(
                 TechnicianMix::new(Arc::clone(&desk), Arc::clone(&follow), Arc::clone(links)),
                 TechnicianMix::new(Arc::clone(&follow), Arc::clone(&follow), Arc::clone(links)),

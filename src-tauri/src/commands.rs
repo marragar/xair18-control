@@ -20,10 +20,10 @@ use crate::desk_file::{self, CopyFolder};
 use crate::dto::{
     finite_db, parse_block, parse_bus, parse_output_kind, parse_param, parse_param_block,
     parse_scope_item, parse_scope_preset, parse_source, parse_strip, parse_strips, strip_id,
-    AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto,
-    FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto,
-    NudgeDto, ParamValueDto, RecallScopeDto, RecordDto, RouteDto, SceneDto, ScopeResultDto,
-    SendDto, SentGainDto, ServerDto, SettingDto,
+    AppliedDto, ChannelStateDto, CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, DoneDto,
+    EffectDto, FxParamDto, FxSendDto, GroupDto, InsertDto, InviteDto, LinkDto, MixerInfoDto,
+    NoticeDto, NudgeDto, ParamValueDto, RanDto, RecallScopeDto, RecordDto, RouteDto, SceneDto,
+    ScopeResultDto, SendDto, SentGainDto, ServerDto, SettingDto, StepDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
 use crate::state::{now, AppAssets, AppState, Session};
@@ -1001,6 +1001,30 @@ pub async fn set_group_solo(
     let members = parse_strips(&ids)?;
     let technician = session.technician.lock().await;
     technician.set_solos(&members, on).await.map_err(msg)
+}
+
+/// Spec 063.
+#[tauri::command]
+pub async fn run_steps(state: State<'_, AppState>, steps: Vec<StepDto>) -> CmdResult<RanDto> {
+    let session = state.session().await?;
+    let steps = steps
+        .into_iter()
+        .map(StepDto::parse)
+        .collect::<CmdResult<Vec<_>>>()?;
+    // Que no se crucen con un fader que se este moviendo.
+    let _faders = session.technician.lock().await;
+    let ran = session.macros.run(&steps).await;
+    Ok(RanDto {
+        done: ran
+            .done
+            .into_iter()
+            .map(|d| DoneDto {
+                before: d.before.into(),
+                after: d.after.into(),
+            })
+            .collect(),
+        failed: ran.failed.map(msg),
+    })
 }
 
 /// Spec 101. El tecnico ha visto un aviso.

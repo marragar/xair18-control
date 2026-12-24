@@ -7,6 +7,7 @@
   import { SYMBOL_IDS, SYMBOLS } from "../symbols";
   import type { Group, LinkedParam } from "../types";
   import Icon from "./Icon.svelte";
+  import Modal from "./Modal.svelte";
 
   let { group, onclose }: { group: Group; onclose: () => void } = $props();
 
@@ -19,17 +20,7 @@
   }
 </script>
 
-<dialog
-  class="card"
-  aria-label={`Editar ${group.name}`}
-  {onclose}
-  {@attach (node) => node.showModal()}
->
-  <header>
-    <h2>{group.name}</h2>
-    <button onclick={(e) => e.currentTarget.closest("dialog")?.close()}>Listo</button>
-  </header>
-
+<Modal title={`Editar ${group.name}`} {onclose}>
   <label>
     Nombre
     <input
@@ -54,7 +45,7 @@
 
   <h3>Canales</h3>
   <p class="muted-text">Un canal puede estar en varios grupos.</p>
-  <div class="grid" role="group" aria-label="Canales">
+  <div class="choices" role="group" aria-label="Canales">
     {#each strips as strip (strip.id)}
       <button
         aria-pressed={group.members.includes(strip.id)}
@@ -71,7 +62,7 @@
     Al mover uno de estos en un canal, se mueve en los demás. El fader del grupo mueve el volumen
     siempre.
   </p>
-  <div class="grid" role="group" aria-label="Qué comparten">
+  <div class="choices" role="group" aria-label="Qué comparten">
     {#each LINKED as linked (linked)}
       <button
         aria-pressed={group.linked.includes(linked)}
@@ -83,7 +74,7 @@
   </div>
 
   <h3>Símbolo</h3>
-  <div class="grid symbols" role="group" aria-label="Símbolo">
+  <div class="choices" role="group" aria-label="Símbolo">
     <button aria-pressed={group.symbol === ""} onclick={() => groups.update(group.id, { symbol: "" })}>
       Ninguno
     </button>
@@ -115,46 +106,9 @@
       <button onclick={() => (removing = true)}>Borrar grupo</button>
     {/if}
   </footer>
-</dialog>
+</Modal>
 
 <style>
-  dialog {
-    width: min(640px, calc(100vw - 24px));
-    max-height: min(720px, calc(100dvh - 24px));
-    overflow-y: auto;
-    color: inherit;
-    border: 1px solid var(--ln);
-  }
-  dialog[open] {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-  }
-  dialog::backdrop {
-    background: #000a;
-  }
-  header,
-  footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  header {
-    justify-content: space-between;
-  }
-  header button,
-  footer button {
-    min-height: 44px;
-  }
-  label {
-    display: grid;
-    gap: 4px;
-  }
-  h3 {
-    font-weight: 600;
-    margin-top: 6px;
-  }
   .colors {
     display: flex;
     flex-wrap: wrap;
@@ -174,24 +128,5 @@
   .color[aria-pressed="true"] {
     outline: 3px solid var(--tx);
     outline-offset: 2px;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    gap: 6px;
-  }
-  .grid button {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    min-height: 44px;
-    padding: 4px;
-    line-height: 1.15;
-  }
-  .grid button[aria-pressed="true"],
-  .grid button[aria-pressed="true"]:hover:not(:disabled) {
-    background: var(--ac);
-    color: var(--ink);
-    font-weight: 600;
   }
 </style>
