@@ -57,6 +57,16 @@ class MixerStore {
   /** El insert de cada tira que tiene, ya leido (spec 029). */
   inserts = $state<Record<string, InsertState>>({});
 
+  /** Al soltar lo que se arrastraba, ya enviado (spec 061). */
+  onRelease: (id: string) => void = () => {};
+  /** Lo que hay que hacer para deshacer un cambio de `id` (spec 061). */
+  wrapRestore: (id: string, key: string, restore: () => void) => () => void = (_, __, r) => r;
+  /** El arrastre en curso, y cuantos ha habido. */
+  #gesture: number | null = null;
+  #gestures = 0;
+  /** Si el arrastre en curso ha llegado a mover algo. */
+  #moved = false;
+
   /** Aviso de que lo leido en otros stores ya no vale (spec 058). */
   onReread: () => void = () => {};
 
@@ -158,12 +168,13 @@ class MixerStore {
       label: `envío del ${stripTitle(id)} al efecto ${fx}`,
       after: value,
       current: () => this.fxSends[key]?.level,
-      restore: () => this.setFxSendLevel(id, fx, before),
+      restore: this.wrapRestore(id, `fxsend:${key}`, () => this.setFxSendLevel(id, fx, before)),
       continuous: true,
     });
     send.level = value;
+    const gesture = this.gesture();
     void this.#latest(`fxsend:${key}`, async () => {
-      const db = await mixerClient.setFxSendLevel(id, fx, value);
+      const db = await mixerClient.setFxSendLevel(id, fx, value, gesture);
       if (send.level === value) send.db = db;
     });
   }
@@ -357,12 +368,13 @@ class MixerStore {
       label: `envío del ${stripTitle(id)} al bus ${bus}`,
       after: value,
       current: () => this.sends[key]?.level,
-      restore: () => this.setSendLevel(id, bus, before),
+      restore: this.wrapRestore(id, `send:${key}`, () => this.setSendLevel(id, bus, before)),
       continuous: true,
     });
     send.level = value;
+    const gesture = this.gesture();
     void this.#latest(`send:${key}`, async () => {
-      const set = await mixerClient.setSendLevel(id, bus, value);
+      const set = await mixerClient.setSendLevel(id, bus, value, gesture);
       // Si entretanto se ha vuelto a mover, esta respuesta ya no cuenta.
       if (send.level === value) {
         send.level = set.level;
@@ -434,21 +446,42 @@ class MixerStore {
 
   beginDrag(control: Control, id: string): void {
     this.#dragging.add(`${control}:${id}`);
+    this.#gesture ??= ++this.#gestures;
   }
 
   endDrag(control: Control, id: string): void {
-    this.#dragging.delete(`${control}:${id}`);
+    const key = `${control}:${id}`;
+    if (!this.#dragging.delete(key)) return;
+    this.#gesture = null;
+    if (!this.#moved) return;
+    this.#moved = false;
+    void this.idle(key).then(() => this.onRelease(id.split(":")[0]));
+  }
+
+  /** Cuando no quede nada de este control por enviar. */
+  idle(key: string): Promise<void> {
+    return this.#sender.idle(key);
+  }
+
+  /** Lo que no se arrastra (una flecha, un doble toque) es un gesto por vez. */
+  gesture(): number {
+    if (this.#gesture !== null) this.#moved = true;
+    return this.#gesture ?? ++this.#gestures;
   }
 
   /** Actualiza la UI al instante y envia a la mesa. */
   setFader(id: string, value: number): void {
     const ch = this.strip(id);
     if (ch) {
-      this.#record(ch, "fader", value, (before) => this.setFader(id, before), true);
+      const before = ch.fader;
+      // Ahora, que es cuando se sabe con quien se esta moviendo.
+      const restore = this.wrapRestore(id, `fader:${id}`, () => this.setFader(id, before));
+      this.#record(ch, "fader", value, restore, true);
       ch.fader = value;
     }
+    const gesture = this.gesture();
     void this.#latest(`fader:${id}`, async () => {
-      const db = await mixerClient.setFader(id, value);
+      const db = await mixerClient.setFader(id, value, gesture);
       const strip = this.strip(id);
       if (strip && strip.fader === value) strip.db = db;
     });

@@ -30,6 +30,24 @@ export interface ChannelState {
 }
 
 /** Envio de una tira a un bus. */
+/** Que comparten los canales de un grupo (spec 061). */
+export type LinkedParam = "fader" | "sends" | "mute" | "solo" | "pan" | "gate" | "comp" | "eq";
+
+/** Un grupo de canales. Lo guarda este equipo; la mesa no sabe de ellos. */
+export interface Group {
+  id: number;
+  name: string;
+  /** Como el de las tiras, 0..15. */
+  color: number;
+  /** Simbolo de `SYMBOLS`; "" = ninguno. */
+  symbol: string;
+  members: string[];
+  linked: LinkedParam[];
+  /** Por donde va su propio fader, 0..1, y en dB (null = cerrado). */
+  level: number;
+  db: number | null;
+}
+
 /** La ganancia enviada (spec 059). */
 export interface SentGain {
   db: number;

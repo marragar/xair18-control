@@ -13,6 +13,7 @@
   import { links } from "./lib/stores/links.svelte";
   import { server } from "./lib/stores/server.svelte";
   import { reconnectLast } from "./lib/stores/session.svelte";
+  import { groups } from "./lib/stores/groups.svelte";
   import { settings } from "./lib/stores/settings.svelte";
   import { update } from "./lib/stores/update.svelte";
 
@@ -20,6 +21,7 @@
     if (mixerClient.remote) return;
     void server.watch();
     void links.restore();
+    void groups.restore();
     void reconnectLast();
     void update.check(true);
   });

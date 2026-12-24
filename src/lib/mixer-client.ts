@@ -21,6 +21,7 @@ import type {
   FxSendState,
   InsertState,
   Link,
+  LinkedParam,
   MeterBlock,
   Meters,
   MixerEvent,
@@ -85,8 +86,9 @@ export const mixerClient = {
   },
 
   /** Devuelve los dB resultantes (null = -inf). */
-  setFader(id: string, value: number): Promise<number | null> {
-    return invoke("set_fader", { id, value });
+  /** `gesture` distingue un arrastre del siguiente, para los grupos. */
+  setFader(id: string, value: number, gesture: number): Promise<number | null> {
+    return invoke("set_fader", { id, value, gesture });
   },
 
   toggleMute(id: string): Promise<boolean> {
@@ -114,6 +116,29 @@ export const mixerClient = {
     return invoke("clear_solos");
   },
 
+  /** Spec 061. La app los mantiene mientras esta abierta. */
+  setGroups(groups: { members: string[]; linked: LinkedParam[] }[]): Promise<void> {
+    return remote ? Promise.resolve() : invoke("set_groups", { groups });
+  },
+
+  moveGroup(
+    group: number,
+    ids: string[],
+    from: number,
+    to: number,
+    gesture: number,
+  ): Promise<number | null> {
+    return invoke("move_group", { group, ids, from, to, gesture });
+  },
+
+  setGroupMute(ids: string[], muted: boolean): Promise<void> {
+    return invoke("set_group_mute", { ids, muted });
+  },
+
+  setGroupSolo(ids: string[], on: boolean): Promise<void> {
+    return invoke("set_group_solo", { ids, on });
+  },
+
   setPan(id: string, value: number): Promise<void> {
     return invoke("set_pan", { id, value });
   },
@@ -135,8 +160,9 @@ export const mixerClient = {
     id: string,
     bus: number,
     value: number,
+    gesture: number,
   ): Promise<{ level: number; db: number | null }> {
-    const out = await invoke("set_send_level", { id, bus, value });
+    const out = await invoke("set_send_level", { id, bus, value, gesture });
     return remote
       ? (out as { level: number; db: number | null })
       : { level: value, db: out as number | null };
@@ -282,8 +308,8 @@ export const mixerClient = {
   },
 
   /** Devuelve los dB resultantes (null = -inf). */
-  setFxSendLevel(id: string, fx: number, value: number): Promise<number | null> {
-    return invoke("set_fx_send_level", { id, fx, value });
+  setFxSendLevel(id: string, fx: number, value: number, gesture: number): Promise<number | null> {
+    return invoke("set_fx_send_level", { id, fx, value, gesture });
   },
 
   setFxSendTap(id: string, fx: number, tap: number): Promise<void> {

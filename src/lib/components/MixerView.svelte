@@ -3,12 +3,15 @@
   // estrecho el master va a la derecha de las tiras; en ancho, en AppShell.
   import { onMount } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import { groups } from "../stores/groups.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import { BUS_NUMBERS, FX_NUMBERS, LAYERS, layerStrips, targetLabel } from "../strips";
   import type { SendTarget } from "../strips";
   import ChannelStrip from "./ChannelStrip.svelte";
+  import GroupEditor from "./GroupEditor.svelte";
+  import GroupStrip from "./GroupStrip.svelte";
   import Panorama from "./Panorama.svelte";
 
   // La pantalla se monta de nuevo al cambiar de escena (spec 043).
@@ -19,8 +22,14 @@
   const narrow = new MediaQuery("max-width: 699.98px");
   let panorama = $state(false);
 
-  const strips = $derived(layerStrips(nav.layer, mixer.channels, settings.values.myLayer));
+  const strips = $derived(layerStrips(nav.layer, mixer.channels, groups.chosen(nav.layer)));
   const master = $derived(mixer.strip("lr"));
+  // Spec 061: la lista de grupos, o los canales del que se abre.
+  const open = $derived(nav.layer === "groups" ? groups.get(nav.group) : undefined);
+  const listing = $derived(nav.layer === "groups" && !open);
+  let editing = $state<number | null>(null);
+  const edited = $derived(groups.get(editing));
+  const gang = $derived(groups.picked.length);
 
   const TARGETS: SendTarget[] = [
     ...BUS_NUMBERS.map((n): SendTarget => ({ kind: "bus", n })),
@@ -63,6 +72,14 @@
       {/each}
     </div>
   </div>
+  {#if !listing}
+    <button
+      aria-pressed={groups.picking}
+      onclick={() => (groups.picking || gang ? void groups.release() : (groups.picking = true))}
+    >
+      Elegir varios
+    </button>
+  {/if}
   {#if !narrow.current}
     <button aria-pressed={panorama} onclick={() => (panorama = !panorama)}>
       {panorama ? "Ocultar panorama" : "Ver panorama"}
@@ -85,6 +102,34 @@
   </p>
 {/if}
 
+{#if groups.picking || gang}
+  <p class="sending" role="status">
+    <span>
+      {#if gang === 0}
+        Toca las tiras que quieras mover juntas.
+      {:else}
+        {gang === 1 ? "1 canal elegido" : `${gang} canales elegidos`}: mueve uno y se mueven
+        todos. Se sueltan al terminar.
+      {/if}
+    </span>
+    <button onclick={() => void groups.release()}>Soltar</button>
+  </p>
+{/if}
+
+{#if open}
+  <div class="sending">
+    <strong>{open.name}, {open.members.length} canales</strong>
+    <span class="actions">
+      <button onclick={() => (editing = open.id)}>Editar grupo</button>
+      <button onclick={() => (nav.group = null)}>Todos los grupos</button>
+    </span>
+  </div>
+{/if}
+
+{#if edited}
+  <GroupEditor group={edited} onclose={() => (editing = null)} />
+{/if}
+
 <div class="row">
   <!-- Una seccion nueva por capa, para que cada una recuerde su posicion. -->
   {#key nav.layer}
@@ -96,10 +141,25 @@
         node.scrollLeft = nav.scroll[nav.layer] ?? 0;
       }}
     >
-      {#each strips as channel (channel.id)}
+      {#if listing}
+        {#each groups.all as group (group.id)}
+          <GroupStrip {group} onedit={() => (editing = group.id)} />
+        {/each}
+        <div class="empty">
+          {#if !groups.all.length}
+            <p class="muted-text">Un grupo mueve varios canales a la vez.</p>
+          {/if}
+          <button onclick={() => (editing = groups.add())}>Nuevo grupo</button>
+        </div>
+      {/if}
+      {#each listing ? [] : strips as channel (channel.id)}
         <ChannelStrip {channel} to={nav.sendTo} />
       {:else}
-        {#if nav.layer === "mine"}
+        {#if listing}
+          <!-- La lista de grupos ya esta arriba. -->
+        {:else if nav.layer === "groups"}
+          <p class="muted-text">Este grupo no tiene canales: edítalo para elegirlos.</p>
+        {:else if nav.layer === "mine"}
           <div class="empty">
             <p class="muted-text">«Mi capa» está vacía.</p>
             <button onclick={() => nav.go("settings")}>Elegir canales en Ajustes</button>
@@ -134,6 +194,12 @@
     gap: 8px;
     max-width: 100%;
   }
+  /* Las capas y los destinos se desplazan si no caben. */
+  .tools > .segmented,
+  .destination {
+    max-width: 100%;
+  }
+  .tools > .segmented,
   .destination .segmented {
     overflow-x: auto;
   }
@@ -164,7 +230,13 @@
     overscroll-behavior-x: contain;
     min-width: 0;
   }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .empty {
+    flex: none;
     display: grid;
     gap: 10px;
     align-content: start;

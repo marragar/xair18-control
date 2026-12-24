@@ -36,7 +36,7 @@ const SAME_MOVE_MS = 1500;
 const TOLERANCE = 0.002;
 const NOTICE_MS = 4000;
 /** Lo que se puede mover en modo concierto (spec 073). */
-const LIVE = /^(fader|muted|send|fxsend):/;
+const LIVE = /^(fader|muted|send|fxsend|groupfader|groupmute):/;
 
 function untouched({ current, after, tolerance = TOLERANCE }: Change): boolean {
   const now = current();
