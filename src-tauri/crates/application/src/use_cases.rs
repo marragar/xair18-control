@@ -520,6 +520,23 @@ impl<M: MixerPort> WatchMeters<M> {
     }
 }
 
+/// Spec: `specs/075-espectro`.
+#[derive(Debug)]
+pub struct AnalyzeStrip<M> {
+    mixer: Arc<M>,
+}
+
+impl<M: MixerPort> AnalyzeStrip<M> {
+    pub fn new(mixer: Arc<M>) -> Self {
+        Self { mixer }
+    }
+
+    pub async fn execute(&self, channel: ChannelId) -> Result<(), AppError> {
+        self.mixer.set_analyzer(channel).await?;
+        Ok(())
+    }
+}
+
 /// Spec: `specs/030-medidores` (RF-3).
 #[derive(Debug)]
 pub struct NextMeters<M> {

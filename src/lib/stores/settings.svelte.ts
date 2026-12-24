@@ -10,6 +10,8 @@ export interface Settings {
   stripWidth: "estrecho" | "normal" | "ancho";
   /** Escala de dB junto al fader. */
   dbScale: boolean;
+  /** El espectro de la senal en el EQ y junto a los filtros (spec 075). */
+  spectrum: boolean;
   /** Cuanto se queda la marca de pico de los medidores (spec 034). */
   peakHold: "no" | "2s" | "siempre";
   /** El fader solo se mueve si se agarra el mando. */
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: "verde",
   stripWidth: "normal",
   dbScale: true,
+  spectrum: true,
   peakHold: "2s",
   guardFaders: true,
   fineKeys: false,

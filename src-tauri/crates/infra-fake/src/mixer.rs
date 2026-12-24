@@ -43,6 +43,7 @@ struct State {
     insert_on: HashMap<ChannelId, bool>,
     events: VecDeque<MixerEvent>,
     watched: Vec<MeterBlock>,
+    analyzed: Option<ChannelId>,
     meters: VecDeque<MeterFrame>,
     offline: bool,
     keepalives: usize,
@@ -146,6 +147,10 @@ impl FakeMixer {
     }
 
     /// Bloques de medidores pedidos.
+    pub fn analyzed(&self) -> Option<ChannelId> {
+        self.lock().analyzed
+    }
+
     pub fn watched_meters(&self) -> Vec<MeterBlock> {
         self.lock().watched.clone()
     }
@@ -564,6 +569,13 @@ impl MixerPort for FakeMixer {
         let mut state = self.lock();
         state.ensure_online()?;
         state.watched = blocks;
+        Ok(())
+    }
+
+    async fn set_analyzer(&self, channel: ChannelId) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.analyzed = Some(channel);
         Ok(())
     }
 

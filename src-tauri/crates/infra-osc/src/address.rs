@@ -253,6 +253,21 @@ pub(crate) fn parse_param(addr: &str) -> Option<(ChannelId, Param)> {
         .map(|p| (channel, p))
 }
 
+/// Que senal analiza el espectro.
+pub(crate) const RTA_SOURCE: &str = "/-stat/rta/source";
+
+/// El numero de una tira en [`RTA_SOURCE`]. Solo estan comprobadas (por otros) las
+/// entradas; detras van aux, retornos, buses, los cuatro envios a efectos y LR.
+pub(crate) fn rta_source(channel: ChannelId) -> i32 {
+    match channel.kind() {
+        ChannelKind::Input(n) => i32::from(n) - 1,
+        ChannelKind::AuxReturn => 16,
+        ChannelKind::FxReturn(n) => 16 + i32::from(n),
+        ChannelKind::Bus(n) => 20 + i32::from(n),
+        ChannelKind::Main => 31,
+    }
+}
+
 const SOLO_PREFIX: &str = "/-stat/solosw/";
 /// Indices de solo que se apagan al quitar todos. La mesa numera las entradas
 /// del 01 al 16; el resto de la numeracion esta sin confirmar y apagar de mas
@@ -435,6 +450,17 @@ mod tests {
         assert_eq!(parse("/rtn/5/mix/on"), None);
         assert_eq!(parse("/ch/01/config/insrc"), None);
         assert_eq!(parse("/xinfo"), None);
+    }
+
+    #[test]
+    fn each_strip_has_its_own_analyzer_source() {
+        let mut sources: Vec<_> = ChannelId::strips().map(rta_source).collect();
+        sources.sort_unstable();
+        sources.dedup();
+        assert_eq!(sources.len(), ChannelId::strips().count());
+        assert_eq!(rta_source(ChannelId::input(1).unwrap()), 0);
+        assert_eq!(rta_source(ChannelId::bus(6).unwrap()), 26);
+        assert_eq!(rta_source(ChannelId::main()), 31);
     }
 
     #[test]

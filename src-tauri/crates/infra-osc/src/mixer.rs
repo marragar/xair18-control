@@ -576,6 +576,11 @@ impl MixerPort for OscMixer {
         Ok(())
     }
 
+    async fn set_analyzer(&self, channel: ChannelId) -> Result<(), PortError> {
+        let source = OscType::Int(address::rta_source(channel));
+        self.send(address::RTA_SOURCE, vec![source]).await
+    }
+
     async fn next_meters(&self) -> Result<MeterFrame, PortError> {
         let mut rx = self.meters.lock().await;
         loop {

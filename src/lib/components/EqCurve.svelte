@@ -6,6 +6,7 @@
   import { settings } from "../stores/settings.svelte";
   import { stripTitle } from "../strips";
   import { formatValue } from "../units";
+  import Spectrum from "./Spectrum.svelte";
 
   let {
     id,
@@ -121,7 +122,10 @@
 </script>
 
 <div class={["curve", { off: !on }]} bind:this={plot}>
-  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  {#if settings.values.spectrum}
+    <Spectrum {id} />
+  {/if}
+  <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     {#each LINES_HZ as hz (hz)}
       <path class="grid" d="M{x(hz) * 100} 0V100" />
     {/each}
@@ -165,7 +169,9 @@
     border-radius: 7px;
     background: var(--pz);
   }
-  svg {
+  .lines {
+    /* Por encima del espectro. */
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;

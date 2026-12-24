@@ -9,12 +9,12 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AppError, ApplyDesk, ClearSolos, CompareDesk, DeleteSnapshot, DiscoverMixers, FindMixer,
-    FxRack, FxSends, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips, Inserts,
-    Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed, PortError,
-    ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName, SetChannelPan,
-    SetGain, SetParam, SetPhantom, SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute,
-    WatchMeters,
+    AnalyzeStrip, AppError, ApplyDesk, ClearSolos, CompareDesk, DeleteSnapshot, DiscoverMixers,
+    FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetSends, GetSnapshots, GetStrips,
+    Inserts, Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters, NextMixerEvent, Observed,
+    PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor, SetChannelName,
+    SetChannelPan, SetGain, SetParam, SetPhantom, SetSendTap, SetSolo, SetStereoLink,
+    TechnicianMix, ToggleMute, WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
@@ -136,6 +136,7 @@ pub struct Session {
     /// La escucha tal y como la toca este equipo en modo bloqueado (spec 100).
     pub mix: MusicianMix<Desk>,
     pub watch_meters: WatchMeters<OscMixer>,
+    pub analyze_strip: AnalyzeStrip<OscMixer>,
     pub get_params: GetParams<Desk>,
     pub set_param: SetParam<Desk>,
     pub get_snapshots: GetSnapshots<Desk>,
@@ -173,6 +174,7 @@ impl Session {
         let scenes = tokio::spawn(reload_after_scene(hub.clone()));
         Ok(Self {
             watch_meters: WatchMeters::new(Arc::clone(&mixer)),
+            analyze_strip: AnalyzeStrip::new(Arc::clone(&mixer)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
             // Lo que cambia solo sale como de la mesa: la ventana tambien lo pinta.

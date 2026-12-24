@@ -9,6 +9,8 @@ const EFFECTS: u8 = 4;
 const USB_CHANNELS: u8 = 18;
 const AUX_OUTPUTS: u8 = 6;
 const P16_CHANNELS: u8 = 16;
+/// Bandas del analizador de la mesa (spec 075).
+const RTA_BANDS: usize = 100;
 
 /// Nivel en dB (0 = fondo de escala).
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
@@ -55,6 +57,8 @@ pub enum MeterPoint {
     Gate(ChannelId),
     /// Lo que baja el compresor de una entrada, un bus o el master.
     Comp(ChannelId),
+    /// Las bandas del analizador, de grave a agudo, de la senal que tenga elegida.
+    Spectrum,
 }
 
 /// Grupo de medidores que la mesa manda junto.
@@ -70,15 +74,18 @@ pub enum MeterBlock {
     Effects,
     /// Lo que bajan gates y compresores.
     Dynamics,
+    /// El analizador de espectro.
+    Rta,
 }
 
 impl MeterBlock {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Strips,
         Self::Inputs,
         Self::Outputs,
         Self::Effects,
         Self::Dynamics,
+        Self::Rta,
     ];
 
     /// Los puntos del bloque, en el orden de la mesa, y cuantos valores seguidos
@@ -138,6 +145,7 @@ impl MeterBlock {
                     .map(|point| (point, 1))
                     .collect()
             }
+            Self::Rta => vec![(MeterPoint::Spectrum, RTA_BANDS)],
         }
     }
 
@@ -268,5 +276,13 @@ mod tests {
     fn short_blocks_are_rejected() {
         assert_eq!(MeterFrame::new(MeterBlock::Strips, &levels(39)), None);
         assert!(MeterFrame::new(MeterBlock::Strips, &levels(41)).is_some());
+    }
+
+    #[test]
+    fn the_analyzer_is_one_reading_of_a_hundred_bands() {
+        let frame = MeterFrame::new(MeterBlock::Rta, &levels(100)).unwrap();
+        assert_eq!(at(&frame, MeterPoint::Spectrum).len(), 100);
+        assert_eq!(at(&frame, MeterPoint::Spectrum)[99], -99.0);
+        assert!(MeterFrame::new(MeterBlock::Rta, &levels(99)).is_none());
     }
 }

@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+* **Espectro** (spec 075): la app elige la senal con `/-stat/rta/source` y pinta `/meters/4`; la numeracion a partir de los retornos es una suposicion ([medidores](/protocol/meters.md)).
 * **Buses y LR** (spec 026): la app usa las 6 bandas, `eq/mode`, las 31 bandas de `geq` y `dyn`, sin probar con la mesa ([procesado](/protocol/channel-processing.md)).
 * **Verificado** (2026-12-24): guardar, renombrar, cargar y borrar [escenas](/protocol/snapshots.md), y poner una copia.
 * **Verificado** (2026-12-24): escritura del [procesado de canal](/protocol/channel-processing.md) en una entrada y [rafagas](/protocol/osc-transport.md) sin perdidas.

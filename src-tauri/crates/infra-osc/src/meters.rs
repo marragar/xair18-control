@@ -27,6 +27,7 @@ const fn address(block: MeterBlock) -> &'static str {
         MeterBlock::Outputs => "/meters/5",
         MeterBlock::Effects => "/meters/3",
         MeterBlock::Dynamics => "/meters/6",
+        MeterBlock::Rta => "/meters/4",
     }
 }
 

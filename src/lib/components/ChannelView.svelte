@@ -44,11 +44,11 @@
   }
 </script>
 
-{#snippet card(id: BlockId)}
+{#snippet card(id: BlockId, expanded: boolean)}
   {#if id === "preamp"}
-    <PreampCard {channel} />
+    <PreampCard {channel} {expanded} />
   {:else if id === "gate"}
-    <GateCard {channel} />
+    <GateCard {channel} {expanded} />
   {:else if id === "comp"}
     <CompCard {channel} />
   {:else if id === "eq"}
@@ -160,12 +160,12 @@
         {#if block === "general"}
           <div class="blocks">
             {#each stripBlocks(channel.id) as id (id)}
-              {@render card(id)}
+              {@render card(id, false)}
             {/each}
           </div>
         {:else}
           <div class="single">
-            {@render card(block)}
+            {@render card(block, true)}
           </div>
         {/if}
       {/key}

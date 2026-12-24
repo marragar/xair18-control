@@ -717,6 +717,7 @@ fn block_id(block: MeterBlock) -> &'static str {
         MeterBlock::Outputs => "outputs",
         MeterBlock::Effects => "effects",
         MeterBlock::Dynamics => "dynamics",
+        MeterBlock::Rta => "rta",
     }
 }
 
@@ -733,6 +734,7 @@ fn point_id(point: MeterPoint) -> String {
         MeterPoint::Strip(channel) => strip_id(channel),
         MeterPoint::FxSend(n) => format!("fxsend{n}"),
         MeterPoint::Monitor => "monitor".to_owned(),
+        MeterPoint::Spectrum => "rta".to_owned(),
         MeterPoint::Input(n) => format!("in{n}"),
         MeterPoint::AuxInput => "inaux".to_owned(),
         MeterPoint::UsbInput(n) => format!("usb{n}"),
