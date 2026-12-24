@@ -22,7 +22,7 @@ use xair_infra_osc::OscMixer;
 /// Lo que llega antes de este tiempo tras una escritura se pierde.
 const DEAF: Duration = Duration::from_millis(5);
 /// Lo que tarda en verse el nombre de una escena.
-const SLOW_NAME: Duration = Duration::from_millis(60);
+const SLOW_NAME: Duration = Duration::from_millis(900);
 
 /// Pasos del recorrido, segun `docs/knowledge/protocol/channel-processing.md`.
 fn steps(addr: &str) -> f32 {

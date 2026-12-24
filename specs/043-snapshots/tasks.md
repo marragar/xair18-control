@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 
 ## Comprobacion y cierre
 
-- [ ] Verificar con la mesa real: raiz `/-snap/`, nombre de un hueco vacio, si avisa
+- [x] Verificar con la mesa real: raiz `/-snap/`, nombre de un hueco vacio, si avisa
   a otros clientes al cargar, cuanto tarda en aplicarla (se esperan 300 ms) y si
   guarda con el nombre mandado antes. **Con una escena que no importe perder.**
 - [ ] Cambiar el estado de la spec a "implementada".

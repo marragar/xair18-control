@@ -39,9 +39,12 @@ const QUERY_ATTEMPTS: u8 = 3;
 /// Separacion minima entre escrituras: la mesa descarta los mensajes en rafaga.
 /// Con 30 ms no se pierde ninguno; con menos esta sin medir.
 const WRITE_GAP: Duration = Duration::from_millis(10);
-/// Lo que se da a la mesa para guardar, renombrar o borrar una escena antes de
-/// preguntarle nada. Sin medir.
+/// Cada cuanto se le pregunta a la mesa si ya ha guardado, renombrado o borrado una
+/// escena.
 const SNAPSHOT_GAP: Duration = Duration::from_millis(200);
+/// Lo mas que se espera a ver el nombre nuevo de una escena. La mesa tarda 1,5 s en
+/// guardar (medido el 2026-12-24) y mientras tanto contesta con el de antes.
+const SNAPSHOT_NAME_WAIT: Duration = Duration::from_secs(3);
 
 /// Un mensaje de la mesa.
 #[derive(Debug, Clone)]
@@ -170,6 +173,22 @@ impl OscMixer {
         drop(next);
         self.socket.send(&bytes).await.map_err(io_err)?;
         Ok(())
+    }
+
+    /// Espera a que el hueco ensene `name`. Si no llega a verse no es un error: quien
+    /// llama lee el nombre que ha quedado.
+    async fn wait_snapshot_name(
+        &self,
+        id: SnapshotId,
+        name: &SnapshotName,
+    ) -> Result<(), PortError> {
+        let start = Instant::now();
+        loop {
+            self.pause(SNAPSHOT_GAP).await;
+            if self.get_snapshot_name(id).await? == *name || start.elapsed() > SNAPSHOT_NAME_WAIT {
+                return Ok(());
+            }
+        }
     }
 
     /// Lo siguiente que se envie espera al menos `time`.
@@ -430,26 +449,23 @@ impl MixerPort for OscMixer {
     }
 
     async fn save_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
-        let name = OscType::String(name.as_str().to_owned());
-        self.send(address::SNAPSHOT_NEXT_NAME, vec![name]).await?;
+        let arg = OscType::String(name.as_str().to_owned());
+        self.send(address::SNAPSHOT_NEXT_NAME, vec![arg]).await?;
         let arg = OscType::Int(id.number().into());
         self.send(address::SNAPSHOT_SAVE, vec![arg]).await?;
-        self.pause(SNAPSHOT_GAP).await;
-        Ok(())
+        self.wait_snapshot_name(id, &name).await
     }
 
     async fn rename_snapshot(&self, id: SnapshotId, name: SnapshotName) -> Result<(), PortError> {
-        let name = OscType::String(name.as_str().to_owned());
-        self.send(&address::snapshot_name(id), vec![name]).await?;
-        self.pause(SNAPSHOT_GAP).await;
-        Ok(())
+        let arg = OscType::String(name.as_str().to_owned());
+        self.send(&address::snapshot_name(id), vec![arg]).await?;
+        self.wait_snapshot_name(id, &name).await
     }
 
     async fn delete_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {
         let arg = OscType::Int(id.number().into());
         self.send(address::SNAPSHOT_DELETE, vec![arg]).await?;
-        self.pause(SNAPSHOT_GAP).await;
-        Ok(())
+        self.wait_snapshot_name(id, &SnapshotName::default()).await
     }
 
     async fn set_fx_send_level(

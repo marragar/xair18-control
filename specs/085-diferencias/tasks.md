@@ -13,5 +13,5 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 
 - [ ] Con la mesa real: medir cuanto tarda la lectura tras cargar una escena y si se
   nota en los medidores o en otra app conectada a la vez.
-- [ ] Con la mesa real: que justo despues de cargar no salen diferencias.
+- [x] Con la mesa real: que justo despues de cargar no salen diferencias.
 - [ ] Cambiar el estado de la spec a "implementada".

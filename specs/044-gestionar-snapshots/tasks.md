@@ -10,6 +10,6 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 
 ## Comprobacion y cierre
 
-- [ ] Verificar con la mesa real, **con una escena que no importe perder**, que
+- [x] Verificar con la mesa real, **con una escena que no importe perder**, que
   el nombre de un hueco borrado queda vacio.
 - [ ] Cambiar el estado de la spec a "implementada".
