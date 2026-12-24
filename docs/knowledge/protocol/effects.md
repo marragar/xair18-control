@@ -125,7 +125,11 @@ Cada algoritmo descrito es un JSON en `src/lib/effect-params/` con sus
 parametros en el orden de `par/01..`: nombre, `linear`, `log` o `list`, rango,
 unidad y opciones. Con `linear` el valor es `min + v*(max-min)`; con `log`,
 `min*(max/min)^v`, siendo `v` el float de la mesa[^maillot]. Descritos: las
-reverbs (0 a 9) y Stereo delay (10). El resto se ensena en crudo.
+reverbs (0 a 9) y los delays (10, 11, 12 y 26). El resto se ensena en crudo.
+
+En «3-tap delay» Maillot comenta «dry» en el primer parametro pero lo convierte
+como un tiempo de 1..3000 ms; la app lo trata como tiempo. En «Modulation delay»
+el tipo de reverb aparece como AMB/CLUB/HALL y como AMB/SML/LRG.
 
 En «Vintage reverb» (modulacion) y «Vintage room» (tamano, primeras reflexiones
 y reflexiones izquierda y derecha) los comentarios de Maillot dan un rango y su
