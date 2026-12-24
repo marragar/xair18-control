@@ -1,7 +1,7 @@
 <script lang="ts">
   // Spec 085: que ha cambiado desde la escena, y devolverlo.
   import { controlLabel, controlText } from "../controls";
-  import { differences, type StripDifferences } from "../stores/differences.svelte";
+  import { differences, OUTPUTS, type StripDifferences } from "../stores/differences.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { scenes } from "../stores/scenes.svelte";
   import { settings } from "../stores/settings.svelte";
@@ -28,12 +28,25 @@
     return strip.items.some((item) => item.control === "phantom" && item.before === true);
   }
 
+  /** Lo que puede sonar de golpe en otro sitio se pregunta antes. */
+  function reshapes(strip: StripDifferences): boolean {
+    return (
+      strip.id === OUTPUTS ||
+      strip.items.some((item) => ["effect", "link", "insert", "inserton"].includes(item.control))
+    );
+  }
+
+  function title(id: string): string {
+    return id === OUTPUTS ? "Las salidas volverán" : `El ${stripTitle(id)} volverá`;
+  }
+
   function name(id: string): string {
     return displayName(mixer.strip(id) ?? { id, name: "" });
   }
 
   function askOrRestore(targets: StripDifferences[]): void {
-    if (targets.length > 1 || targets.some(turnsPhantomOn)) asking = targets;
+    const careful = targets.some(turnsPhantomOn) || targets.some(reshapes);
+    if (targets.length > 1 || careful) asking = targets;
     else restore(targets);
   }
 
@@ -89,9 +102,12 @@
     <div class="ask" role="alertdialog" aria-label="Confirmar">
       <p>
         {asking.length === 1
-          ? `El ${stripTitle(asking[0].id)} volverá a como estaba.`
-          : `${asking.length} tiras volverán a como estaban.`}
+          ? `${title(asking[0].id)} a como estaba${asking[0].id === OUTPUTS ? "n" : ""}.`
+          : `${asking.length} apartados volverán a como estaban.`}
       </p>
+      {#if asking.some(reshapes)}
+        <p>Cambian efectos, enlaces o salidas: baja altavoces y auriculares.</p>
+      {/if}
       {#if phantom.length}
         <p>
           <strong>Se encienden los 48 V:</strong>
@@ -115,10 +131,18 @@
       {#each strips as strip (strip.id)}
         <li>
           <div class="head">
-            <h3><span class="mono">{stripLabel(strip.id)}</span> {name(strip.id)}</h3>
+            <h3>
+              {#if strip.id === OUTPUTS}
+                Salidas
+              {:else}
+                <span class="mono">{stripLabel(strip.id)}</span> {name(strip.id)}
+              {/if}
+            </h3>
             <button
               disabled={busy || settings.values.concert}
-              aria-label="Devolver el {stripTitle(strip.id)}"
+              aria-label={strip.id === OUTPUTS
+                ? "Devolver las salidas"
+                : `Devolver el ${stripTitle(strip.id)}`}
               onclick={() => askOrRestore([strip])}
             >
               Devolver
@@ -148,9 +172,6 @@
       {/each}
     </ul>
   {/if}
-  <p class="muted-text">
-    No se comparan los efectos ni el routing.
-  </p>
 </div>
 
 <style>

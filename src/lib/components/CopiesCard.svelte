@@ -48,8 +48,8 @@
 <div class="card copies">
   <h2>Copias en este dispositivo</h2>
   <p class="muted-text">
-    Guardan en un archivo las tiras, los envíos, el previo, el gate, el compresor y el EQ. No guardan
-    los efectos ni el routing.
+    Guardan en un archivo las tiras, los envíos, el previo, el procesado, los efectos, los enlaces
+    estéreo y el routing.
   </p>
 
   <div class="every">
@@ -100,6 +100,11 @@
         La mesa pasará a estar como en «{copies.opened.name}» ({copies.opened.strips}
         {copies.opened.strips === 1 ? "tira" : "tiras"}). Lo que suena ahora se pierde si no está guardado.
       </p>
+      {#if copies.opened.effects || copies.opened.routes}
+        <p>Cambiará también los efectos y qué sale por cada salida: baja altavoces y auriculares.</p>
+      {:else}
+        <p>Es una copia antigua: no lleva efectos ni routing, y no los toca.</p>
+      {/if}
       {#if copies.opened.phantom.length}
         <p>
           <strong>Con 48 V encendidos:</strong>

@@ -1,6 +1,7 @@
 // Nombre y valor en texto de cada control de una tira (spec 085).
 
 import { STRIP_COLORS } from "./colors";
+import { EFFECTS } from "./effects";
 import {
   COMP_DETECTORS,
   COMP_ENVELOPES,
@@ -13,8 +14,9 @@ import {
 import { EQ_MODES, EQ_TYPES, GEQ_LABELS } from "./eq";
 import { formatDb } from "./fader";
 import { panDescription } from "./pan";
+import { outputName, sourceGroups } from "./routes";
 import { SEND_TAPS } from "./strips";
-import type { ControlValue } from "./types";
+import type { ControlValue, OutputKind } from "./types";
 import { formatValue, type Unit } from "./units";
 
 type Format = Unit | string[] | "switch";
@@ -76,8 +78,30 @@ function paramInfo(param: string): [string, Format] {
   return [`${block === "gate" ? "Gate" : "Compresor"}: ${label}`, format];
 }
 
+/** `route.aux` -> `aux`. */
+function outputKind(control: string): OutputKind {
+  return control.slice("route.".length) as OutputKind;
+}
+
 export function controlLabel(control: string, bus: number | null): string {
+  if (control.startsWith("route.")) return outputName(outputKind(control), bus ?? 1);
   switch (control) {
+    case "sendpan":
+      return `Paneo del envío al bus ${bus}`;
+    case "fxsend":
+      return `Envío a FX ${bus}`;
+    case "fxtap":
+      return `Punto de envío a FX ${bus}`;
+    case "insert":
+      return "Efecto insertado";
+    case "inserton":
+      return "Insert";
+    case "link":
+      return "Enlace estéreo";
+    case "effect":
+      return "Efecto cargado";
+    case "fxparam":
+      return `Parámetro ${bus} del efecto`;
     case "fader":
       return "Fader";
     case "muted":
@@ -101,11 +125,30 @@ export function controlLabel(control: string, bus: number | null): string {
   }
 }
 
+function sourceName(kind: OutputKind, value: number): string {
+  const all = sourceGroups(kind, () => "").flatMap((group) =>
+    group.options.map((o) => ({ ...o, group: group.title })),
+  );
+  return all.find((o) => o.value === value)?.label ?? String(value);
+}
+
 export function controlText(control: string, value: ControlValue): string {
+  if (typeof value === "number") {
+    if (control.startsWith("route.")) return sourceName(outputKind(control), value);
+    if (control === "effect") return EFFECTS[value]?.name ?? String(value);
+    if (control === "insert") {
+      return value ? `FX ${Math.ceil(value / 2)} ${value % 2 ? "A" : "B"}` : "ninguno";
+    }
+    if (control === "fxparam") return `${Math.round(value * 100)} %`;
+    if (control === "sendpan") return panDescription(value);
+    if (control === "fxtap") return SEND_TAPS[value] ?? String(value);
+  }
   if (typeof value === "boolean") return value ? "encendido" : "apagado";
   if (typeof value === "string") return value ? `«${value}»` : "sin nombre";
   // Solo un nivel puede ser -inf.
-  if (value === null || control === "fader" || control === "send") return `${formatDb(value)} dB`;
+  if (value === null || ["fader", "send", "fxsend"].includes(control)) {
+    return `${formatDb(value)} dB`;
+  }
   if (control === "color") return STRIP_COLORS[value]?.label ?? String(value);
   if (control === "pan") return panDescription(value);
   if (control === "gain") return `${formatDb(value)} dB`;

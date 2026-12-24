@@ -14,8 +14,8 @@ use xair_application::{
     SaveSnapshot,
 };
 use xair_domain::{
-    BusId, ChannelId, ChannelName, ControlValue, EqBand, Fader, Mute, Param, Setting, SnapshotId,
-    SnapshotName,
+    BusId, ChannelId, ChannelName, ControlValue, EqBand, Fader, FxId, FxParam, InsertSlot, Mute,
+    Output, OutputKind, Param, ParamValue, Route, Setting, SnapshotId, SnapshotName,
 };
 use xair_infra_osc::OscMixer;
 
@@ -39,12 +39,19 @@ fn steps(addr: &str) -> f32 {
 
 fn initial(addr: &str) -> OscType {
     let last = addr.rsplit('/').next().unwrap_or_default();
+    // Enlaces y salida principal: enteros.
+    let whole = ["/config/chlink/", "/config/buslink/", "/routing/main/"];
+    if whole.iter().any(|prefix| addr.starts_with(prefix)) {
+        return OscType::Int(0);
+    }
     match last {
         "name" => OscType::String(String::new()),
         // La entrada 1 usa la fuente 0, y asi todas.
         "insrc" => OscType::Int(addr[4..6].parse::<i32>().unwrap() - 1),
         "on" | "hpon" | "invert" | "phantom" | "color" | "tap" | "mode" | "keysrc" | "type"
-        | "det" | "env" | "ratio" | "auto" | "rtnsw" | "group" | "X" => OscType::Int(0),
+        | "det" | "env" | "ratio" | "auto" | "rtnsw" | "group" | "X" | "sel" | "src" => {
+            OscType::Int(0)
+        }
         _ => OscType::Float(0.5),
     }
 }
@@ -150,6 +157,24 @@ async fn the_whole_desk_is_read_and_comes_back() {
     assert_eq!(saved.missing, 0);
 
     move_things(&mixer, 0.2).await;
+    // Spec 164: efectos, envios, inserts, enlaces y salidas.
+    let fx = FxId::new(2).unwrap();
+    let level = ParamValue::Level(0.9);
+    mixer
+        .set_effect_param(fx, FxParam::new(1).unwrap(), level)
+        .await
+        .unwrap();
+    mixer
+        .set_fx_send_level(ch(1), fx, Fader::UNITY)
+        .await
+        .unwrap();
+    mixer
+        .set_insert_slot(ch(2), InsertSlot::new(3).unwrap())
+        .await
+        .unwrap();
+    mixer.set_stereo_link(ch(5), true).await.unwrap();
+    let aux = Output::new(OutputKind::Aux, 1).unwrap();
+    mixer.set_route(Route::new(aux, 7).unwrap()).await.unwrap();
     mixer.set_mute(ch(9), Mute::MUTED).await.unwrap();
     let name = ChannelName::new("Voz").unwrap();
     mixer.set_name(ch(9), name).await.unwrap();

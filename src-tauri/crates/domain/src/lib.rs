@@ -26,7 +26,7 @@ mod surround;
 
 pub use channel::{ChannelId, ChannelKind, BUSES, FX_RETURNS, INPUT_CHANNELS};
 pub use color::{ChannelColor, CHANNEL_COLORS};
-pub use desk::{Change, Control, ControlValue, Desk};
+pub use desk::{Change, Control, ControlValue, Desk, DeskGroup};
 pub use effect::{EffectType, FxParam, ParamValue, EFFECT_TYPES};
 pub use error::DomainError;
 pub use fader::Fader;
