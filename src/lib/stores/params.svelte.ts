@@ -111,18 +111,34 @@ class ParamsStore {
     label: string,
     extra?: Change,
   ): Promise<void> {
-    if (mixer.locked()) return;
-    const blocks = [...new Set(Object.keys(values).map(blockOf))].filter((b) => b !== undefined);
-    await this.ensure(id, blocks);
-    let missing = this.differences(id, values);
-    if (!missing.length) return;
+    await this.applyMany({ [id]: values }, label, extra);
+  }
+
+  /** Como `apply`, con varias tiras a la vez. Si ha llegado todo. */
+  async applyMany(
+    wanted: Record<string, Record<string, number>>,
+    label: string,
+    extra?: Change,
+  ): Promise<boolean> {
+    if (mixer.locked()) return false;
+    const ids = Object.keys(wanted);
+    await Promise.all(
+      ids.map((id) => {
+        const blocks = new Set(Object.keys(wanted[id]).map(blockOf));
+        return this.ensure(id, [...blocks].filter((b) => b !== undefined));
+      }),
+    );
+    const pending = () =>
+      ids.flatMap((id) => this.differences(id, wanted[id]).map((param) => ({ id, param })));
+    let missing = pending();
+    if (!missing.length) return true;
     // El aviso de un intento anterior ya no vale.
     mixer.error = null;
     const session = mixer.connected;
     for (let attempt = 0; attempt < APPLY_ATTEMPTS && missing.length; attempt++) {
       const sent: Promise<void>[] = [];
       const send = () => {
-        for (const param of missing) sent.push(this.set(id, param, values[param]));
+        for (const { id, param } of missing) sent.push(this.set(id, param, wanted[id][param]));
       };
       if (attempt > 0) history.quietly(send);
       else {
@@ -132,12 +148,19 @@ class ParamsStore {
         });
       }
       await Promise.all(sent);
-      for (const block of new Set(missing.map(blockOf))) if (block) this.load(id, block);
+      // Cada bloque de cada tira, una vez.
+      const again = new Map<string, [string, ParamBlock]>();
+      for (const { id, param } of missing) {
+        const block = blockOf(param);
+        if (block) again.set(`${id}:${block}`, [id, block]);
+      }
+      for (const [id, block] of again.values()) this.load(id, block);
       await this.#reading;
-      if (mixer.connected !== session) return;
-      missing = this.differences(id, values);
+      if (mixer.connected !== session) return false;
+      missing = pending();
     }
     if (missing.length) mixer.error = "No todo ha llegado a la mesa. Vuelve a intentarlo.";
+    return !missing.length;
   }
 
   /** Lee un bloque. Devuelve como desistir si ya no se va a ver. */

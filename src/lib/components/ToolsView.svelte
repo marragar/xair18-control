@@ -16,6 +16,7 @@
   import MacrosCard from "./MacrosCard.svelte";
   import SurroundCard from "./SurroundCard.svelte";
   import TempoCard from "./TempoCard.svelte";
+  import VirtualCheckCard from "./VirtualCheckCard.svelte";
   import WatchCard from "./WatchCard.svelte";
   import { nav, type ToolId } from "../stores/nav.svelte";
 
@@ -50,6 +51,7 @@
     {
       title: "Antes y después",
       tools: [
+        { id: "virtual", label: "Prueba sin músicos" },
         { id: "differences", label: "Qué ha cambiado" },
         { id: "copies", label: "Copias y registro" },
       ],
@@ -90,6 +92,8 @@
       <SurroundCard />
     {:else if nav.tool === "concert"}
       <ConcertList />
+    {:else if nav.tool === "virtual"}
+      <VirtualCheckCard />
     {:else if nav.tool === "watch"}
       <WatchCard />
     {:else if nav.tool === "macros"}
