@@ -9,7 +9,7 @@ use xair_application::{
     Snapshot, StripLabel,
 };
 use xair_domain::{
-    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Desk, Fader, MeterBlock,
+    BusId, Change, ChannelId, ChannelKind, Control, ControlValue, Desk, Fader, GeqBand, MeterBlock,
     MeterFrame, MeterPoint, MixerInfo, Pan, Param, ParamBlock, ParamValue, Setting,
 };
 
@@ -143,9 +143,17 @@ pub fn parse_param_block(id: &str) -> Result<ParamBlock, String> {
         "gate" => Ok(ParamBlock::Gate),
         "comp" => Ok(ParamBlock::Comp),
         "eq" => Ok(ParamBlock::Eq),
+        "geq" => Ok(ParamBlock::Geq),
         _ => Err(format!("bloque de parametros desconocido: {id}")),
     }
 }
+
+const GEQ_IDS: [&str; GeqBand::COUNT as usize] = [
+    "geq.1", "geq.2", "geq.3", "geq.4", "geq.5", "geq.6", "geq.7", "geq.8", "geq.9", "geq.10",
+    "geq.11", "geq.12", "geq.13", "geq.14", "geq.15", "geq.16", "geq.17", "geq.18", "geq.19",
+    "geq.20", "geq.21", "geq.22", "geq.23", "geq.24", "geq.25", "geq.26", "geq.27", "geq.28",
+    "geq.29", "geq.30", "geq.31",
+];
 
 /// Nombre de un parametro en el frontend.
 pub fn param_id(param: Param) -> &'static str {
@@ -187,26 +195,36 @@ pub fn param_id(param: Param) -> &'static str {
             1 => "eq.1.type",
             2 => "eq.2.type",
             3 => "eq.3.type",
-            _ => "eq.4.type",
+            4 => "eq.4.type",
+            5 => "eq.5.type",
+            _ => "eq.6.type",
         },
         Param::EqFrequency(band) => match band.number() {
             1 => "eq.1.freq",
             2 => "eq.2.freq",
             3 => "eq.3.freq",
-            _ => "eq.4.freq",
+            4 => "eq.4.freq",
+            5 => "eq.5.freq",
+            _ => "eq.6.freq",
         },
         Param::EqGain(band) => match band.number() {
             1 => "eq.1.gain",
             2 => "eq.2.gain",
             3 => "eq.3.gain",
-            _ => "eq.4.gain",
+            4 => "eq.4.gain",
+            5 => "eq.5.gain",
+            _ => "eq.6.gain",
         },
         Param::EqQ(band) => match band.number() {
             1 => "eq.1.q",
             2 => "eq.2.q",
             3 => "eq.3.q",
-            _ => "eq.4.q",
+            4 => "eq.4.q",
+            5 => "eq.5.q",
+            _ => "eq.6.q",
         },
+        Param::EqMode => "eq.mode",
+        Param::GeqGain(band) => GEQ_IDS[(band.number() - 1) as usize],
     }
 }
 
