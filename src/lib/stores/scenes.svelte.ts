@@ -34,6 +34,8 @@ class ScenesStore {
   /** Que recupera la escena que se mira (spec 045). `value` null: la mesa no lo
    * dice. */
   scope = $state.raw<{ number: number; value: RecallScope | null } | null>(null);
+  /** Sube cada vez que la mesa entera cambia: lo leido a medias no vale. */
+  rewrites = 0;
   #asked = -ECHO_MS;
   #listening: Promise<UnlistenFn> | null = null;
 
@@ -164,6 +166,7 @@ class ScenesStore {
 
   /** Vuelve a leer lo que se ve. Lo que se podia deshacer ya no vale. */
   async reread(): Promise<void> {
+    this.rewrites += 1;
     params.reset();
     await mixer.refresh();
     history.clear();

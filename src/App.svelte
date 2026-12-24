@@ -6,6 +6,7 @@
   import RemoteView from "./lib/components/RemoteView.svelte";
   import UpdateBanner from "./lib/components/UpdateBanner.svelte";
   import { mixerClient } from "./lib/mixer-client";
+  import { copies } from "./lib/stores/copies.svelte";
   import { mixer } from "./lib/stores/mixer.svelte";
   import { nav } from "./lib/stores/nav.svelte";
   import { scenes } from "./lib/stores/scenes.svelte";
@@ -27,6 +28,13 @@
   $effect(() => {
     // El movil de un musico no lleva escenas.
     if (mixer.connected && !mixerClient.remote) untrack(() => scenes.start());
+  });
+
+  // Spec 086: copias de la mesa cada pocos minutos.
+  $effect(() => {
+    const minutes = settings.values.autoCopy;
+    if (!mixer.connected || mixerClient.remote || !minutes) return;
+    return untrack(() => copies.every(minutes));
   });
 
   function unlock(): void {

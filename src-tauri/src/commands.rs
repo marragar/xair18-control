@@ -10,7 +10,7 @@ use std::time::Duration;
 use qrcode::render::svg;
 use qrcode::QrCode;
 use tauri::{AppHandle, Manager, State};
-use xair_application::{Grant, ScopeEdit};
+use xair_application::{Grant, ScopeEdit, Touched};
 use xair_domain::{BusId, Fader, FxId, Setting, SnapshotId, SnapshotName};
 use xair_infra_osc::XAIR_PORT;
 
@@ -20,10 +20,10 @@ use crate::dto::{
     parse_scope_preset, parse_source, parse_strip, strip_id, AppliedDto, ChannelStateDto,
     CopiesDto, CopySummaryDto, DeviceDto, DifferenceDto, EffectDto, FxParamDto, FxSendDto,
     InsertDto, InviteDto, LinkDto, MixerInfoDto, NoticeDto, NudgeDto, ParamValueDto,
-    RecallScopeDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
+    RecallScopeDto, RecordDto, SceneDto, ScopeResultDto, SendDto, ServerDto, SettingDto,
 };
 use crate::server::{local_addresses, Assets, DeviceInfo, Kind, Server, PORT};
-use crate::state::{AppAssets, AppState, Session};
+use crate::state::{now, AppAssets, AppState, Session};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -77,6 +77,7 @@ pub async fn connect_mixer(
         local,
         &state.hub,
         &state.links,
+        &state.journal,
     )
     .await
     .map_err(msg)?;
@@ -433,7 +434,14 @@ pub async fn save_snapshot(
     let session = state.session().await?;
     let id = SnapshotId::new(number).map_err(msg)?;
     let name = SnapshotName::new(name).map_err(msg)?;
-    let saved = session.save_snapshot.execute(id, name).await.map_err(msg)?;
+    let saved = session
+        .save_snapshot
+        .execute(id, name.clone())
+        .await
+        .map_err(msg)?;
+    if saved == name {
+        state.journal.note(Touched::SceneSaved(id));
+    }
     Ok(saved.as_str().to_owned())
 }
 
@@ -482,6 +490,7 @@ pub async fn list_copies(app: AppHandle) -> CmdResult<CopiesDto> {
     Ok(CopiesDto {
         folder: folder.path().display().to_string(),
         files: folder.list()?,
+        auto: folder.auto().list()?,
     })
 }
 
@@ -504,8 +513,38 @@ pub async fn save_copy(
 
 /// Spec 046. El contenido de una copia de la carpeta.
 #[tauri::command]
-pub async fn open_copy(app: AppHandle, name: String) -> CmdResult<String> {
-    copy_folder(&app)?.read(&name)
+pub async fn open_copy(app: AppHandle, name: String, auto: bool) -> CmdResult<String> {
+    let folder = copy_folder(&app)?;
+    if auto {
+        folder.auto().read(&name)
+    } else {
+        folder.read(&name)
+    }
+}
+
+/// Spec 086. La mesa de ahora, en el formato de las copias. No escribe nada.
+#[tauri::command]
+pub async fn read_copy(state: State<'_, AppState>) -> CmdResult<String> {
+    let session = state.session().await?;
+    let reading = session.read_desk.execute().await.map_err(msg)?;
+    desk_file::encode(&reading.desk)
+}
+
+/// Spec 086. Devuelve si se ha guardado: no si es igual que la ultima.
+#[tauri::command]
+pub async fn save_auto_copy(app: AppHandle, content: String) -> CmdResult<bool> {
+    copy_folder(&app)?.auto().write_auto(&content, now())
+}
+
+/// Spec 086. Quien ha tocado que, lo mas nuevo primero.
+#[tauri::command]
+pub async fn get_journal(state: State<'_, AppState>) -> CmdResult<Vec<RecordDto>> {
+    Ok(state
+        .journal
+        .lock()
+        .records()
+        .map(RecordDto::from)
+        .collect())
 }
 
 /// Spec 046. Comprueba una copia entera sin tocar la mesa.
@@ -520,6 +559,9 @@ pub async fn apply_copy(state: State<'_, AppState>, content: String) -> CmdResul
     let desk = desk_file::decode(&content)?;
     let session = state.session().await?;
     let applied = session.apply_desk.execute(&desk).await.map_err(msg)?;
+    if applied.changed > 0 {
+        state.journal.note(Touched::CopyRestored);
+    }
     Ok(applied.into())
 }
 
@@ -543,11 +585,15 @@ pub async fn get_differences(state: State<'_, AppState>) -> CmdResult<Vec<Differ
 #[tauri::command]
 pub async fn restore_strips(state: State<'_, AppState>, ids: Vec<String>) -> CmdResult<AppliedDto> {
     let session = state.session().await?;
-    let channels = ids
+    let channels: Vec<_> = ids
         .iter()
         .map(|id| parse_strip(id))
         .collect::<CmdResult<_>>()?;
+    let strips = channels.len();
     let applied = session.compare_desk.restore(channels).await.map_err(msg)?;
+    if applied.changed > 0 {
+        state.journal.note(Touched::Returned(strips));
+    }
     Ok(applied.into())
 }
 

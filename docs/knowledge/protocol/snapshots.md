@@ -80,8 +80,9 @@ Hay dos caminos, compatibles entre si:
 2. Guardar escenas como archivos en el ordenador/movil leyendo todos los
    parametros: se pueden versionar y compartir, pero requiere conocer todo el
    arbol de parametros. La app lo hace desde la spec 046 con lo que sabe leer (unos
-   1300 valores, de uno en uno); efectos, routing, enlaces y el procesado de buses y
-   master no entran. Probado con 7 valores
+   1300 valores, de uno en uno, y unos 500 mas desde que entra el procesado de buses y
+   LR, spec 026, sin medir); efectos, routing y enlaces no entran. Ademas guarda una
+   copia sola cada pocos minutos (spec 086). Probado con 7 valores
    cambiados: 2,5 s y vuelven todos (casi todo es leer la mesa).
 
 ## Leer una escena sin cargarla
@@ -89,6 +90,11 @@ Hay dos caminos, compatibles entre si:
 El documento oficial no tiene ninguna direccion para ello. La app (spec 085) recuerda como
 esta la mesa justo despues de cargar o guardar una escena y compara con eso. Esa
 lectura tarda 2,6 s; falta ver si se nota en otra app conectada a la vez.
+
+## Lo que no se sabe de una carga hecha por otra app
+
+El registro de cambios (spec 086) da por parte de la escena lo que llegue de la mesa
+desde 1 s antes hasta 3 s despues del aviso de escena. Sin medir.
 
 Relacionado: [Procesado de canal](/protocol/channel-processing.md), [Efectos](/protocol/effects.md).
 

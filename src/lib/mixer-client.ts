@@ -6,6 +6,7 @@ import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { RemoteLink, type Hello, type RemoteHandlers } from "./remote";
 import type {
+  JournalRecord,
   RecallScope,
   ScopeItemId,
   ScopePresetId,
@@ -219,6 +220,20 @@ export const mixerClient = {
     return invoke("delete_snapshot", { number });
   },
 
+  /** La mesa de ahora en el formato de las copias, sin guardarla. */
+  readCopy(): Promise<string> {
+    return invoke("read_copy");
+  },
+
+  /** `false` si no se ha guardado por ser igual que la ultima. */
+  saveAutoCopy(content: string): Promise<boolean> {
+    return invoke("save_auto_copy", { content });
+  },
+
+  getJournal(): Promise<JournalRecord[]> {
+    return invoke("get_journal");
+  },
+
   listCopies(): Promise<Copies> {
     return invoke("list_copies");
   },
@@ -228,8 +243,8 @@ export const mixerClient = {
     return invoke("save_copy", { name, overwrite });
   },
 
-  openCopy(name: string): Promise<string> {
-    return invoke("open_copy", { name });
+  openCopy(name: string, auto = false): Promise<string> {
+    return invoke("open_copy", { name, auto });
   },
 
   /** Comprueba una copia sin tocar la mesa. */

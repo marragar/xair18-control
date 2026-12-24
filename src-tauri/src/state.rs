@@ -1,27 +1,52 @@
 //! Estado de la app: casos de uso ya construidos con sus adaptadores.
 
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex as StdMutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use xair_application::{
-    AnalyzeStrip, AppError, ApplyDesk, ClearSolos, CompareDesk, DeleteSnapshot, DiscoverMixers,
-    FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetRecallScope, GetSends,
-    GetSnapshots, GetStrips, Inserts, Links, LoadSnapshot, MixerEvent, MusicianMix, NextMeters,
-    NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot, SaveSnapshot, SetChannelColor,
-    SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom, SetRecallScope, SetSendTap,
-    SetSolo, SetStereoLink, TechnicianMix, ToggleMute, WatchMeters,
+    AnalyzeStrip, AppError, ApplyDesk, Author, ClearSolos, CompareDesk, DeleteSnapshot,
+    DiscoverMixers, FindMixer, FxRack, FxSends, GetCurrentSnapshot, GetParams, GetRecallScope,
+    GetSends, GetSnapshots, GetStrips, Inserts, Journal, Links, LoadSnapshot, MixerEvent,
+    MusicianMix, NextMeters, NextMixerEvent, Observed, PortError, ReadDesk, RenameSnapshot,
+    SaveSnapshot, SetChannelColor, SetChannelName, SetChannelPan, SetGain, SetParam, SetPhantom,
+    SetRecallScope, SetSendTap, SetSolo, SetStereoLink, TechnicianMix, ToggleMute, Touched,
+    WatchMeters,
 };
 use xair_infra_osc::{spawn_keepalive, OscDiscovery, OscMixer, KEEPALIVE_INTERVAL};
 
 use crate::dto::{MetersDto, MixerEventDto};
-use crate::hub::{Hub, HubMessage, DESKTOP, MESA};
+use crate::hub::{Hub, HubMessage, BULK, DESKTOP, LINKED, MESA};
 use crate::server::{Assets, Book, MixerSource, Server};
 use crate::{METERS_EVENT, MIXER_EVENT};
+
+/// El registro de cambios (spec 086). Dura mas que la conexion con la mesa.
+#[derive(Clone, Default)]
+pub struct SharedJournal(Arc<StdMutex<Journal>>);
+
+impl SharedJournal {
+    pub fn lock(&self) -> MutexGuard<'_, Journal> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Apunta ahora algo que hace quien usa la app.
+    pub fn note(&self, touched: Touched) {
+        self.lock().note(now(), Author::App, touched);
+    }
+}
+
+/// Milisegundos desde 1970.
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| u64::try_from(d.as_millis()).ok())
+        .unwrap_or(0)
+}
 
 /// La sesion en curso. La comparten los comandos y el servidor de musicos.
 #[derive(Clone, Default)]
@@ -64,6 +89,7 @@ pub struct AppState {
     pub book: Arc<Book>,
     /// Escuchas enlazadas (spec 060). Duran mas que la conexion con la mesa.
     pub links: Arc<Links>,
+    pub journal: SharedJournal,
     /// El servidor de musicos, si esta encendido (spec 076).
     pub server: Mutex<Option<Server>>,
 }
@@ -79,6 +105,7 @@ impl AppState {
             hub: Hub::new(),
             book: Arc::new(Book::default()),
             links: Arc::new(Links::default()),
+            journal: SharedJournal::default(),
             server: Mutex::new(None),
         }
     }
@@ -150,7 +177,7 @@ pub struct Session {
     pub read_desk: ReadDesk<Desk>,
     pub apply_desk: ApplyDesk<Desk>,
     pub compare_desk: CompareDesk<Desk>,
-    tasks: [JoinHandle<()>; 5],
+    tasks: [JoinHandle<()>; 6],
 }
 
 impl Session {
@@ -162,9 +189,17 @@ impl Session {
         local: Option<IpAddr>,
         hub: &Hub,
         links: &Arc<Links>,
+        journal: &SharedJournal,
     ) -> Result<Self, AppError> {
         let mixer = Arc::new(OscMixer::connect_from(addr, local).await?);
         let desk = hub.observe(Arc::clone(&mixer), DESKTOP);
+        // Las escrituras en bloque se apuntan como una sola linea.
+        let bulk = hub.observe(Arc::clone(&mixer), BULK);
+        let log = tokio::spawn(record_changes(
+            hub.clone(),
+            hub.subscribe(),
+            journal.clone(),
+        ));
         // La ventana se suscribe antes de que se empiece a leer la mesa.
         let window = tokio::spawn(forward_to_window(app.clone(), hub.subscribe()));
         let keepalive = spawn_keepalive(Arc::clone(&mixer), KEEPALIVE_INTERVAL);
@@ -179,10 +214,10 @@ impl Session {
             analyze_strip: AnalyzeStrip::new(Arc::clone(&mixer)),
             mixer: Arc::clone(&mixer),
             ip: addr.ip(),
-            // Lo que cambia solo sale como de la mesa: la ventana tambien lo pinta.
+            // Lo que cambia solo no es de quien usa la app: la ventana tambien lo pinta.
             technician: Mutex::new(TechnicianMix::new(
                 Arc::clone(&desk),
-                hub.observe(Arc::clone(&mixer), MESA),
+                hub.observe(Arc::clone(&mixer), LINKED),
                 Arc::clone(links),
             )),
             toggle_mute: ToggleMute::new(Arc::clone(&desk)),
@@ -211,10 +246,10 @@ impl Session {
             rename_snapshot: RenameSnapshot::new(Arc::clone(&desk)),
             delete_snapshot: DeleteSnapshot::new(Arc::clone(&desk)),
             read_desk: ReadDesk::new(Arc::clone(&desk)),
-            apply_desk: ApplyDesk::new(Arc::clone(&desk)),
-            compare_desk: CompareDesk::new(Arc::clone(&desk)),
+            apply_desk: ApplyDesk::new(Arc::clone(&bulk)),
+            compare_desk: CompareDesk::new(bulk),
             get_strips: GetStrips::new(desk),
-            tasks: [keepalive, events, window, meters, scenes],
+            tasks: [keepalive, events, window, meters, scenes, log],
         })
     }
 }
@@ -270,11 +305,30 @@ async fn reload_after_scene(hub: Hub) {
     }
 }
 
+/// Todo lo que cambia, al registro (spec 086).
+async fn record_changes(
+    hub: Hub,
+    mut changes: broadcast::Receiver<HubMessage>,
+    journal: SharedJournal,
+) {
+    loop {
+        match changes.recv().await {
+            Ok(HubMessage::Change { origin, event }) => {
+                if let Some(author) = hub.author(origin) {
+                    journal.lock().event(now(), author, &event);
+                }
+            }
+            Ok(HubMessage::Reload) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => break,
+        }
+    }
+}
+
 /// Lo que llega de la mesa y de los moviles, a la ventana.
 async fn forward_to_window(app: AppHandle, mut hub: broadcast::Receiver<HubMessage>) {
     loop {
         match hub.recv().await {
-            Ok(HubMessage::Change { origin, event }) if origin != DESKTOP => {
+            Ok(HubMessage::Change { origin, event }) if origin != DESKTOP && origin != BULK => {
                 // Si no hay ventana escuchando no es un error.
                 let _ = app.emit(MIXER_EVENT, MixerEventDto::from_event(&event));
             }

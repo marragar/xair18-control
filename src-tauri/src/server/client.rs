@@ -110,6 +110,7 @@ pub(super) async fn serve<S: MixerSource>(
         return;
     };
     let origin = shared.next_origin();
+    shared.hub.register(origin, view.grant.bus);
     let mut hub = shared.hub.subscribe();
     let mut stop = shared.stop.subscribe();
     if !send(&mut socket, &welcome(&view)).await {

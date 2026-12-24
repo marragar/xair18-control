@@ -22,6 +22,8 @@ export interface Settings {
   confirmPhantom: boolean;
   /** Preguntar antes de cargar una escena (spec 043). */
   confirmScene: boolean;
+  /** Cada cuantos minutos se guarda sola una copia (spec 086); 0 = nunca. */
+  autoCopy: 0 | 1 | 5 | 15;
   /** Atajos de teclado (spec 072). */
   useShortcuts: boolean;
   shortcuts: Shortcuts;
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   doubleTapZero: true,
   confirmPhantom: true,
   confirmScene: true,
+  autoCopy: 5,
   useShortcuts: true,
   shortcuts: DEFAULT_SHORTCUTS,
   symbols: {},
@@ -100,6 +103,12 @@ export const CHOICES = {
   role: [
     ["tecnico", "Técnico"],
     ["musico", "Músico"],
+  ],
+  autoCopy: [
+    [0, "Nunca"],
+    [1, "1 min"],
+    [5, "5 min"],
+    [15, "15 min"],
   ],
   myBus: [
     [1, "B1"],

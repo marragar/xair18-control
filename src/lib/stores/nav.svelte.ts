@@ -3,7 +3,7 @@
 import type { SectionId } from "../sections";
 import type { BlockId, LayerId, SendTarget } from "../strips";
 
-export type ToolId = "copy" | "concert" | "tempo" | "differences";
+export type ToolId = "copy" | "concert" | "tempo" | "differences" | "copies";
 
 class NavStore {
   section = $state<SectionId>("mix");
@@ -21,8 +21,6 @@ class NavStore {
   sendTo = $state<SendTarget | null>(null);
   /** Bus que se ve en "Escuchas" (spec 047). */
   monitorBus = $state(1);
-  /** Que se ve en "Escenas" en pantallas estrechas; en las demas caben las dos cosas. */
-  scenesPlace = $state<"mixer" | "device">("mixer");
   /** Herramienta que se ve en "Herramientas". */
   tool = $state<ToolId>("concert");
   /** Procesador que se ve en "Efectos" (spec 036). */
