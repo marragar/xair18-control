@@ -5096,7 +5096,7 @@ dependencies = [
 
 [[package]]
 name = "xair-application"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "tokio",
  "xair-domain",
@@ -5105,7 +5105,7 @@ dependencies = [
 
 [[package]]
 name = "xair-control"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -5129,11 +5129,11 @@ dependencies = [
 
 [[package]]
 name = "xair-domain"
-version = "0.1.0"
+version = "0.3.0"
 
 [[package]]
 name = "xair-infra-fake"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "xair-application",
  "xair-domain",
@@ -5141,7 +5141,7 @@ dependencies = [
 
 [[package]]
 name = "xair-infra-osc"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "if-addrs",
  "rosc",
