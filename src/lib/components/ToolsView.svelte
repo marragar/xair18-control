@@ -16,6 +16,7 @@
   import MacrosCard from "./MacrosCard.svelte";
   import SurroundCard from "./SurroundCard.svelte";
   import TempoCard from "./TempoCard.svelte";
+  import WatchCard from "./WatchCard.svelte";
   import { nav, type ToolId } from "../stores/nav.svelte";
 
   const GROUPS: { title: string; tools: { id: ToolId; label: string }[] }[] = [
@@ -43,6 +44,7 @@
         { id: "concert", label: "Lista del concierto" },
         { id: "tempo", label: "Tempo para el delay" },
         { id: "macros", label: "Macros" },
+        { id: "watch", label: "Vigilante" },
       ],
     },
     {
@@ -88,6 +90,8 @@
       <SurroundCard />
     {:else if nav.tool === "concert"}
       <ConcertList />
+    {:else if nav.tool === "watch"}
+      <WatchCard />
     {:else if nav.tool === "macros"}
       <MacrosCard />
     {:else if nav.tool === "tempo"}
