@@ -6,7 +6,7 @@
 - Autor: claude-code/sonnet-5.6
 - Fecha: 2026-12-24
 - Maqueta: [xair-control](https://claude.ai/artifact/1URnZ2hoZLaDJJiHNnwx7D#page-dcb81aee8d83)
-- Depende de: [060-escuchas](../060-escuchas/spec.md)
+- Depende de: [060-copiar-escuchas](../060-copiar-escuchas/spec.md)
 
 ## Problema
 
