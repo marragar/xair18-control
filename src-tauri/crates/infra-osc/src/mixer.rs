@@ -20,8 +20,8 @@ use tokio::time::Instant;
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, SendTap, Setting,
-    SnapshotId, SnapshotName,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, RecallScope,
+    SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 use crate::address::{self, ChannelParam};
@@ -186,6 +186,20 @@ impl OscMixer {
         loop {
             self.pause(SNAPSHOT_GAP).await;
             if self.get_snapshot_name(id).await? == *name || start.elapsed() > SNAPSHOT_NAME_WAIT {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Como con el nombre: se pregunta hasta ver el alcance nuevo. Si no llega a
+    /// verse no es un error: quien llama lee el que ha quedado.
+    async fn wait_recall_scope(&self, id: SnapshotId, scope: RecallScope) -> Result<(), PortError> {
+        let start = Instant::now();
+        loop {
+            self.pause(SNAPSHOT_GAP).await;
+            if self.get_recall_scope(id).await? == Some(scope)
+                || start.elapsed() > SNAPSHOT_NAME_WAIT
+            {
                 return Ok(());
             }
         }
@@ -441,6 +455,18 @@ impl MixerPort for OscMixer {
 
     async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
         codec::parse_snapshot_index(&self.query(address::SNAPSHOT_INDEX).await?)
+    }
+
+    async fn get_recall_scope(&self, id: SnapshotId) -> Result<Option<RecallScope>, PortError> {
+        Ok(codec::parse_recall_scope(
+            &self.query(&address::snapshot_scope(id)).await?,
+        ))
+    }
+
+    async fn set_recall_scope(&self, id: SnapshotId, scope: RecallScope) -> Result<(), PortError> {
+        let arg = codec::recall_scope_arg(&scope);
+        self.send(&address::snapshot_scope(id), vec![arg]).await?;
+        self.wait_recall_scope(id, scope).await
     }
 
     async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {

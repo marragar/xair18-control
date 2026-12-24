@@ -4,8 +4,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use xair_application::{MixerEvent, MixerPort, PortError};
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, SendTap, Setting, SnapshotId,
-    SnapshotName,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, RecallScope, ScopePreset,
+    SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 /// Lo que guarda una escena del fake: basta para comprobar que se recupera.
@@ -34,6 +34,7 @@ struct State {
     params: HashMap<(ChannelId, Param), Setting>,
     silent: HashSet<Param>,
     snapshots: HashMap<SnapshotId, Saved>,
+    scopes: HashMap<SnapshotId, RecallScope>,
     current_snapshot: Option<SnapshotId>,
     fx_send_levels: HashMap<(ChannelId, FxId), Fader>,
     fx_send_taps: HashMap<(ChannelId, FxId), SendTap>,
@@ -399,6 +400,20 @@ impl MixerPort for FakeMixer {
         let state = self.lock();
         state.ensure_online()?;
         Ok(state.current_snapshot)
+    }
+
+    async fn get_recall_scope(&self, id: SnapshotId) -> Result<Option<RecallScope>, PortError> {
+        let state = self.lock();
+        state.ensure_online()?;
+        let default = RecallScope::preset(ScopePreset::Everything);
+        Ok(Some(state.scopes.get(&id).copied().unwrap_or(default)))
+    }
+
+    async fn set_recall_scope(&self, id: SnapshotId, scope: RecallScope) -> Result<(), PortError> {
+        let mut state = self.lock();
+        state.ensure_online()?;
+        state.scopes.insert(id, scope);
+        Ok(())
     }
 
     async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {

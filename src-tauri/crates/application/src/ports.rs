@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, SendTap, Setting,
-    SnapshotId, SnapshotName,
+    InsertSlot, MeterBlock, MeterFrame, MixerInfo, Mute, Pan, Param, ParamValue, RecallScope,
+    SendTap, Setting, SnapshotId, SnapshotName,
 };
 
 /// Error de un adaptador. Sin tipos de librerias externas para no filtrar
@@ -292,6 +292,20 @@ pub trait MixerPort: Send + Sync {
     fn get_current_snapshot(
         &self,
     ) -> impl Future<Output = Result<Option<SnapshotId>, PortError>> + Send;
+
+    /// Que recupera la escena al cargarla. `None` si la mesa contesta algo que
+    /// no es un alcance.
+    fn get_recall_scope(
+        &self,
+        id: SnapshotId,
+    ) -> impl Future<Output = Result<Option<RecallScope>, PortError>> + Send;
+
+    /// Cambia el alcance al momento, sin guardar la escena.
+    fn set_recall_scope(
+        &self,
+        id: SnapshotId,
+        scope: RecallScope,
+    ) -> impl Future<Output = Result<(), PortError>> + Send;
 
     /// Cambia el estado entero de la mesa.
     fn load_snapshot(&self, id: SnapshotId) -> impl Future<Output = Result<(), PortError>> + Send;

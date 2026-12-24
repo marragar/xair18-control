@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use xair_domain::{
     BusId, ChannelColor, ChannelId, ChannelName, EffectType, Fader, FxId, FxParam, Gain,
-    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, SendTap, Setting, SnapshotId,
-    SnapshotName, INPUT_CHANNELS,
+    InsertSlot, MeterBlock, MeterFrame, Mute, Pan, Param, ParamValue, RecallScope, SendTap,
+    Setting, SnapshotId, SnapshotName, INPUT_CHANNELS,
 };
 
 use crate::{MixerEvent, MixerPort, PortError};
@@ -264,6 +264,15 @@ impl<M: MixerPort> MixerPort for Observed<M> {
 
     async fn get_current_snapshot(&self) -> Result<Option<SnapshotId>, PortError> {
         self.inner.get_current_snapshot().await
+    }
+
+    async fn get_recall_scope(&self, id: SnapshotId) -> Result<Option<RecallScope>, PortError> {
+        self.inner.get_recall_scope(id).await
+    }
+
+    /// Sin aviso: no cambia nada de lo que suena.
+    async fn set_recall_scope(&self, id: SnapshotId, scope: RecallScope) -> Result<(), PortError> {
+        self.inner.set_recall_scope(id, scope).await
     }
 
     async fn load_snapshot(&self, id: SnapshotId) -> Result<(), PortError> {

@@ -16,6 +16,7 @@ mod mute;
 mod name;
 mod pan;
 mod param;
+mod scope;
 mod send;
 mod snapshot;
 
@@ -32,5 +33,6 @@ pub use mute::Mute;
 pub use name::{ChannelName, CHANNEL_NAME_MAX_CHARS};
 pub use pan::Pan;
 pub use param::{EqBand, GeqBand, Param, ParamBlock, Scale, Setting};
+pub use scope::{Coverage, RecallScope, ScopeItem, ScopePreset, SCOPE_FLAGS};
 pub use send::{BusId, FxId, InsertSlot, SendTap};
 pub use snapshot::{SnapshotId, SnapshotName, SNAPSHOTS, SNAPSHOT_NAME_MAX_CHARS};
