@@ -130,22 +130,22 @@
     {/if}
   </div>
 
-  {#if server.info}
-    <div class="columns">
-      <div class="card list" role="group" aria-label="Escucha">
-        {#each buses as item (item.bus)}
-          <button aria-pressed={bus === item.bus} onclick={() => (nav.monitorBus = item.bus)}>
-            <span class="dot" style:background={item.hue} aria-hidden="true"></span>
-            <span class="grow">
-              {item.name}
-              <small>{item.who}</small>
-            </span>
-            <span class="mono number">B{item.bus}</span>
-          </button>
-        {/each}
-      </div>
+  <div class="columns">
+    <div class="card list" role="group" aria-label="Escucha">
+      {#each buses as item (item.bus)}
+        <button aria-pressed={bus === item.bus} onclick={() => (nav.monitorBus = item.bus)}>
+          <span class="dot" style:background={item.hue} aria-hidden="true"></span>
+          <span class="grow">
+            {item.name}
+            {#if server.info}<small>{item.who}</small>{/if}
+          </span>
+          <span class="mono number">B{item.bus}</span>
+        </button>
+      {/each}
+    </div>
 
-      <div class="detail">
+    <div class="detail">
+      {#if server.info}
         <div class="card invite">
           {#if url}
             {#await mixerClient.serverQr(url) then svg}
@@ -191,24 +191,27 @@
             {/if}
           </div>
         </div>
+      {/if}
 
-        <div class="card">
-          <h2>Lo suyo</h2>
-          <p class="muted-text">
-            Sus canales: en su móvil salen los primeros y son lo que sube «Más de mí».
-          </p>
-          <div class="chips">
-            {#each inputs as strip (strip.id)}
-              <button
-                aria-pressed={settings.values.ownChannels[bus - 1]?.includes(strip.id) ?? false}
-                onclick={() => server.toggleOwn(bus, strip.id)}
-              >
-                {displayName(strip)}
-              </button>
-            {/each}
-          </div>
+      <div class="card">
+        <h2>Lo suyo</h2>
+        <p class="muted-text">
+          Sus canales: salen los primeros en su móvil o en un dispositivo bloqueado, y son lo que
+          sube «Más de mí».
+        </p>
+        <div class="chips">
+          {#each inputs as strip (strip.id)}
+            <button
+              aria-pressed={settings.values.ownChannels[bus - 1]?.includes(strip.id) ?? false}
+              onclick={() => server.toggleOwn(bus, strip.id)}
+            >
+              {displayName(strip)}
+            </button>
+          {/each}
         </div>
+      </div>
 
+      {#if server.info}
         {#each here as device (device.id)}
           <div class="card device" data-testid={`device-${device.id}`}>
             <div class="head">
@@ -285,9 +288,9 @@
             puede controlarla entera con otra app.
           </p>
         </div>
-      </div>
+      {/if}
     </div>
-  {/if}
+  </div>
 </section>
 
 <style>
