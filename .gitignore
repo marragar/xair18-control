@@ -20,3 +20,6 @@ Thumbs.db
 
 # Tauri (generado al compilar)
 src-tauri/gen/schemas
+
+# Manual: los videos se generan y no se suben (tools/manual)
+docs/manual/videos/
