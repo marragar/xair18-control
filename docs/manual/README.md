@@ -1,0 +1,19 @@
+# Manual de xair-control
+
+Cómo usar la aplicación para mezclar con una Behringer X Air 18. No hace falta
+saber de programación.
+
+| Tema | |
+|---|---|
+| 1. [Primeros pasos](01-primeros-pasos.md) | Instalar, conectar con la mesa y conocer la pantalla |
+| 2. Mezclar | *Pendiente* |
+| 3. Ajustar un canal | *Pendiente* |
+| 4. Monitores | *Pendiente* |
+| 5. Efectos y salidas | *Pendiente* |
+| 6. Escenas y copias | *Pendiente* |
+| 7. Herramientas para el directo | *Pendiente* |
+| 8. Músicos desde el móvil | *Pendiente* |
+| 9. Si algo falla | *Pendiente* |
+
+Las imágenes están hechas con una mesa simulada y una banda inventada: tus
+nombres y colores serán los de tu mesa.
