@@ -173,6 +173,13 @@
     return (d + 90) / 480;
   }
 
+  // Copiar escuchas y «Más de mí»: lo que en la app hace el nucleo.
+  function setSend(id, bus, level) {
+    Object.assign(send("bus", id, bus), { level, db: db(level) });
+    return { id, level, db: db(level) };
+  }
+  let server = null;
+
   const callbacks = new Map();
   const listeners = new Map();
   let nextCallback = 1;
@@ -292,7 +299,44 @@
     watch_meters: (args) => void (blocks = args.blocks),
     get_current_snapshot: () => ({ number: 1, name: "Ensayo" }),
     get_snapshots: () => [{ number: 1, name: "Ensayo" }],
-    server_status: () => null,
+    set_send_tap: ({ id, bus, tap }) => void (send("bus", id, bus).tap = tap),
+    set_fx_send_tap: ({ id, fx, tap }) => void (send("fx", id, fx).tap = tap),
+    copy_mix: ({ from, to, mute }) => {
+      for (const bus of to) {
+        if (mute) {
+          find(`bus${bus}`).muted = true;
+          emit("mixer-event", { kind: "mute", id: `bus${bus}`, muted: true });
+        }
+        for (const s of senders(false)) {
+          setSend(s.id, bus, from === null ? s.fader : send("bus", s.id, from).level);
+        }
+      }
+    },
+    reset_mix: ({ buses }) => {
+      for (const bus of buses) for (const s of senders(false)) setSend(s.id, bus, 0);
+    },
+    more_of_me: ({ bus, ids, up }) => {
+      const sent = [];
+      for (const s of senders(false)) {
+        const { level } = send("bus", s.id, bus);
+        if (level === 0) continue;
+        const step = ids.includes(s.id) ? 2 : -1;
+        sent.push(setSend(s.id, bus, fromDb(db(level) + step * (up ? 1 : -1))));
+      }
+      return { sends: sent, atCeiling: false };
+    },
+    server_start: () =>
+      (server = {
+        port: 8080,
+        addresses: ["192.168.1.20"],
+        invites: [1, 2, 3, 4, 5, 6].map((bus) => ({ bus, token: `ejemplo${bus}` })),
+        devices: [],
+        notices: [],
+      }),
+    server_stop: () => void (server = null),
+    server_status: () => server && structuredClone(server),
+    musician_own: () => null,
+    server_qr: () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',
     set_links: () => null,
     check_update: () => ({ current: "0.3.0", enabled: true, available: null }),
     read_copy: () => "{}",

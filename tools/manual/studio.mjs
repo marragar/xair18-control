@@ -37,6 +37,7 @@ const SPOKEN = [
   [/\b48 V\b/g, "cuarenta y ocho voltios"],
   [/\b[Ll]ow-cut\b/g, "lou cat"],
   [/\b[Gg]ate\b/g, "gueit"],
+  [/\b[Ff]ader\b/g, "féider"],
   [/[«»]/g, ""],
 ];
 

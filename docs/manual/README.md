@@ -8,7 +8,7 @@ saber de programación.
 | 1. [Primeros pasos](01-primeros-pasos.md) | Instalar, conectar con la mesa y conocer la pantalla |
 | 2. [Mezclar](02-mezclar.md) | Volumen, mute, solo, panorama y grupos |
 | 3. [Ajustar un canal](03-ajustar-canal.md) | Ganancia, gate, ecualizador, compresor y presets |
-| 4. Monitores | *Pendiente* |
+| 4. [Monitores](04-monitores.md) | Ajustar, copiar y enlazar escuchas, y dejar el dispositivo a un músico |
 | 5. Efectos y salidas | *Pendiente* |
 | 6. Escenas y copias | *Pendiente* |
 | 7. Herramientas para el directo | *Pendiente* |
