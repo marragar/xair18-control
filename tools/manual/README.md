@@ -16,6 +16,25 @@ node build.mjs 01         # solo el tema 1
 
 Con otro navegador de la familia de Chrome: `MANUAL_BROWSER=msedge node build.mjs`.
 
+## Voz
+
+La voz la sintetiza [Piper](https://github.com/OHF-Voice/piper1-gpl) en este
+equipo: el texto no sale de el. Es opcional; sin ella los videos salen con
+rotulos y sin sonido.
+
+```sh
+cd tools/manual
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m piper.download_voices --data-dir .voices es_ES-davefx-medium
+```
+
+`davefx` es de dominio publico (CC0). Para probar otra: `MANUAL_VOICE` (y
+`MANUAL_SPEAKER` si la voz tiene varios); mirar antes su licencia. `MANUAL_VOICE=none`
+la quita.
+
+## Temas
+
 - Un tema es un archivo de `topics/` con `screenshots` y `film`.
 - Si la app usa una orden que la mesa simulada no tiene, `build.mjs` termina con
   error y la nombra: anadirla en `desk.js`.

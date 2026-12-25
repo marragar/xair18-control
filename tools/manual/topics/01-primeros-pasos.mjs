@@ -89,7 +89,7 @@ async function film(studio) {
   await lost.getByRole("slider", { name: "Fader canal 1", exact: true }).waitFor();
   await video.use(lost);
   await video.say("Y ya estás dentro.", 2.5);
-  const out = video.save("01-primeros-pasos");
+  const out = await video.save("01-primeros-pasos");
   await lost.context().close();
   return out;
 }

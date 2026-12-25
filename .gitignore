@@ -23,3 +23,5 @@ src-tauri/gen/schemas
 
 # Manual: los videos se generan y no se suben (tools/manual)
 docs/manual/videos/
+tools/manual/.venv/
+tools/manual/.voices/

@@ -11,6 +11,8 @@ JavaScript. No se toca el codigo de la app.
 - Capturas: con circulos numerados dibujados en la pagina.
 - Videos: fotograma a fotograma, con cursor y rotulos dibujados en la pagina, y
   montados con `ffmpeg`.
+- Voz: Piper en un entorno de Python propio, voz `es_ES-davefx-medium` (CC0).
+  Cada frase espera a que acabe la anterior.
 - `tools/manual` tiene su `package.json`: la app y la CI no instalan nada nuevo.
 
 ## Estrategia de pruebas

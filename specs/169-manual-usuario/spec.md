@@ -28,13 +28,13 @@ cada cosa. La documentacion del repo es de desarrollo.
 ### Excluido
 
 - Ayuda dentro de la app y web propia (pueden venir despues).
-- Voz en los videos: van con rotulos.
 
 ## Requisitos funcionales
 
 - **RF-1**: cada tema se escribe por tareas, en espanol y sin jerga de desarrollo.
 - **RF-2**: las capturas y los videos se regeneran con una orden, sin mesa.
-- **RF-3**: cada tema tiene un video de 1 a 2 minutos.
+- **RF-3**: cada tema tiene un video de 1 a 2 minutos, con rotulos y voz
+  sintetizada en el propio equipo.
 - **RF-4**: los videos no se guardan en el repo.
 
 ## Criterios de aceptacion
