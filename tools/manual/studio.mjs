@@ -76,14 +76,14 @@ export async function openStudio() {
 
   return {
     problems,
-    /** La app recien abierta. `found`: si la busqueda encuentra la mesa. */
-    async app({ found = true } = {}) {
+    /** La app recien abierta. `found`: si la busqueda encuentra la mesa. `sub`: ver desk.js. */
+    async app({ found = true, sub } = {}) {
       const context = await browser.newContext({
         viewport: { width: WIDTH, height: HEIGHT },
         deviceScaleFactor: 1.5,
         locale: "es-ES",
       });
-      await context.addInitScript((options) => (window.__deskOptions = options), { found });
+      await context.addInitScript((options) => (window.__deskOptions = options), { found, sub });
       await context.addInitScript({ path: join(HERE, "desk.js") });
       const page = await context.newPage();
       page.on("pageerror", (e) => problems.push(e.message));
@@ -97,8 +97,8 @@ export async function openStudio() {
       return page;
     },
     /** La app ya conectada a la mesa, en la pantalla de mezcla. */
-    async connected() {
-      const page = await this.app();
+    async connected(options) {
+      const page = await this.app(options);
       await button(page, "Conectar").first().click();
       await page.getByRole("slider", { name: "Fader canal 1", exact: true }).waitFor();
       return page;
