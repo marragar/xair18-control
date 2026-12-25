@@ -7,6 +7,9 @@
 Cada **monitor** (cuña o auriculares de un músico) es un bus de la mesa, del
 **B1** al **B6**, con su propia mezcla. En la aplicación se llaman **escuchas**.
 
+Un bus no tiene por qué ser un monitor: si uno va a un subgrave u otro equipo,
+sus envíos se ajustan igual. Nada de esto necesita móviles conectados.
+
 ## Ajustar un monitor
 
 Entra en **Escuchas**.
@@ -88,8 +91,8 @@ a ser solo la suya, y sigue así aunque se cierre la aplicación.
 - **Más de mí** sube un poco lo suyo y baja un poco el resto. **Menos de mí**,
   al revés.
 - Para que aparezcan esos botones hay que decir cuál es su canal: en
-  **Músicos**, enciende **Servir las escuchas**, elige su monitor y márcalo en
-  **Lo suyo**.
+  **Músicos**, elige su monitor y márcalo en **Lo suyo**. No hace falta encender
+  **Servir las escuchas**.
 - Para volver: **Salir del bloqueo** y **Salir**. No pide contraseña, así que
   evita que toque lo demás sin querer, pero no lo impide.
 

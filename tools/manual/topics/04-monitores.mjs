@@ -15,7 +15,6 @@ const tab = (page, name) => page.getByRole("button", { name, exact: true }).firs
 /** Deja marcado que la voz es «lo suyo» de la escucha 1. */
 async function markOwn(page) {
   await section(page, "Músicos").click();
-  await page.getByRole("switch", { name: "Servir las escuchas" }).click();
   await button(page, "Voz").click();
 }
 
