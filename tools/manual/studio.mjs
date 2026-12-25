@@ -21,6 +21,8 @@ const BAND = 80;
 // Voz sintetizada en este equipo con Piper (ver README). "none" la quita.
 const VOICE = process.env.MANUAL_VOICE ?? "es_ES-davefx-medium";
 const SPEAKER = process.env.MANUAL_SPEAKER ?? "0";
+/** Duracion de cada sonido: menos de 1 es hablar mas deprisa. */
+const PACE = "0.9";
 const PYTHON = join(HERE, ".venv/bin/python");
 const VOICES = join(HERE, ".voices");
 const HAS_VOICE =
@@ -37,7 +39,8 @@ function synthesize(text, file) {
   const spoken = SPOKEN.reduce((out, [from, to]) => out.replace(from, to), text);
   execFileSync(
     PYTHON,
-    ["-m", "piper", "-m", VOICE, "--data-dir", VOICES, "-s", SPEAKER, "-f", file, "--", spoken],
+    ["-m", "piper", "-m", VOICE, "--data-dir", VOICES, "-s", SPEAKER]
+      .concat(["--length-scale", PACE, "-f", file, "--", spoken]),
     { stdio: ["ignore", "ignore", "pipe"] },
   );
   const probe = ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file];

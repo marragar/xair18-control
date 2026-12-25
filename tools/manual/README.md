@@ -33,6 +33,19 @@ python3 -m venv .venv
 `MANUAL_SPEAKER` si la voz tiene varios); mirar antes su licencia. `MANUAL_VOICE=none`
 la quita.
 
+## Publicar los videos
+
+Van como adjuntos de la release
+[«Vídeos del manual»](https://github.com/marragar/xair18-control/releases/tag/manual-videos),
+enlazados desde cada tema:
+
+```sh
+gh release upload manual-videos docs/manual/videos/01-primeros-pasos.mp4 --clobber
+```
+
+Esa release tiene que seguir sin ser la «latest»: de ella cuelgan la descarga del
+manual y las actualizaciones de la app.
+
 ## Temas
 
 - Un tema es un archivo de `topics/` con `screenshots` y `film`.

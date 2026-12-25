@@ -2,6 +2,8 @@
 
 [← Índice](README.md)
 
+**[▶ Vídeo de este tema](https://github.com/marragar/xair18-control/releases/download/manual-videos/01-primeros-pasos.mp4)** (1 minuto; se descarga al pulsarlo)
+
 ## Antes de empezar
 
 Necesitas:

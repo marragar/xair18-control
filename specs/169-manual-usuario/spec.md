@@ -44,6 +44,7 @@ cada cosa. La documentacion del repo es de desarrollo.
 - **CA-2**: Dado un tema, cuando lo lee quien no conoce la app, entonces puede
   hacer lo que explica.
 
-## Preguntas abiertas
+## Decisiones
 
-- Donde publicar los videos: adjuntos a una release o en YouTube.
+- Los videos van adjuntos a la release `manual-videos`, que no cuenta como la
+  ultima version.
