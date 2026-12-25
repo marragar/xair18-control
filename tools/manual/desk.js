@@ -48,7 +48,7 @@
       db: db(fader),
       muted: false,
       pan: 0.5,
-      solo: false,
+      solo: id.startsWith("ch") ? false : null,
       linked: false,
       gain: null,
       phantom: null,
@@ -66,10 +66,112 @@
     ),
     strip("aux", "Música", 7, 0.5, null),
     ...RETURNS.map((name, i) => strip(`fx${i + 1}`, name, 5, name ? 0.6 : 0, name ? -30 : null)),
-    ...BUSES.map((name, i) => strip(`bus${i + 1}`, name, 6, 0.72, -18, { solo: false })),
+    ...BUSES.map((name, i) => strip(`bus${i + 1}`, name, 6, 0.72, -18)),
     strip("lr", "", 7, 0.75, -10, { solo: null }),
   ];
+  const PANS = { Coro: 0.3, Guitarra: 0.18, Acústica: 0.82, Teclado: 0.68, Charles: 0.62,
+    Tom: 0.4, Goliat: 0.66, Aéreos: 0.55 };
+  for (const s of strips) if (PANS[s.name]) s.pan = PANS[s.name];
   const find = (id) => strips.find((s) => s.id === id);
+
+  // Escalas de los parametros, copiadas de crates/domain/src/param.rs.
+  const lin = (min, max, step) => ({ min, max, step });
+  const log = (from, to, steps) => ({ from, to, steps, min: Math.min(from, to), max: Math.max(from, to) });
+  const choice = (count) => ({ min: 0, max: count - 1, step: 1 });
+  const onOff = choice(2);
+  const audible = log(20, 20000, 200);
+  const SCALES = {
+    "usb.input": onOff, "lowcut.on": onOff, "lowcut.freq": log(20, 400, 100),
+    "usb.trim": lin(-18, 18, 0.25), polarity: onOff,
+    "gate.on": onOff, "gate.mode": choice(5), "gate.threshold": lin(-80, 0, 0.5),
+    "gate.range": lin(3, 60, 1), "gate.attack": lin(0, 120, 1), "gate.hold": log(0.02, 2000, 100),
+    "gate.release": log(5, 4000, 100), "gate.key": choice(23), "gate.filter.on": onOff,
+    "gate.filter.type": choice(9), "gate.filter.freq": audible,
+    "comp.on": onOff, "comp.mode": choice(2), "comp.detector": choice(2), "comp.envelope": choice(2),
+    "comp.threshold": lin(-60, 0, 0.5), "comp.ratio": choice(12), "comp.knee": lin(0, 5, 1),
+    "comp.makeup": lin(0, 24, 0.5), "comp.attack": lin(0, 120, 1), "comp.hold": log(0.02, 2000, 100),
+    "comp.release": log(5, 4000, 100), "comp.auto": onOff, "comp.mix": lin(0, 100, 5),
+    "comp.key": choice(23), "comp.filter.on": onOff, "comp.filter.type": choice(9),
+    "comp.filter.freq": audible, "eq.on": onOff,
+  };
+  for (const n of [1, 2, 3, 4]) {
+    SCALES[`eq.${n}.type`] = choice(6);
+    SCALES[`eq.${n}.freq`] = audible;
+    SCALES[`eq.${n}.gain`] = lin(-15, 15, 0.25);
+    SCALES[`eq.${n}.q`] = log(10, 0.3, 71);
+  }
+
+  function setting(param, value) {
+    const k = SCALES[param];
+    if (k.from) {
+      const position = Math.round((Math.log(value / k.from) / Math.log(k.to / k.from)) * k.steps) / k.steps;
+      const rounded = k.from * (k.to / k.from) ** position;
+      return { param, value: rounded, position, min: k.min, max: k.max };
+    }
+    const rounded = k.min + Math.round((value - k.min) / k.step) * k.step;
+    return { param, value: rounded, position: (rounded - k.min) / (k.max - k.min), min: k.min, max: k.max };
+  }
+
+  const BLOCKS = {
+    preamp: ["usb.input", "lowcut.on", "lowcut.freq", "usb.trim", "polarity"],
+    gate: Object.keys(SCALES).filter((p) => p.startsWith("gate.")),
+    comp: Object.keys(SCALES).filter((p) => p.startsWith("comp.")),
+    eq: Object.keys(SCALES).filter((p) => p.startsWith("eq.")),
+  };
+  // Como esta una tira antes de tocarla.
+  const START = {
+    "lowcut.on": 1, "lowcut.freq": 90, "gate.mode": 3, "gate.threshold": -48, "gate.range": 20,
+    "gate.attack": 5, "gate.hold": 100, "gate.release": 200, "gate.filter.freq": 1000,
+    "comp.on": 1, "comp.detector": 1, "comp.envelope": 1, "comp.threshold": -20, "comp.ratio": 5,
+    "comp.knee": 2, "comp.attack": 10, "comp.hold": 10, "comp.release": 150, "comp.mix": 100,
+    "comp.filter.freq": 1000, "eq.on": 1,
+    "eq.1.type": 1, "eq.1.freq": 120, "eq.2.type": 2, "eq.2.freq": 450, "eq.2.gain": -2,
+    "eq.3.type": 2, "eq.3.freq": 2500, "eq.3.gain": 1.5, "eq.4.type": 4, "eq.4.freq": 8000,
+  };
+  const values = new Map();
+  function read(id, param) {
+    const key = `${id}:${param}`;
+    if (!values.has(key)) {
+      const k = SCALES[param];
+      const fallback = param.endsWith(".q") ? 2 : k.min > 0 ? k.min : 0;
+      values.set(key, setting(param, START[param] ?? fallback));
+    }
+    return values.get(key);
+  }
+  function write(id, param, next) {
+    values.set(`${id}:${param}`, next);
+    return { ...next };
+  }
+
+  // Envios: cuanto manda cada tira a cada escucha (bus) y efecto.
+  const sends = new Map();
+  function send(kind, id, n) {
+    const key = `${kind}:${id}:${n}`;
+    if (!sends.has(key)) {
+      const named = signal.get(id) !== null;
+      const base = kind === "bus" ? 0.45 + (((Number(id.replace(/\D/g, "")) || 1) * 7 + n * 3) % 6) * 0.05 : 0.4;
+      const level = named ? base : 0;
+      sends.set(key, { id, [kind]: n, level, db: db(level), tap: kind === "bus" ? 3 : 4 });
+    }
+    return sends.get(key);
+  }
+  const senders = (fx) =>
+    strips.filter((s) => s.id.startsWith("ch") || s.id === "aux" || (!fx && s.id.startsWith("fx")));
+
+  // Lo que comparten los grupos y los canales elegidos: lo hace la app de verdad.
+  let groups = [];
+  function move(id, delta) {
+    const s = find(id);
+    const value = Math.min(1, Math.max(0, fromDb((s.db ?? -90) + delta)));
+    Object.assign(s, { fader: value, db: db(value) });
+    emit("mixer-event", { kind: "fader", id, fader: value, db: s.db });
+  }
+  function fromDb(d) {
+    if (d >= -10) return (d + 30) / 40;
+    if (d >= -30) return (d + 50) / 80;
+    if (d >= -60) return (d + 70) / 160;
+    return (d + 90) / 480;
+  }
 
   const callbacks = new Map();
   const listeners = new Map();
@@ -84,18 +186,40 @@
   // Niveles que se mueven, veinte veces por segundo.
   setInterval(() => {
     tick += 1;
-    if (!blocks.includes("strips")) return;
     const levels = {};
     let n = 0;
     for (const s of strips) {
       const base = signal.get(s.id);
       n += 1;
       const wave = Math.sin(tick / 3 + n * 1.7) * 4 + Math.sin(tick / 7 + n) * 3;
-      const value = base === null || s.muted ? -90 : base + wave;
+      // El bombo suena a golpes.
+      const hit = -10 - 40 * Math.min(1, ((tick % 12) / 12) * 1.6);
+      const value = base === null || s.muted ? -90 : s.name === "Bombo" ? hit : base + wave;
       const stereo = s.id === "lr" || s.id === "aux" || s.id.startsWith("fx");
       levels[s.id] = stereo ? [value, value - 1.5] : [value];
     }
-    emit("mixer-meters", { block: "strips", levels });
+    if (blocks.includes("strips")) emit("mixer-meters", { block: "strips", levels });
+    // Cuanto bajan el gate y el compresor: lo que pase del umbral.
+    if (blocks.includes("dynamics")) {
+      const reduced = {};
+      for (const s of strips.filter((s) => s.id.startsWith("ch"))) {
+        const [level] = levels[s.id];
+        const over = level - read(s.id, "comp.threshold").value;
+        const under = read(s.id, "gate.threshold").value - level;
+        reduced[`comp:${s.id}`] = [read(s.id, "comp.on").value && over > 0 ? over * 0.7 : 0];
+        reduced[`gate:${s.id}`] = [read(s.id, "gate.on").value && under > 0 ? 20 : 0];
+      }
+      emit("mixer-meters", { block: "dynamics", levels: reduced });
+    }
+    // Un espectro inventado de una voz.
+    if (blocks.includes("rta")) {
+      const rta = Array.from({ length: 100 }, (_, i) => {
+        const hill = (at, width, height) => height * Math.exp(-(((i - at) / width) ** 2));
+        const wave = Math.sin(tick / 4 + i / 3) * 3 + Math.sin(tick / 9 + i / 7) * 3;
+        return -75 + hill(32, 10, 45) + hill(55, 12, 32) + hill(72, 9, 20) + wave;
+      });
+      emit("mixer-meters", { block: "rta", levels: { rta } });
+    }
   }, 50);
 
   const commands = {
@@ -105,7 +229,12 @@
     disconnect_mixer: () => null,
     get_strips: () => structuredClone(strips),
     set_fader: ({ id, value }) => {
-      Object.assign(find(id), { fader: value, db: db(value) });
+      const s = find(id);
+      const delta = (db(value) ?? -90) - (s.db ?? -90);
+      Object.assign(s, { fader: value, db: db(value) });
+      for (const g of groups.filter((g) => g.linked.includes("fader") && g.members.includes(id))) {
+        for (const other of g.members) if (other !== id) move(other, delta);
+      }
       return db(value);
     },
     toggle_mute: ({ id }) => {
@@ -114,14 +243,57 @@
       return s.muted;
     },
     set_solo: ({ id, on }) => void (find(id).solo = on),
+    clear_solos: () => void strips.forEach((s) => s.solo !== null && (s.solo = false)),
     set_pan: ({ id, value }) => void (find(id).pan = value),
+    set_name: ({ id, name }) => void (find(id).name = name),
+    set_color: ({ id, color }) => void (find(id).color = color),
+    set_gain: ({ id, db: gain }) => {
+      find(id).gain = Math.round(gain * 2) / 2;
+      return { db: find(id).gain, short: false };
+    },
+    set_phantom: ({ id, on }) => void (find(id).phantom = on),
+    set_groups: (args) => void (groups = args.groups),
+    move_group: ({ ids, from, to }) => {
+      for (const id of ids) move(id, (db(to) ?? -90) - (db(from) ?? -90));
+      return db(to);
+    },
+    set_group_mute: ({ ids, muted }) => {
+      for (const id of ids) {
+        find(id).muted = muted;
+        emit("mixer-event", { kind: "mute", id, muted });
+      }
+    },
+    set_group_solo: ({ ids, on }) => void ids.forEach((id) => (find(id).solo = on)),
+    get_params: ({ id, block }) => (BLOCKS[block] ?? []).map((p) => ({ ...read(id, p) })),
+    set_param: ({ id, param, value }) => write(id, param, setting(param, value)),
+    set_param_position: ({ id, param, position }) => {
+      const k = SCALES[param];
+      const value = k.from ? k.from * (k.to / k.from) ** position : k.min + (k.max - k.min) * position;
+      return write(id, param, setting(param, value));
+    },
+    set_analyzer: () => null,
+    get_channel_sends: ({ id }) => [1, 2, 3, 4, 5, 6].map((n) => ({ ...send("bus", id, n) })),
+    get_channel_fx_sends: ({ id }) => [1, 2, 3, 4].map((n) => ({ ...send("fx", id, n) })),
+    get_bus_sends: ({ bus }) => senders(false).map((s) => ({ ...send("bus", s.id, bus) })),
+    get_fx_sends: ({ fx }) => senders(true).map((s) => ({ ...send("fx", s.id, fx) })),
+    set_send_level: ({ id, bus, value }) => {
+      Object.assign(send("bus", id, bus), { level: value, db: db(value) });
+      return db(value);
+    },
+    set_fx_send_level: ({ id, fx, value }) => {
+      Object.assign(send("fx", id, fx), { level: value, db: db(value) });
+      return db(value);
+    },
+    get_inserts: () =>
+      strips
+        .filter((s) => /^(ch|bus|lr)/.test(s.id))
+        .map((s) => ({ id: s.id, slot: 0, on: false })),
+    get_effects: () => [1, 2, 3, 4].map((fx, i) => ({ fx, effect: [0, 10, 20, 30][i] })),
     watch_meters: (args) => void (blocks = args.blocks),
     get_current_snapshot: () => ({ number: 1, name: "Ensayo" }),
     get_snapshots: () => [{ number: 1, name: "Ensayo" }],
-    get_params: () => [],
     server_status: () => null,
     set_links: () => null,
-    set_groups: () => null,
     check_update: () => ({ current: "0.3.0", enabled: true, available: null }),
     read_copy: () => "{}",
     save_auto_copy: () => false,

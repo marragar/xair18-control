@@ -6,8 +6,8 @@ saber de programación.
 | Tema | |
 |---|---|
 | 1. [Primeros pasos](01-primeros-pasos.md) | Instalar, conectar con la mesa y conocer la pantalla |
-| 2. Mezclar | *Pendiente* |
-| 3. Ajustar un canal | *Pendiente* |
+| 2. [Mezclar](02-mezclar.md) | Volumen, mute, solo, panorama y grupos |
+| 3. [Ajustar un canal](03-ajustar-canal.md) | Ganancia, gate, ecualizador, compresor y presets |
 | 4. Monitores | *Pendiente* |
 | 5. Efectos y salidas | *Pendiente* |
 | 6. Escenas y copias | *Pendiente* |
