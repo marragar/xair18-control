@@ -79,4 +79,4 @@ de la sala.
 
 ![Los mandos ajustando el envío al bus 1](img/02-envios.png)
 
-Los monitores se explican a fondo en su propio tema.
+Los monitores se explican a fondo en [su propio tema](04-monitores.md).
