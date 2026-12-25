@@ -1,10 +1,6 @@
 // Tema 1: conectar con la mesa y conocer la pantalla principal.
-import { recorder, shot } from "../studio.mjs";
+import { button, knob, recorder, section, shot } from "../studio.mjs";
 
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const section = (page, name) =>
-  page.getByRole("navigation", { name: "Secciones" }).getByRole("button", { name, exact: true });
-const knob = (page, label) => page.locator(`input[aria-label="${label}"] + .cap`);
 const mixerName = (page) => page.getByTitle("Abrir la conexión");
 
 async function screenshots(studio) {

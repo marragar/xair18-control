@@ -31,6 +31,12 @@ const HAS_VOICE =
 const SPOKEN = [
   [/\bMute\b/g, "Miut"],
   [/\bIP\b/g, "I P"],
+  [/\bLR\b/g, "ele erre"],
+  [/\bB1\b/g, "be uno"],
+  [/\bdB\b/g, "decibelios"],
+  [/\b48 V\b/g, "cuarenta y ocho voltios"],
+  [/\b[Ll]ow-cut\b/g, "lou cat"],
+  [/\b[Gg]ate\b/g, "gueit"],
   [/[«»]/g, ""],
 ];
 
@@ -46,6 +52,12 @@ function synthesize(text, file) {
   const probe = ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file];
   return Number(execFileSync("ffprobe", probe).toString());
 }
+
+// Como encontrar lo que sale en todos los temas.
+export const button = (page, name) => page.getByRole("button", { name, exact: true });
+export const section = (page, name) =>
+  page.getByRole("navigation", { name: "Secciones" }).getByRole("button", { name, exact: true });
+export const knob = (page, label) => page.locator(`input[aria-label="${label}"] + .cap`);
 
 export async function openStudio() {
   const server = await createServer({
@@ -83,6 +95,13 @@ export async function openStudio() {
       await page.evaluate(() => document.fonts.ready);
       return page;
     },
+    /** La app ya conectada a la mesa, en la pantalla de mezcla. */
+    async connected() {
+      const page = await this.app();
+      await button(page, "Conectar").first().click();
+      await page.getByRole("slider", { name: "Fader canal 1", exact: true }).waitFor();
+      return page;
+    },
     async close() {
       await browser.close();
       await server.close();
@@ -92,6 +111,9 @@ export async function openStudio() {
 
 /** Captura, con circulos numerados junto a los elementos de `marks`; `height` la recorta. */
 export async function shot(page, name, { marks = [], height = HEIGHT } = {}) {
+  if (height > HEIGHT) await page.setViewportSize({ width: WIDTH, height });
+  // El raton, donde no resalte ningun boton.
+  await page.mouse.move(0, 0);
   const points = [];
   for (const [i, { at, x = 0, y = 0 }] of marks.entries()) {
     const box = await at.boundingBox();
@@ -106,13 +128,14 @@ export async function shot(page, name, { marks = [], height = HEIGHT } = {}) {
         height:30px;border-radius:50%;background:#ff3d7f;color:#fff;border:2px solid #fff;
         font:700 16px/26px sans-serif;text-align:center;z-index:99999;
         box-shadow:0 2px 8px #000a;pointer-events:none`;
-      document.body.append(dot);
+      (document.querySelector("dialog[open]") ?? document.body).append(dot);
     }
   }, points);
   mkdirSync(IMAGES, { recursive: true });
   const clip = { x: 0, y: 0, width: WIDTH, height };
   await page.screenshot({ path: join(IMAGES, `${name}.png`), clip });
   await page.evaluate(() => document.querySelectorAll(".manual-mark").forEach((e) => e.remove()));
+  if (height > HEIGHT) await page.setViewportSize({ width: WIDTH, height: HEIGHT });
 }
 
 /** Un video hecho fotograma a fotograma: se regraba igual cuando haga falta. */
@@ -145,14 +168,17 @@ export function recorder() {
             node.id = id;
             node.style.cssText = css;
             node.innerHTML = html;
-            document.body.append(node);
           }
+          // Un dialogo abierto tapa lo demas: entonces van dentro de el.
+          const top = document.querySelector("dialog[open]") ?? document.body;
+          if (node.parentElement !== top) top.append(node);
           return node;
         };
         make(
           "manual-layout",
           "",
-          `<style>.app{height:calc(100vh - ${band}px)!important}</style>`,
+          `<style>*{user-select:none!important}.app{height:calc(100vh - ${band}px)!important}
+            dialog[open]{max-height:calc(100vh - ${band + 24}px)!important;margin-top:12px}</style>`,
         );
         make(
           "manual-caption",
@@ -253,14 +279,20 @@ export function recorder() {
       await overlay();
       await video.wait(0.5);
     },
-    /** Arrastra `locator` en vertical `by` pixeles (negativo = arriba). */
-    async drag(locator, by) {
+    async doubleClick(locator) {
+      await video.point(locator);
+      await page.mouse.dblclick(cursor.x, cursor.y);
+      await overlay();
+      await video.wait(0.8);
+    },
+    /** Arrastra `locator`: `by` pixeles en vertical (negativo = arriba) y `across` en horizontal. */
+    async drag(locator, by, across = 0) {
       await video.point(locator);
       await page.mouse.down();
-      const start = cursor.y;
+      const start = { ...cursor };
       const steps = 30;
       for (let i = 1; i <= steps; i += 1) {
-        cursor = { x: cursor.x, y: start + (by * i) / steps };
+        cursor = { x: start.x + (across * i) / steps, y: start.y + (by * i) / steps };
         await page.mouse.move(cursor.x, cursor.y);
         await overlay();
         await capture(1 / 30);

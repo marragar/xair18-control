@@ -12,6 +12,7 @@ npm install
 node build.mjs            # todo
 node build.mjs --images   # solo las capturas
 node build.mjs 01         # solo el tema 1
+node build.mjs 02 03      # varios
 ```
 
 Con otro navegador de la familia de Chrome: `MANUAL_BROWSER=msedge node build.mjs`.
