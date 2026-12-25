@@ -9,7 +9,7 @@ saber de programación.
 | 2. [Mezclar](02-mezclar.md) | Volumen, mute, solo, panorama y grupos |
 | 3. [Ajustar un canal](03-ajustar-canal.md) | Ganancia, gate, ecualizador, compresor y presets |
 | 4. [Monitores](04-monitores.md) | Ajustar, copiar y enlazar escuchas, y dejar el dispositivo a un músico |
-| 5. Efectos y salidas | *Pendiente* |
+| 5. [Efectos y salidas](05-efectos.md) | Reverb y delay, inserts y lo que sale por cada conector |
 | 6. Escenas y copias | *Pendiente* |
 | 7. Herramientas para el directo | *Pendiente* |
 | 8. Músicos desde el móvil | *Pendiente* |
