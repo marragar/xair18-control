@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-26
+
+* **Efectos** (spec 179): anotado en que equipo se inspira cada algoritmo, segun la wiki de la comunidad ([efectos](/protocol/effects.md)).
+
 ## 2026-12-24
 
 * **Avisos** (spec 102): la app da la mesa por perdida tras 3 s sin `/meters/1`, sin probar ([medidores](/protocol/meters.md)).

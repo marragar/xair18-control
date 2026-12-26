@@ -5,9 +5,11 @@
   import { feedback, sourceName } from "../stores/feedback.svelte";
   import { mixer } from "../stores/mixer.svelte";
   import { room } from "../stores/room.svelte";
+  import { settings } from "../stores/settings.svelte";
   import { stripLabel } from "../strips";
   import { formatValue } from "../units";
 
+  const concert = $derived(settings.values.concert);
   const inputs = $derived(mixer.channels.filter((c) => c.id.startsWith("ch")));
   const changes = $derived(
     (room.proposal?.gains ?? []).flatMap((db, i) =>
@@ -42,6 +44,9 @@
     Pon un micrófono de medición donde está el público. Sonará ruido rosa unos segundos y verás
     la EQ propuesta antes de aplicarla.
   </p>
+  {#if concert}
+    <p class="warn">En modo concierto no se mide la sala ni se cambia su ecualizador.</p>
+  {/if}
   <label>
     Canal del micro
     <select class="field" bind:value={room.mic} disabled={room.measuring}>
@@ -90,7 +95,7 @@
     <p role="status">{room.step}</p>
     <button onclick={() => room.cancel()}>Cancelar</button>
   {:else}
-    <button class="primary" disabled={room.micOpen || feedback.on} onclick={() => room.start()}>
+    <button class="primary" disabled={concert || room.micOpen || feedback.on} onclick={() => room.start()}>
       {room.proposal ? "Medir otra vez" : "Empezar medición"}
     </button>
     <p role="status">{room.message}</p>
@@ -108,7 +113,7 @@
       deja de actuar.
     </p>
     <div class="actions">
-      <button class="primary" onclick={() => room.apply()}>Aplicar al principal</button>
+      <button class="primary" disabled={concert} onclick={() => room.apply()}>Aplicar al principal</button>
       <button onclick={() => room.discard()}>Descartar</button>
     </div>
   </div>

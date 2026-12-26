@@ -7,6 +7,7 @@ import { feedback } from "./feedback.svelte";
 import { history } from "./history.svelte";
 import { meters } from "./meters.svelte";
 import { mixer } from "./mixer.svelte";
+import { settings } from "./settings.svelte";
 
 /** Lo que se espera a que lleguen niveles de la senal nueva. */
 const SETTLE_MS = 1500;
@@ -49,10 +50,12 @@ class RoomStore {
   }
 
   async start(): Promise<void> {
-    if (this.measuring || this.micOpen || feedback.on) return;
+    if (this.measuring || this.micOpen || feedback.on || mixer.locked()) return;
     const run = ++this.#run;
     const session = mixer.connected;
-    const alive = () => run === this.#run && mixer.connected === session;
+    // Poner el modo concierto a media medicion la corta (spec 073).
+    const alive = () =>
+      run === this.#run && mixer.connected === session && !settings.values.concert;
     const wait = async (ms: number) => {
       for (let left = ms; left > 0; left -= SAMPLE_MS) {
         await new Promise((done) => setTimeout(done, SAMPLE_MS));
@@ -112,7 +115,7 @@ class RoomStore {
 
   async apply(): Promise<void> {
     const before = this.#before;
-    if (!this.proposal || !before) return;
+    if (!this.proposal || !before || mixer.locked()) return;
     const eq: MasterEq = { on: true, mode: 1, gains: this.proposal.gains };
     this.proposal = null;
     try {

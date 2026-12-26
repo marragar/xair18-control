@@ -2,15 +2,17 @@
   // Spec 036: los cuatro procesadores, que algoritmo tiene cada uno, quien le
   // manda y cuanto vuelve a la mezcla. Spec 037: sus parametros.
   import { untrack } from "svelte";
-  import { EFFECTS, effectDrawing, familyOf } from "../effects";
+  import { EFFECTS, familyOf } from "../effects";
   import { formatDb } from "../fader";
   import { mixer } from "../stores/mixer.svelte";
   import { nav } from "../stores/nav.svelte";
   import { settings } from "../stores/settings.svelte";
   import { FX_NUMBERS } from "../strips";
+  import EffectArt from "./EffectArt.svelte";
   import EffectCatalog from "./EffectCatalog.svelte";
   import EffectMix from "./EffectMix.svelte";
   import EffectParams from "./EffectParams.svelte";
+  import EffectSheet from "./EffectSheet.svelte";
 
   let read = $state(false);
   let catalog = $state(false);
@@ -45,9 +47,7 @@
   <div class="columns">
     <div class="card current">
       {#if loaded}
-        <svg viewBox="0 0 124 56" aria-hidden="true">
-          <path d={effectDrawing(loaded.type)} />
-        </svg>
+        <div class="art"><EffectArt type={loaded.type} /></div>
         <div class="title">
           <h2>{loaded.name}</h2>
           <p class="muted-text">FX {nav.processor}, {familyOf(loaded.type)}</p>
@@ -55,6 +55,10 @@
         <button class="primary" disabled={settings.values.concert} onclick={() => (catalog = true)}>
           Cambiar efecto
         </button>
+        <details class="about">
+          <summary>Qué es este efecto</summary>
+          <EffectSheet type={loaded.type} />
+        </details>
         <div class="note">
           {#key `${nav.processor}:${loaded.type}`}
             <EffectParams fx={nav.processor} effect={loaded.type} />
@@ -138,13 +142,22 @@
     flex: 1;
     min-width: 140px;
   }
-  svg {
-    width: 124px;
-    height: 56px;
-    fill: none;
-    stroke: var(--ac);
-    stroke-width: 2;
-    stroke-linecap: round;
+  .art {
+    width: 160px;
+    max-width: 100%;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  summary::before {
+    content: "▸";
+    margin-right: 8px;
+  }
+  details[open] summary::before {
+    content: "▾";
   }
   .primary {
     background: var(--ac);
@@ -153,6 +166,10 @@
   .primary:hover:not(:disabled) {
     background: var(--ac);
     filter: brightness(1.1);
+  }
+  .about {
+    flex: 1 0 100%;
+    min-width: 0;
   }
   .note {
     display: grid;

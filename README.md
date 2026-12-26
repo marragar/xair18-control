@@ -23,6 +23,8 @@ Los instaladores de cada version estan en
 [Releases](https://github.com/marragar/xair18-control/releases). Como publicar
 una: [docs/publicar-version.md](docs/publicar-version.md).
 
+Como usarla: [manual de usuario](docs/manual/README.md).
+
 ## Musicos desde el movil
 
 En «Músicos» se sirven las escuchas: cada uno escanea un QR y ajusta la suya en
