@@ -7,6 +7,6 @@ Spec: [spec.md](spec.md) | Plan: [plan.md](plan.md)
 - [x] T3: visto bueno del estilo (voz un poco mas rapida en los siguientes).
 - [x] T4: temas 2 a 7.
 - [x] T5: tema 8 y hoja para los musicos.
-- [ ] T6: tema 9, si algo falla.
-- [ ] T7: publicar los videos y enlazarlos (hechos: temas 1 a 8).
+- [x] T6: tema 9, si algo falla.
+- [x] T7: publicar los videos y enlazarlos.
 - [ ] T8: repasar con la mesa real lo que dependa de ella.
