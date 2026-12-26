@@ -12,7 +12,7 @@ saber de programación.
 | 5. [Efectos y salidas](05-efectos.md) | Reverb y delay, inserts y lo que sale por cada conector |
 | 6. [Escenas y copias](06-escenas.md) | Escenas, lista del concierto, qué ha cambiado, copias y registro |
 | 7. [Herramientas](07-herramientas.md) | Para qué sirve cada una y cuándo usarla |
-| 8. Músicos desde el móvil | *Pendiente* |
+| 8. [Músicos desde el móvil](08-musicos.md) | Invitar con un QR, permisos y avisos. [Hoja para los músicos](hoja-musicos.md) |
 | 9. Si algo falla | *Pendiente* |
 
 Las imágenes están hechas con una mesa simulada y una banda inventada: tus

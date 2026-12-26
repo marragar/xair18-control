@@ -229,7 +229,86 @@
     Object.assign(send("bus", id, bus), { level, db: db(level) });
     return { id, level, db: db(level) };
   }
+  // Servir las escuchas (specs 076 y 077): quien ha entrado y sus avisos.
   let server = null;
+  let lastId = 0;
+  const invites = [1, 2, 3, 4, 5, 6].map((bus) => ({ bus, token: `ejemplo${bus}` }));
+  const renew = (bus) => (invites[bus - 1].token = `ejemplo${bus}-${++lastId}`);
+  const device = (id) => server.devices.find((d) => d.id === id);
+
+  // Un dibujo con pinta de codigo QR: no lleva a ningun sitio.
+  function fakeQr(text) {
+    const N = 29;
+    let seed = [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const bit = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 16) & 1;
+    let path = "";
+    for (let y = 0; y < N; y += 1) {
+      for (let x = 0; x < N; x += 1) {
+        const corner = [[0, 0], [N - 7, 0], [0, N - 7]].find(
+          ([cx, cy]) => x >= cx - 1 && x <= cx + 7 && y >= cy - 1 && y <= cy + 7,
+        );
+        let dark = bit() === 1;
+        if (corner) {
+          const d = Math.max(Math.abs(x - corner[0] - 3), Math.abs(y - corner[1] - 3));
+          dark = d === 3 || d <= 1;
+        }
+        if (dark) path += `M${x} ${y}h1v1h-1z`;
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${N + 4} ${N + 4}"><path d="${path}"/></svg>`;
+  }
+
+  // El movil de un musico: sin Tauri, habla con el ordenador por WebSocket.
+  let phoneSocket = null;
+  const phone = options.phone && {
+    bus: 1, master: true, ceiling: 0, paused: false, own: ["ch1"],
+    token: "propio", notice: null, locked: false, ...options.phone,
+  };
+  const PHONE_COMMANDS = {
+    get_strips: () => structuredClone(strips),
+    get_bus_sends: () => commands.get_bus_sends({ bus: phone.bus }),
+    set_send_level: ({ id, value }) => {
+      const top = fromDb(phone.ceiling ?? 10);
+      return setSend(id, phone.bus, Math.min(value, top));
+    },
+    set_fader: (args) => commands.set_fader(args),
+    toggle_mute: (args) => commands.toggle_mute(args),
+    more_of_me: ({ up }) => commands.more_of_me({ bus: phone.bus, ids: phone.own, up }),
+    notify: ({ kind }) => {
+      phone.notice = kind;
+      phoneSocket.deliver({ hello: { ...phone } });
+    },
+  };
+
+  if (options.phone) {
+    const Real = window.WebSocket;
+    window.WebSocket = class {
+      static OPEN = 1;
+      constructor(url, protocols) {
+        // La conexion de Vite sigue siendo de verdad.
+        if (!String(url).endsWith("/ws")) return new Real(url, protocols);
+        this.readyState = 1;
+        phoneSocket = this;
+        setTimeout(() => this.onopen?.(), 0);
+      }
+      deliver(message) {
+        setTimeout(() => this.onmessage?.({ data: JSON.stringify(message) }), 0);
+      }
+      send(text) {
+        const { token, seq, cmd, args } = JSON.parse(text);
+        if (token !== undefined) return this.deliver({ hello: { ...phone } });
+        const command = PHONE_COMMANDS[cmd];
+        if (!command) {
+          console.warn(`movil simulado: falta la orden ${cmd}`);
+          return this.deliver({ seq, error: "no permitido" });
+        }
+        this.deliver({ seq, ok: command(args ?? {}) ?? null });
+      }
+      close() {
+        this.readyState = 3;
+      }
+    };
+  }
 
   // Escenas de la mesa, lo que recupera cada una y las copias en el equipo.
   const scenes = Array.from({ length: 64 }, (_, i) => ({ number: i + 1, name: "" }));
@@ -314,6 +393,7 @@
   let tick = 0;
 
   function emit(event, payload) {
+    if (event === "mixer-event") phoneSocket?.deliver({ event: payload });
     for (const id of listeners.get(event) ?? []) callbacks.get(id)?.({ event, id, payload });
   }
 
@@ -549,23 +629,47 @@
       return { sends: sent, atCeiling: false };
     },
     server_start: () =>
-      (server = {
-        port: 8080,
-        addresses: ["192.168.1.20"],
-        invites: [1, 2, 3, 4, 5, 6].map((bus) => ({ bus, token: `ejemplo${bus}` })),
-        devices: [],
-        notices: [],
-      }),
+      (server = { port: 8080, addresses: ["192.168.1.20"], invites, devices: [], notices: [] }),
     server_stop: () => void (server = null),
     server_status: () => server && structuredClone(server),
+    server_qr: ({ text }) => fakeQr(text),
     musician_own: () => null,
-    server_qr: () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',
+    musician_rules: ({ id, master, ceiling }) => void Object.assign(device(id), { master, ceiling }),
+    musician_pause: ({ id, paused }) => {
+      device(id).paused = paused;
+      if (paused) renew(device(id).bus);
+    },
+    musician_remove: ({ id }) => {
+      renew(device(id).bus);
+      server.devices = server.devices.filter((d) => d.id !== id);
+    },
+    musician_forget_all: () => {
+      for (const { bus } of invites) renew(bus);
+      Object.assign(server, { devices: [], notices: [] });
+    },
+    notice_seen: ({ id }) => void (server.notices = server.notices.filter((n) => n.id !== id)),
     set_links: () => null,
     check_update: () => ({ current: "0.3.0", enabled: true, available: null }),
     read_copy: () => "{}",
     save_auto_copy: () => false,
   };
 
+  // Para que un tema haga que entre un movil o que mande un aviso.
+  window.__desk = {
+    join(bus, kind = "phone") {
+      server.devices.push({
+        id: ++lastId, bus, kind, connected: true, paused: false,
+        master: true, ceiling: 0, joined: Date.now(),
+      });
+      emit("musicians-changed", null);
+    },
+    notice(bus, kind) {
+      server.notices.push({ id: ++lastId, bus, kind, at: Date.now() });
+      emit("musicians-changed", null);
+    },
+  };
+
+  if (options.phone) return;
   window.__TAURI_INTERNALS__ = {
     transformCallback(callback) {
       const id = nextCallback++;

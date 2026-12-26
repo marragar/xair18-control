@@ -50,7 +50,10 @@ manual y las actualizaciones de la app.
 ## Temas
 
 - Un tema es un archivo de `topics/` con `screenshots` y `film`; si necesita dos
-  videos, son dos archivos (el 7).
+  videos, son dos archivos (el 7 y el 8).
+- El movil de un musico se saca con `studio.phone()` y `recorder({ phone: true })`:
+  sin Tauri, `desk.js` contesta por un WebSocket de mentira. El codigo QR es un
+  dibujo, no lleva a ningun sitio.
 - Si la app usa una orden que la mesa simulada no tiene, `build.mjs` termina con
   error y la nombra: anadirla en `desk.js`.
 - Despues de cambiar la interfaz, relanzar y revisar las imagenes a ojo.
