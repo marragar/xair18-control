@@ -83,10 +83,14 @@ async function film(studio) {
   await video.drag(knob(page, "Envío de canal 1 al efecto 1"), 0, 80);
   await video.drag(knob(page, "Vuelta del efecto 1"), 0, -60);
   await video.wait(1);
-  await video.say("«Cambiar efecto» abre el catálogo. Antes de cargar, pregunta.", 1);
+  await video.say("«Cambiar efecto» abre el catálogo, con un dibujo por efecto.", 1);
   await video.click(button(page, "Cambiar efecto"));
   await video.wait(1);
-  await video.click(catalog(page, "Ambience"));
+  await video.say("Si no conoces uno, la interrogación cuenta qué es y para qué sirve.", 1);
+  await video.click(button(page, "Qué es Ambience"));
+  await video.wait(3);
+  await video.say("Antes de cargar, pregunta.", 0.5);
+  await video.click(button(page, "Cargar"));
   await video.wait(1);
   await video.click(button(page, "Sí, cargarlo"));
   await video.wait(1);
