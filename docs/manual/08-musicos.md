@@ -47,9 +47,8 @@ Entra en **Músicos**.
 Cada monitor tiene su propio código: enseña a cada músico el suyo.
 
 **Si tu ordenador está en dos redes**, debajo de la dirección hay una lista para
-elegir cuál. Elige la de la wifi de los músicos **antes de enseñar el código**, y
-compruébalo cada vez que vuelvas a esta pantalla: la primera que propone es la
-de la mesa.
+elegir cuál. Elige la de la wifi de los músicos **antes de enseñar el código**: la
+primera que propone es la de la mesa. La aplicación recuerda la que elijas.
 
 ## Qué puede tocar cada uno
 
