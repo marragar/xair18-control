@@ -77,13 +77,13 @@ export async function openStudio() {
   return {
     problems,
     /** La app recien abierta. `found`: si la busqueda encuentra la mesa. `sub`: ver desk.js. */
-    async app({ found = true, sub } = {}) {
+    async app({ found = true, sub, live } = {}) {
       const context = await browser.newContext({
         viewport: { width: WIDTH, height: HEIGHT },
         deviceScaleFactor: 1.5,
         locale: "es-ES",
       });
-      await context.addInitScript((options) => (window.__deskOptions = options), { found, sub });
+      await context.addInitScript((options) => (window.__deskOptions = options), { found, sub, live });
       await context.addInitScript({ path: join(HERE, "desk.js") });
       const page = await context.newPage();
       page.on("pageerror", (e) => problems.push(e.message));
@@ -260,6 +260,7 @@ export function recorder() {
     },
     /** Lleva el cursor al centro de `locator`. */
     async point(locator) {
+      await locator.scrollIntoViewIfNeeded();
       const box = await locator.boundingBox();
       const to = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       const from = cursor;

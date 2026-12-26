@@ -95,6 +95,7 @@
     "comp.release": log(5, 4000, 100), "comp.auto": onOff, "comp.mix": lin(0, 100, 5),
     "comp.key": choice(23), "comp.filter.on": onOff, "comp.filter.type": choice(9),
     "comp.filter.freq": audible, "eq.on": onOff,
+    "automix.on": onOff, "automix.group": choice(3), "automix.weight": lin(-12, 12, 0.5),
   };
   for (const n of [1, 2, 3, 4]) {
     SCALES[`eq.${n}.type`] = choice(6);
@@ -119,6 +120,10 @@
     gate: Object.keys(SCALES).filter((p) => p.startsWith("gate.")),
     comp: Object.keys(SCALES).filter((p) => p.startsWith("comp.")),
     eq: Object.keys(SCALES).filter((p) => p.startsWith("eq.")),
+  };
+  const blockParams = (id, block) => {
+    if (block === "automix") return id === "lr" ? ["automix.on"] : ["automix.group", "automix.weight"];
+    return BLOCKS[block] ?? [];
   };
   // Como esta una tira antes de tocarla.
   const START = {
@@ -226,6 +231,82 @@
   }
   let server = null;
 
+  // Escenas de la mesa, lo que recupera cada una y las copias en el equipo.
+  const scenes = Array.from({ length: 64 }, (_, i) => ({ number: i + 1, name: "" }));
+  ["Ensayo", "Bolo: rock", "Baladas", "Acústico", "Descanso"].forEach((n, i) => (scenes[i].name = n));
+  let currentScene = 1;
+  const SCOPE = ["faders", "mutes", "sends", "monitors", "eq", "dynamics", "effects",
+    "routing", "preamp", "config"];
+  const scopes = new Map();
+  function scope(number) {
+    if (!scopes.has(number)) scopes.set(number, new Set(SCOPE));
+    const on = scopes.get(number);
+    return { items: SCOPE.map((id) => ({ id, state: on.has(id) ? "on" : "off" })), hidden: false };
+  }
+  const PRESETS = {
+    all: SCOPE,
+    keepmonitors: SCOPE.filter((id) => !["sends", "monitors", "routing", "preamp"].includes(id)),
+    levels: ["faders", "mutes"],
+  };
+
+  const NOW = Date.now();
+  const ago = (minutes) => NOW - minutes * 60_000;
+  const copies = {
+    folder: "Documentos/xair-control",
+    files: [{ name: "Antes del bolo", modified: ago(95) }],
+    auto: [4, 19, 34].map((m) => ({ name: `auto-${m}`, modified: ago(m) })),
+  };
+  const journal = [
+    { at: ago(1), author: "app", what: "fader", id: "ch1" },
+    { at: ago(2), author: "phone", phone: 4, what: "send", id: "ch7", number: 4 },
+    { at: ago(4), author: "other", what: "mute", id: "ch3" },
+    { at: ago(9), author: "app", what: "sceneload", number: 2 },
+    { at: ago(12), author: "app", what: "eq", id: "ch1" },
+  ];
+  let differences = [
+    { id: "ch1", control: "fader", bus: null, before: 0, now: 3 },
+    { id: "ch1", control: "send", bus: 1, before: -12, now: -6 },
+    { id: "ch3", control: "muted", bus: null, before: false, now: true },
+    { id: "ch5", control: "comp.threshold", bus: null, before: -20, now: -28 },
+  ];
+
+  // Acoples, ecualizador del principal y analizador.
+  let listening = null;
+  const cut = new Set();
+  let analyzer = "ch1";
+  let masterEq = { on: false, mode: 0, gains: Array(31).fill(0) };
+  const BANDS = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
+    800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
+  let surround = { x: 0.5, front: 0.8 };
+
+  // `live`: un canal que roza el maximo, otro sin senal y otro en mute que suena.
+  if (options.live) {
+    signal.set("ch1", -5);
+    signal.set("ch5", -70);
+    find("ch2").muted = true;
+  }
+
+  function runStep(step) {
+    const s = find(step.id);
+    if (step.kind === "mute") {
+      const before = { kind: "mute", id: step.id, muted: s.muted };
+      s.muted = step.muted;
+      emit("mixer-event", { kind: "mute", id: step.id, muted: s.muted });
+      return { before, after: step };
+    }
+    if (step.kind === "fader" || step.kind === "fader_by") {
+      const before = { kind: "fader", id: step.id, db: s.db };
+      const target = step.kind === "fader" ? step.db : (s.db ?? -90) + step.db;
+      move(step.id, target - (s.db ?? -90));
+      return { before, after: { kind: "fader", id: step.id, db: s.db } };
+    }
+    const now = send("bus", step.id, step.bus);
+    const before = { kind: "send", id: step.id, bus: step.bus, db: now.db };
+    const target = step.kind === "send" ? step.db : (now.db ?? -90) + step.db;
+    setSend(step.id, step.bus, fromDb(target));
+    return { before, after: { kind: "send", id: step.id, bus: step.bus, db: target } };
+  }
+
   const callbacks = new Map();
   const listeners = new Map();
   let nextCallback = 1;
@@ -247,7 +328,8 @@
       const wave = Math.sin(tick / 3 + n * 1.7) * 4 + Math.sin(tick / 7 + n) * 3;
       // El bombo suena a golpes.
       const hit = -10 - 40 * Math.min(1, ((tick % 12) / 12) * 1.6);
-      const value = base === null || s.muted ? -90 : s.name === "Bombo" ? hit : base + wave;
+      const silent = base === null || (s.muted && !options.live);
+      const value = silent ? -90 : s.name === "Bombo" ? hit : Math.min(0, base + wave);
       const stereo = s.id === "lr" || s.id === "aux" || s.id.startsWith("fx");
       levels[s.id] = stereo ? [value, value - 1.5] : [value];
     }
@@ -269,9 +351,18 @@
       const rta = Array.from({ length: 100 }, (_, i) => {
         const hill = (at, width, height) => height * Math.exp(-(((i - at) / width) ** 2));
         const wave = Math.sin(tick / 4 + i / 3) * 3 + Math.sin(tick / 9 + i / 7) * 3;
+        // El bombo y el bajo se pisan en los graves; lo demas parece una voz.
+        if (analyzer === "ch7") return -75 + hill(18, 6, 50) + hill(55, 8, 22) + wave;
+        if (analyzer === "ch5") return -75 + hill(21, 7, 46) + hill(42, 9, 28) + wave;
         return -75 + hill(32, 10, 45) + hill(55, 12, 32) + hill(72, 9, 20) + wave;
       });
       emit("mixer-meters", { block: "rta", levels: { rta } });
+    }
+    // El monitor de la voz se acopla a 2,5 kHz hasta que se corta.
+    if (listening && tick % 4 === 0) {
+      const howling = listening === "bus1" && !cut.has(listening);
+      const howls = howling ? [{ hz: 2500, db: -14, growing: true, urgent: true }] : [];
+      emit("feedback", { id: listening, howls });
     }
   }, 50);
 
@@ -300,7 +391,9 @@
     set_pan: ({ id, value }) => void (find(id).pan = value),
     set_name: ({ id, name }) => void (find(id).name = name),
     set_color: ({ id, color }) => void (find(id).color = color),
-    set_gain: ({ id, db: gain }) => {
+    set_gain: ({ id, db: gain, assist }) => {
+      // GainAssist: el fader se mueve al reves lo mismo que la ganancia.
+      if (assist) move(id, find(id).gain - gain);
       find(id).gain = Math.round(gain * 2) / 2;
       return { db: find(id).gain, short: false };
     },
@@ -317,14 +410,14 @@
       }
     },
     set_group_solo: ({ ids, on }) => void ids.forEach((id) => (find(id).solo = on)),
-    get_params: ({ id, block }) => (BLOCKS[block] ?? []).map((p) => ({ ...read(id, p) })),
+    get_params: ({ id, block }) => blockParams(id, block).map((p) => ({ ...read(id, p) })),
     set_param: ({ id, param, value }) => write(id, param, setting(param, value)),
     set_param_position: ({ id, param, position }) => {
       const k = SCALES[param];
       const value = k.from ? k.from * (k.to / k.from) ** position : k.min + (k.max - k.min) * position;
       return write(id, param, setting(param, value));
     },
-    set_analyzer: () => null,
+    set_analyzer: ({ id }) => void (analyzer = id),
     get_channel_sends: ({ id }) => [1, 2, 3, 4, 5, 6].map((n) => ({ ...send("bus", id, n) })),
     get_channel_fx_sends: ({ id }) => [1, 2, 3, 4].map((n) => ({ ...send("fx", id, n) })),
     get_bus_sends: ({ bus }) => senders(false).map((s) => ({ ...send("bus", s.id, bus) })),
@@ -358,8 +451,77 @@
       for (const s of strips.slice(first, first + 2)) s.linked = linked;
     },
     watch_meters: (args) => void (blocks = args.blocks),
-    get_current_snapshot: () => ({ number: 1, name: "Ensayo" }),
-    get_snapshots: () => [{ number: 1, name: "Ensayo" }],
+    get_current_snapshot: () => ({ ...scenes[currentScene - 1] }),
+    get_snapshots: () => structuredClone(scenes),
+    load_snapshot: ({ number }) => void (currentScene = number),
+    save_snapshot: ({ number, name }) => {
+      currentScene = number;
+      return (scenes[number - 1].name = name);
+    },
+    rename_snapshot: ({ number, name }) => (scenes[number - 1].name = name),
+    delete_snapshot: ({ number }) => (scenes[number - 1].name = ""),
+    get_recall_scope: ({ number }) => scope(number),
+    set_recall_scope: ({ number, item, on }) => {
+      scope(number);
+      scopes.get(number)[on ? "add" : "delete"](item);
+      return { confirmed: true, scope: scope(number) };
+    },
+    apply_scope_preset: ({ number, preset }) => {
+      scopes.set(number, new Set(PRESETS[preset]));
+      return { confirmed: true, scope: scope(number) };
+    },
+    list_copies: () => structuredClone(copies),
+    save_copy: ({ name }) => {
+      copies.files.unshift({ name, modified: Date.now() });
+      return 0;
+    },
+    open_copy: () => "{}",
+    check_copy: () => ({ strips: strips.length, effects: true, routes: true, phantom: ["ch12"] }),
+    apply_copy: () => ({ changed: 14, failed: 0 }),
+    get_journal: () => structuredClone(journal),
+    remember_desk: () => 0,
+    get_differences: () => structuredClone(differences),
+    restore_strips: ({ ids }) => {
+      differences = differences.filter((d) => !ids.includes(d.id));
+      return { changed: ids.length, failed: 0 };
+    },
+    listen_feedback: ({ id }) => void (listening = id),
+    cut_feedback: ({ id, hz }) => {
+      cut.add(id);
+      return { kind: "done", id, param: "eq.3.gain", hz, before: 0, after: -3 };
+    },
+    restore_cut: ({ id }) => void cut.delete(id),
+    advise_gains: ({ readings }) =>
+      readings.map(({ id, peak }) => {
+        const delta = Math.max(-12, Math.min(12, Math.round(-12 - peak)));
+        const kind = peak < -50 ? "silent" : Math.abs(delta) < 2 ? "fine" : "change";
+        return { id, kind, delta };
+      }),
+    get_master_eq: () => structuredClone(masterEq),
+    switch_master_eq: ({ on }) => void (masterEq.on = on),
+    set_master_eq: ({ eq }) => void (masterEq = eq),
+    propose_room_eq: () => {
+      // Una sala con bastante grave alrededor de 125 Hz y algo de dureza en 3 kHz.
+      const hill = (i, at, width, height) => height * Math.exp(-(((i - at) / width) ** 2));
+      const response = BANDS.map((hz, i) =>
+        hz < 40 || hz > 16000 ? null : hill(i, 8, 2.5, 8) + hill(i, 22, 2, 5) - hill(i, 16, 3, 2),
+      );
+      const gains = response.map((v) => Math.max(-9, Math.min(3, -Math.round((v ?? 0) * 2) / 2)));
+      return { hz: BANDS, gains, response };
+    },
+    get_surround: ({ front, rear }) => ({
+      ...surround,
+      levelDb: -6,
+      frontLinked: find(`bus${front}`).linked,
+      rearLinked: find(`bus${rear}`).linked,
+    }),
+    place_surround: ({ id, front, rear, x, depth }) => {
+      surround = { x, front: depth };
+      const levels = [[front, depth * (1 - x)], [front + 1, depth * x],
+        [rear, (1 - depth) * (1 - x)], [rear + 1, (1 - depth) * x]];
+      return levels.map(([bus, part]) => ({ bus, ...setSend(id, bus, part * 0.75) }));
+    },
+    run_steps: ({ steps }) => ({ done: steps.map(runStep), failed: null }),
     set_send_tap: ({ id, bus, tap }) => void (send("bus", id, bus).tap = tap),
     set_fx_send_tap: ({ id, fx, tap }) => void (send("fx", id, fx).tap = tap),
     copy_mix: ({ from, to, mute }) => {
