@@ -49,7 +49,8 @@ manual y las actualizaciones de la app.
 
 ## Temas
 
-- Un tema es un archivo de `topics/` con `screenshots` y `film`.
+- Un tema es un archivo de `topics/` con `screenshots` y `film`; si necesita dos
+  videos, son dos archivos (el 7).
 - Si la app usa una orden que la mesa simulada no tiene, `build.mjs` termina con
   error y la nombra: anadirla en `desk.js`.
 - Despues de cambiar la interfaz, relanzar y revisar las imagenes a ojo.
