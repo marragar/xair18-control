@@ -47,6 +47,8 @@ export interface Settings {
   concert: boolean;
   /** Canales de cada musico, por bus: la posicion 0 es el bus 1 (spec 077). */
   ownChannels: string[][];
+  /** Direccion de este equipo que va en el QR (spec 181); "" = la primera. */
+  serveAddress: string;
   /** Escuchas enlazadas; las mantiene esta app, no la mesa (spec 060). */
   links: Link[];
   /** Grupos de canales; los mantiene esta app, no la mesa (spec 061). */
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   myBus: 1,
   concert: false,
   ownChannels: [[], [], [], [], [], []],
+  serveAddress: "",
   links: [],
   groups: [],
   macros: [],
@@ -237,7 +240,9 @@ function fits(key: keyof Settings, value: unknown): boolean {
   if (key in CHOICES) {
     return CHOICES[key as keyof typeof CHOICES].some(([choice]) => choice === value);
   }
-  if (key === "lastMixer" || key === "feedbackSource") return typeof value === "string";
+  if (key === "lastMixer" || key === "feedbackSource" || key === "serveAddress") {
+    return typeof value === "string";
+  }
   if (key === "symbols") {
     return (
       typeof value === "object" &&

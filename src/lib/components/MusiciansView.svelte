@@ -19,7 +19,6 @@
     [null, "Sin tope"],
   ];
 
-  let chosen = $state("");
   let copied = $state("");
   let forgetting = $state(false);
 
@@ -60,8 +59,11 @@
   );
 
   const bus = $derived(nav.monitorBus);
+  // Si la elegida ya no existe se propone la primera, sin olvidarla (spec 181).
   const address = $derived(
-    server.info?.addresses.includes(chosen) ? chosen : (server.info?.addresses[0] ?? ""),
+    server.info?.addresses.includes(settings.values.serveAddress)
+      ? settings.values.serveAddress
+      : (server.info?.addresses[0] ?? ""),
   );
   const url = $derived.by(() => {
     const invite = server.info?.invites.find((i) => i.bus === bus);
@@ -174,7 +176,7 @@
                     class="field mono"
                     aria-label="Dirección de este equipo"
                     value={address}
-                    onchange={(e) => (chosen = e.currentTarget.value)}
+                    onchange={(e) => settings.set("serveAddress", e.currentTarget.value)}
                   >
                     {#each server.info.addresses as ip (ip)}
                       <option value={ip}>{ip}</option>
