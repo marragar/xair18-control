@@ -2,9 +2,11 @@
   // Spec 036: el catalogo de algoritmos, por familias, con buscador y
   // favoritos. Cargar uno pide confirmacion: sustituye a lo que suena.
   import { SvelteSet } from "svelte/reactivity";
-  import { EFFECTS, FAMILIES, effectDrawing, familyOf } from "../effects";
+  import { EFFECTS, FAMILIES, familyOf } from "../effects";
   import { mixer } from "../stores/mixer.svelte";
   import { settings } from "../stores/settings.svelte";
+  import EffectArt from "./EffectArt.svelte";
+  import EffectSheet from "./EffectSheet.svelte";
 
   let { fx, current, onclose }: { fx: number; current: number; onclose: () => void } = $props();
 
@@ -14,6 +16,8 @@
   let family = $state(ALL);
   let search = $state("");
   let asking = $state<number | null>(null);
+  /** El efecto del que se esta leyendo la ficha. */
+  let about = $state<number | null>(null);
   let dialog: HTMLDialogElement;
 
   const favorites = $derived(new SvelteSet(settings.values.favoriteFx));
@@ -76,13 +80,27 @@
 
   {#if asking !== null}
     <div class="ask">
+      <div class="art"><EffectArt type={asking} /></div>
       <p>
         ¿Cargar <strong>{EFFECTS[asking].name}</strong> en FX {fx}? Sustituye a
         {EFFECTS[current].name}, y los ajustes que tuviera se pueden perder.
       </p>
-      <div>
+      <EffectSheet type={asking} />
+      <div class="actions">
         <button class="primary" onclick={() => load(asking!)}>Sí, cargarlo</button>
         <button onclick={() => (asking = null)}>Cancelar</button>
+      </div>
+    </div>
+  {:else if about !== null}
+    <div class="ask">
+      <div class="art"><EffectArt type={about} /></div>
+      <h3>{EFFECTS[about].name}</h3>
+      <EffectSheet type={about} />
+      <div class="actions">
+        <button class="primary" disabled={about === current} onclick={() => pick(about!)}>
+          {about === current ? "Ya está cargado" : "Cargar"}
+        </button>
+        <button onclick={() => (about = null)}>Volver</button>
       </div>
     </div>
   {:else}
@@ -112,9 +130,7 @@
             {#each group.types as type (type)}
               <div class="item">
                 <button class="pick" aria-current={type === current} onclick={() => pick(type)}>
-                  <svg viewBox="0 0 124 56" aria-hidden="true">
-                    <path d={effectDrawing(type)} />
-                  </svg>
+                  <EffectArt {type} />
                   <span>{EFFECTS[type].name}</span>
                   <small class="muted-text">{EFFECTS[type].params} parámetros</small>
                 </button>
@@ -125,6 +141,9 @@
                   onclick={() => toggle(type)}
                 >
                   {favorites.has(type) ? "★" : "☆"}
+                </button>
+                <button class="info" aria-label={`Qué es ${EFFECTS[type].name}`} onclick={() => (about = type)}>
+                  ?
                 </button>
               </div>
             {/each}
@@ -205,20 +224,23 @@
     gap: 2px;
     width: 100%;
     height: 100%;
-    padding: 10px;
+    padding: 10px 10px 46px;
     text-align: left;
     border: 2px solid transparent;
   }
   .pick[aria-current="true"] {
     border-color: var(--ac);
   }
-  svg {
-    width: 100%;
-    height: 44px;
-    fill: none;
-    stroke: var(--ac);
-    stroke-width: 2;
-    stroke-linecap: round;
+  .info {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--p3);
+    font-weight: 600;
   }
   .star {
     position: absolute;
@@ -228,19 +250,28 @@
     padding: 0;
     background: transparent;
     font-size: 19px;
-    color: var(--mu);
+    color: #c3c8cc;
   }
   .star[aria-pressed="true"] {
     color: var(--am);
   }
   .ask {
     display: grid;
+    align-content: start;
     gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
     padding: 12px;
     background: var(--p2);
     border-radius: 7px;
   }
-  .ask div {
+  .art {
+    width: min(100%, 300px);
+  }
+  .ask h3 {
+    margin: 0;
+  }
+  .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;

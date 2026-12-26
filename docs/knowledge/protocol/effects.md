@@ -17,6 +17,9 @@ sources:
   - id: official
     resource: https://cdn-media.empowertribe.com/fa303061bf2f48a7b07eba14e1c82271/X%20AIR%20Remote%20Control%20Protocol.pdf
     title: X AIR Mixer Series Remote Control Protocol (fw 1.11), Music Group
+  - id: wiki
+    resource: https://redtide.github.io/wiki-x-air/en/10_-_effect_descriptions
+    title: Wiki X AIR (comunidad), descripcion de los efectos
 x-xair-hardware-verified: false
 ---
 
@@ -106,6 +109,39 @@ Los nombres comerciales exactos que muestra la mesa pueden variar; los
 codigos y el orden salen del codigo de Maillot[^maillot] y el rango `0..60`
 encaja con el del arbol de parametros. Las cuentas de parametros son las de
 sus comentarios (algunos marcados "2x" son dobles: dos juegos independientes).
+
+## En que equipos se inspira cada uno
+
+Segun la wiki de la comunidad[^wiki]; lo que no sale aqui no dice imitar ningun
+equipo. No hay ninguno que imite un amplificador Marshall.
+
+| Algoritmos | Equipo |
+|---|---|
+| 0-4 reverbs | Lexicon 480L |
+| 5 plate, 21-23 (la reverb chamber) | Lexicon PCM 70 |
+| 6 vintage reverb | EMT 250 |
+| 7 vintage room | Quantec QRS |
+| 8-9 gated y reverse | Lexicon 300/480L |
+| 17 mood filter | MiniMoog |
+| 18 rotary | altavoz Leslie |
+| 24-25 delay con chorus o flanger | TC Electronic D-Two |
+| 33-36 EQ de programa y de medios | Pultec (EQP-1A y MEQ5) |
+| 37 wave designer | SPL Transient Designer |
+| 41-43 fair | Fairchild 670 |
+| 44-45 leisure | Teletronix LA-2A |
+| 46-47 ultimo | Urei 1176LN |
+| 48-49 enhancer | SPL Vitalizer |
+| 50-51 exciter | Aphex Aural Exciter |
+| 52 imager | Behringer Edison |
+| 54 sound maxer | BBE Sonic Maximizer 482i |
+| 55-56 guitar amp | Tech 21 SansAmp |
+
+Para 16 (dimensional chorus) la wiki no nombra equipo; el nombre y las listas de
+tiendas apuntan al Roland Dimension D.
+
+La app lo ensena en `src/lib/effect-info.ts` (spec 179).
+
+[^wiki]: redtide, wiki-x-air, «Effect descriptions».
 
 ## Por que los efectos son lo mas costoso
 

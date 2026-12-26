@@ -34,6 +34,16 @@ favoritos con la estrella.
 Antes de cargarlo pregunta, porque sustituye al que había y sus ajustes se pueden
 perder.
 
+### Si no conoces un efecto
+
+Cada tarjeta tiene un botón **?**: cuenta qué es, en qué equipo real se inspira y
+para qué se suele usar, sin cargar nada. Desde esa ficha puedes **Cargar** o
+**Volver**. Del efecto ya cargado tienes lo mismo en **Qué es este efecto**,
+también en modo concierto.
+
+El dibujo de cada efecto recuerda a ese equipo: los compresores con sus vúmetros,
+el órgano con su altavoz giratorio, la válvula encendida.
+
 ## El delay al tempo de la canción
 
 En **Herramientas → Tempo para el delay**, pulsa **Marca aquí** al ritmo de la
