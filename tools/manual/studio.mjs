@@ -17,6 +17,9 @@ const WIDTH = 1280;
 const HEIGHT = 720;
 /** Alto de la franja de rotulos de los videos. */
 const BAND = 80;
+/** El movil de un musico, en vertical y con rotulos mas altos. */
+const PHONE = { width: 390, height: 720 };
+const PHONE_BAND = 130;
 
 // Voz sintetizada en este equipo con Piper (ver README). "none" la quita.
 const VOICE = process.env.MANUAL_VOICE ?? "es_ES-davefx-medium";
@@ -31,6 +34,7 @@ const HAS_VOICE =
 const SPOKEN = [
   [/\bMute\b/g, "Miut"],
   [/\bIP\b/g, "I P"],
+  [/\bQR\b/g, "cu erre"],
   [/\bLR\b/g, "ele erre"],
   [/\bB1\b/g, "be uno"],
   [/\bdB\b/g, "decibelios"],
@@ -74,6 +78,19 @@ export async function openStudio() {
   const browser = await chromium.launch({ channel: process.env.MANUAL_BROWSER ?? "chrome" });
   const problems = [];
 
+  /** Una pagina sobre la mesa simulada, apuntando lo que falle. */
+  async function open(context) {
+    await context.addInitScript({ path: join(HERE, "desk.js") });
+    const page = await context.newPage();
+    page.on("pageerror", (e) => problems.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() !== "error" && m.type() !== "warning") return;
+      // Vite en desarrollo no sirve icono de pestana.
+      if (!m.location().url.endsWith("/favicon.ico")) problems.push(m.text());
+    });
+    return page;
+  }
+
   return {
     problems,
     /** La app recien abierta. `found`: si la busqueda encuentra la mesa. `sub`: ver desk.js. */
@@ -84,14 +101,7 @@ export async function openStudio() {
         locale: "es-ES",
       });
       await context.addInitScript((options) => (window.__deskOptions = options), { found, sub, live });
-      await context.addInitScript({ path: join(HERE, "desk.js") });
-      const page = await context.newPage();
-      page.on("pageerror", (e) => problems.push(e.message));
-      page.on("console", (m) => {
-        if (m.type() !== "error" && m.type() !== "warning") return;
-        // Vite en desarrollo no sirve icono de pestana.
-        if (!m.location().url.endsWith("/favicon.ico")) problems.push(m.text());
-      });
+      const page = await open(context);
       await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
       return page;
@@ -103,6 +113,22 @@ export async function openStudio() {
       await page.getByRole("slider", { name: "Fader canal 1", exact: true }).waitFor();
       return page;
     },
+    /** El movil de un musico ya dentro de su escucha. `phone`: ver desk.js. */
+    async phone(phone = {}) {
+      const context = await browser.newContext({
+        viewport: PHONE,
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+        locale: "es-ES",
+      });
+      await context.addInitScript((options) => (window.__deskOptions = options), { phone });
+      const page = await open(context);
+      await page.goto(`${url}#k=ejemplo1`);
+      await page.getByRole("heading", { name: "Tu escucha" }).waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      return page;
+    },
     async close() {
       await browser.close();
       await server.close();
@@ -111,8 +137,10 @@ export async function openStudio() {
 }
 
 /** Captura, con circulos numerados junto a los elementos de `marks`; `height` la recorta. */
-export async function shot(page, name, { marks = [], height = HEIGHT } = {}) {
-  if (height > HEIGHT) await page.setViewportSize({ width: WIDTH, height });
+export async function shot(page, name, { marks = [], height } = {}) {
+  const size = page.viewportSize();
+  height ??= size.height;
+  if (height > size.height) await page.setViewportSize({ width: size.width, height });
   // El raton, donde no resalte ningun boton.
   await page.mouse.move(0, 0);
   const points = [];
@@ -133,18 +161,20 @@ export async function shot(page, name, { marks = [], height = HEIGHT } = {}) {
     }
   }, points);
   mkdirSync(IMAGES, { recursive: true });
-  const clip = { x: 0, y: 0, width: WIDTH, height };
+  const clip = { x: 0, y: 0, width: size.width, height };
   await page.screenshot({ path: join(IMAGES, `${name}.png`), clip });
   await page.evaluate(() => document.querySelectorAll(".manual-mark").forEach((e) => e.remove()));
-  if (height > HEIGHT) await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  if (height > size.height) await page.setViewportSize(size);
 }
 
 /** Un video hecho fotograma a fotograma: se regraba igual cuando haga falta. */
-export function recorder() {
+export function recorder({ phone = false } = {}) {
+  const { width, height } = phone ? PHONE : { width: WIDTH, height: HEIGHT };
+  const band = phone ? PHONE_BAND : BAND;
   const dir = mkdtempSync(join(tmpdir(), "xair-manual-"));
   const frames = [];
   let page;
-  let cursor = { x: WIDTH / 2, y: HEIGHT / 2 };
+  let cursor = { x: width / 2, y: height / 2 };
   let caption = "";
   /** Segundos de video grabados, frases dichas y cuando acaba la ultima. */
   let clock = 0;
@@ -161,7 +191,7 @@ export function recorder() {
   /** Cursor y rotulo, que van dibujados dentro de la pagina. */
   async function overlay() {
     await page.evaluate(
-      ({ cursor, caption, band }) => {
+      ({ cursor, caption, band, phone }) => {
         const make = (id, css, html = "") => {
           let node = document.getElementById(id);
           if (!node) {
@@ -184,20 +214,24 @@ export function recorder() {
         make(
           "manual-caption",
           `position:fixed;left:0;right:0;bottom:0;height:${band}px;background:#000;color:#fff;
-           font:500 24px/1.3 'Barlow Semi Condensed',sans-serif;display:flex;align-items:center;
-           justify-content:center;text-align:center;padding:0 40px;box-sizing:border-box;
+           font:500 ${phone ? 20 : 24}px/1.3 'Barlow Semi Condensed',sans-serif;display:flex;
+           align-items:center;justify-content:center;text-align:center;
+           padding:0 ${phone ? 18 : 40}px;box-sizing:border-box;
            z-index:99990`,
         ).textContent = caption;
         const pointer = make(
           "manual-cursor",
           "position:fixed;z-index:99999;pointer-events:none;width:24px;height:24px",
-          `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z"
+          phone
+            ? `<div style="width:36px;height:36px;margin:-16px 0 0 -15px;border-radius:50%;
+              background:#fff6;border:2px solid #fff;box-shadow:0 0 6px #000a"></div>`
+            : `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 2l7.5 19 2.6-7.9L21 10.5z"
             fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
         );
         pointer.style.left = `${cursor.x - 3}px`;
         pointer.style.top = `${cursor.y - 2}px`;
       },
-      { cursor, caption, band: BAND },
+      { cursor, caption, band, phone },
     );
   }
 
@@ -219,28 +253,29 @@ export function recorder() {
   const video = {
     async use(next) {
       page = next;
-      await page.setViewportSize({ width: WIDTH, height: HEIGHT + BAND });
+      await page.setViewportSize({ width, height: height + band });
       await overlay();
     },
     /** Pantalla de titulo. */
     async title(text, detail, seconds = 2.5) {
       await page.evaluate(
-        ({ text, detail }) => {
+        ({ text, detail, phone }) => {
           const node = document.createElement("div");
           node.id = "manual-title";
           node.style.cssText = `position:fixed;inset:0;background:#0d1014;color:#fff;
             display:flex;flex-direction:column;align-items:center;justify-content:center;
-            gap:16px;font-family:'Barlow Semi Condensed',sans-serif;z-index:100000`;
+            gap:16px;font-family:'Barlow Semi Condensed',sans-serif;z-index:100000;
+            text-align:center;padding:0 24px;box-sizing:border-box`;
           const h = document.createElement("div");
           h.textContent = text;
-          h.style.cssText = "font-size:56px;font-weight:700";
+          h.style.cssText = `font-size:${phone ? 40 : 56}px;font-weight:700`;
           const p = document.createElement("div");
           p.textContent = detail;
-          p.style.cssText = "font-size:26px;opacity:.75";
+          p.style.cssText = `font-size:${phone ? 21 : 26}px;opacity:.75`;
           node.append(h, p);
           document.body.append(node);
         },
-        { text, detail },
+        { text, detail, phone },
       );
       await pause();
       await capture(Math.max(seconds, narrate(`${text}. ${detail}.`) + 0.5));

@@ -99,5 +99,5 @@ a ser solo la suya, y sigue así aunque se cierre la aplicación.
 Si un dispositivo es siempre del mismo músico, en **Ajustes → Quién lo usa**
 elige **Músico** y **Su escucha**: al conectar entrará ahí directamente.
 
-Para que cada músico use su propio móvil, sin dejarle tu ordenador, está el tema
-de músicos.
+Para que cada músico use su propio móvil, sin dejarle tu ordenador, está
+[Músicos desde el móvil](08-musicos.md).
