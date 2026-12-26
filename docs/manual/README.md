@@ -13,7 +13,7 @@ saber de programación.
 | 6. [Escenas y copias](06-escenas.md) | Escenas, lista del concierto, qué ha cambiado, copias y registro |
 | 7. [Herramientas](07-herramientas.md) | Para qué sirve cada una y cuándo usarla |
 | 8. [Músicos desde el móvil](08-musicos.md) | Invitar con un QR, permisos y avisos. [Hoja para los músicos](hoja-musicos.md) |
-| 9. Si algo falla | *Pendiente* |
+| 9. [Si algo falla](09-si-algo-falla.md) | No conecta, no suena, pita, algo cambia solo, volver atrás |
 
 Las imágenes están hechas con una mesa simulada y una banda inventada: tus
 nombres y colores serán los de tu mesa.

@@ -398,7 +398,10 @@
   }
 
   // Niveles que se mueven, veinte veces por segundo.
+  let dropped = false;
   setInterval(() => {
+    // La mesa apagada o fuera de la red: no llega nada.
+    if (dropped) return;
     tick += 1;
     const levels = {};
     let n = 0;
@@ -654,8 +657,15 @@
     save_auto_copy: () => false,
   };
 
-  // Para que un tema haga que entre un movil o que mande un aviso.
+  // Para que un tema haga que pasen cosas: un corte, un movil que entra o avisa.
   window.__desk = {
+    drop(on) {
+      dropped = on;
+    },
+    /** Lo que llega a una tira; null = nada. */
+    signal(id, level) {
+      signal.set(id, level);
+    },
     join(bus, kind = "phone") {
       server.devices.push({
         id: ++lastId, bus, kind, connected: true, paused: false,
