@@ -180,11 +180,10 @@ no sonarán.
 
 Siguen funcionando faders, mutes, solos, envíos, la lista del concierto, las
 macros y el tempo del delay. Se bloquea lo que se ajusta en la prueba: ganancia,
-48 V, ecualizador, gate, compresor, efectos, routing, copias de escuchas... No
-impide cambios hechos desde la mesa o desde otra aplicación.
+48 V, ecualizador, gate, compresor, efectos, routing, copias de escuchas, Auto EQ
+de sala... No impide cambios hechos desde la mesa o desde otra aplicación.
 
-**Ojo:** el detector de acoples sigue pudiendo cortar, que para eso está. Y
-**Auto EQ de sala** tampoco se bloquea: no la uses en directo.
+**Ojo:** el detector de acoples sigue pudiendo cortar, que para eso está.
 
 ## Vigilante y avisos
 
