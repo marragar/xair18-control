@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>X Air 18 Controller: tu mesa, en el ordenador</title>
+    <meta name="description" content="Aplicación libre para controlar una Behringer X Air 18 desde el ordenador: mezcla, ecualiza, guarda escenas y deja que cada músico se ajuste su monitor desde el móvil." />
+    <meta name="theme-color" content="#141916" />
+    <link rel="canonical" href="https://marragar.github.io/xair18-control/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="X Air 18 Controller" />
+    <meta property="og:description" content="Aplicación libre para controlar una Behringer X Air 18 desde el ordenador: mezcla, ecualiza, guarda escenas y deja que cada músico se ajuste su monitor desde el móvil." />
+    <meta property="og:url" content="https://marragar.github.io/xair18-control/" />
+    <meta property="og:image" content="https://marragar.github.io/xair18-control/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <nav aria-label="Principal">
+      <a class="btn out" href="https://github.com/marragar/xair18-control" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/README.md" target="_blank" rel="noopener">Manual</a>
+      <a class="btn go" href="#descargar">Descargar</a>
+    </nav>
+
+    <main>
+      <section class="hero">
+        <div class="wrap">
+          <h1>X Air 18 Controller</h1>
+          <p>
+            Mezcla, ecualiza, guarda escenas y deja que cada músico se ajuste su monitor desde el
+            móvil. Gratis y de código abierto.
+          </p>
+        </div>
+        <div class="flight">
+          <div class="body">
+            <div class="live" id="desk" data-src="./demo/index.html" data-width="1280">
+              <img src="./img/mezcla.webp" alt="La pantalla de mezcla de la aplicación, con las 16 entradas y la salida principal" width="1920" height="1080" decoding="async" fetchpriority="high" />
+              <button type="button" class="btn go">Úsala aquí mismo</button>
+            </div>
+          </div>
+          <p class="hint" aria-live="polite">Es una captura de la app. Púlsala para usarla con una mesa simulada.</p>
+        </div>
+      </section>
+
+      <section class="failure" id="fallos">
+        <div class="pin">
+          <div class="wrap"><h2>¿Y si algo falla en directo?</h2></div>
+          <div class="wrap cols">
+            <div class="stage" aria-hidden="true">
+              <div class="diagram">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path class="sound" d="M42 17H84" />
+                  <path data-link="desk" d="M12 28V62H20" />
+                  <path data-link="phone" d="M66 68H78" />
+                </svg>
+                <figure class="node mixer">
+                  <div class="front"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                  <figcaption>La mesa</figcaption>
+                </figure>
+                <figure class="node speaker">
+                  <div class="box"><i></i><i></i></div>
+                  <figcaption>Sala y monitores</figcaption>
+                </figure>
+                <figure class="node computer">
+                  <img src="./img/mezcla.webp" alt="" width="1920" height="1080" decoding="async" loading="lazy" />
+                  <img class="lost" src="./img/no-responde.webp" alt="" width="1000" height="562" decoding="async" loading="lazy" />
+                  <figcaption>Tu ordenador</figcaption>
+                </figure>
+                <figure class="node phone">
+                  <img src="./img/movil.webp" alt="" width="620" height="1145" decoding="async" loading="lazy" />
+                  <figcaption>Los móviles</figcaption>
+                </figure>
+              </div>
+            </div>
+            <ol class="steps">
+            <li class="on">
+              <button type="button" aria-expanded="true">Todo en marcha</button>
+              <div class="fold"><div><p>La mesa hace el sonido. Tu ordenador la controla por la red y reparte las escuchas a los móviles.</p></div></div>
+            </li>
+            <li>
+              <button type="button" aria-expanded="false">Se apaga el ordenador</button>
+              <div class="fold"><div><p>Sigue sonando igual. Al volver, abre la app, conecta con la última mesa y enciende otra vez «Servir las escuchas».</p></div></div>
+            </li>
+            <li>
+              <button type="button" aria-expanded="false">Se cae la red</button>
+              <div class="fold"><div><p>Sigue sonando igual. La app avisa de que la mesa no responde y, cuando vuelve, lo lee todo de nuevo.</p></div></div>
+            </li>
+            <li>
+              <button type="button" aria-expanded="false">Un músico se queda sin batería</button>
+              <div class="fold"><div><p>Su monitor se queda como estaba. Mientras tanto, se lo ajustas tú desde «Escuchas».</p></div></div>
+            </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="trip" id="bolo">
+        <div class="pin">
+          <div class="wrap head">
+            <h2>Un sábado de bolo</h2>
+            <div class="marks" role="group" aria-label="Momentos del bolo">
+            <button type="button">Viernes</button>
+            <button type="button">18:00</button>
+            <button type="button">19:00</button>
+            <button type="button">21:30</button>
+            <button type="button">22:10</button>
+            <button type="button">00:30</button>
+            </div>
+          </div>
+          <div class="rail" tabindex="0" role="group" aria-label="Un sábado de bolo">
+          <article>
+            <div class="text">
+              <span class="when">Viernes</span>
+              <h3>Que la sala sepa qué lleváis</h3>
+              <p>Escribe qué va en cada entrada y manda la hoja de escenario en PDF.</p>
+              <span class="uses">En la app: Hoja de escenario</span>
+            </div>
+            <img src="./img/hoja.webp" alt="Pantalla de Hoja de escenario" width="1100" height="828" decoding="async" loading="lazy" />
+          </article>
+          <article>
+            <div class="text">
+              <span class="when">18:00</span>
+              <h3>Ganancias sin ir a ojo</h3>
+              <p>Cada uno toca fuerte unos segundos y la app propone cuánto subir o bajar.</p>
+              <span class="uses">En la app: Ganancias guiadas</span>
+            </div>
+            <img src="./img/ganancias.webp" alt="Pantalla de Ganancias guiadas" width="1100" height="828" decoding="async" loading="lazy" />
+          </article>
+          <article>
+            <div class="text">
+              <span class="when">19:00</span>
+              <h3>Cada músico, a lo suyo</h3>
+              <p>Escanean su código QR y se hacen el monitor. Tú sigues con la sala.</p>
+              <span class="uses">En la app: Músicos</span>
+            </div>
+            <img src="./img/servir.webp" alt="Pantalla de Músicos" width="1100" height="693" decoding="async" loading="lazy" />
+          </article>
+          <article>
+            <div class="text">
+              <span class="when">21:30</span>
+              <h3>Siguiente canción</h3>
+              <p>Cada canción lleva su escena. Un botón, confirmas y la mesa cambia.</p>
+              <span class="uses">En la app: Lista del concierto</span>
+            </div>
+            <img src="./img/lista.webp" alt="Pantalla de Lista del concierto" width="1100" height="828" decoding="async" loading="lazy" />
+          </article>
+          <article>
+            <div class="text">
+              <span class="when">22:10</span>
+              <h3>El bajo ha dejado de sonar</h3>
+              <p>La campana avisa de qué canal no da señal, cuál roza el máximo y cuál sigue en mute.</p>
+              <span class="uses">En la app: Vigilante</span>
+            </div>
+            <img src="./img/vigilante.webp" alt="Pantalla de Vigilante" width="1100" height="828" decoding="async" loading="lazy" />
+          </article>
+          <article>
+            <div class="text">
+              <span class="when">00:30</span>
+              <h3>Llévate la mezcla a casa</h3>
+              <p>Guarda una copia en tu ordenador. La próxima vez no empiezas de cero.</p>
+              <span class="uses">En la app: Copias</span>
+            </div>
+            <img src="./img/copias.webp" alt="Pantalla de Copias" width="1100" height="828" decoding="async" loading="lazy" />
+          </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="musician" id="musicos">
+        <div class="wrap">
+          <div>
+            <h2>El músico solo ve esto</h2>
+            <p>
+              Escanea un código y ya está dentro. No instala nada y no puede tocar la sala ni lo de
+              los demás.
+            </p>
+            <p>Pruébalo: «Más de mí» sube su voz y baja un poco el resto.</p>
+          </div>
+          <div class="handset">
+            <div class="live" id="phone" data-src="./demo/index.html?phone" data-width="390" data-auto>
+              <img src="./img/movil.webp" alt="La escucha de un músico en su móvil" width="620" height="1145" decoding="async" loading="lazy" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tools" id="herramientas">
+        <div class="wrap">
+          <div class="head">
+            <h2>Para cuando el bolo se tuerce</h2>
+            <div class="tabs" role="group" aria-label="Cuándo">
+            <button type="button" data-group="0" aria-pressed="true">Antes de tocar</button>
+            <button type="button" data-group="1" aria-pressed="false">En el concierto</button>
+            <button type="button" data-group="2" aria-pressed="false">Para volver atrás</button>
+            </div>
+          </div>
+          <div class="group" data-group="0">
+            <h3>Antes de tocar</h3>
+            <article class="on">
+              <button type="button" aria-expanded="true"><strong>Un micro o un monitor pita</strong><span>Detector de acoples</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Escucha el monitor que elijas y te propone el corte. Tú decides si lo aplicas.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#detector-de-acoples" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/acoples.webp" alt="Pantalla de Detector de acoples" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Ajustar 16 ganancias lleva mucho</strong><span>Ganancias guiadas</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Que cada uno toque fuerte unos segundos: la app propone cuánto subir o bajar cada canal.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#ganancias-guiadas" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/ganancias.webp" alt="Pantalla de Ganancias guiadas" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Un instrumento se pierde detrás de otro</strong><span>Choques de frecuencias</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Eliges dos canales, los haces tocar y ves en qué zona se tapan.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#choques-de-frecuencias" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/choques.webp" alt="Pantalla de Choques de frecuencias" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>La sala retumba o suena áspera</strong><span>Auto EQ de sala</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Mide la sala y corrige la salida principal.</p>
+                  <p class="note">Necesitas un micrófono de medición y la sala en silencio.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#auto-eq-de-sala" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/autoeq.webp" alt="Pantalla de Auto EQ de sala" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Quiero mezclar sin reunir al grupo</strong><span>Prueba sin músicos</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>La mesa escucha una grabación del ensayo por USB en lugar de los micros.</p>
+                  <p class="note">La grabación se hace y se reproduce con otro programa.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#prueba-sin-músicos" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/prueba.webp" alt="Pantalla de Prueba sin músicos" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+          </div>
+          <div class="group" data-group="1">
+            <h3>En el concierto</h3>
+            <article class="on">
+              <button type="button" aria-expanded="true"><strong>No quiero tocar algo sin querer</strong><span>Modo concierto</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Deja a mano faders, mutes, solos y envíos, y bloquea lo que se ajusta en la prueba.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#modo-concierto" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/concierto.webp" alt="Pantalla de Modo concierto" width="1100" height="693" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Cada canción necesita su sonido</strong><span>Lista del concierto</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Cada canción con su escena, en el orden del bolo.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/06-escenas.md#la-lista-del-concierto" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/lista.webp" alt="Pantalla de Lista del concierto" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>No puedo mirar 16 canales a la vez</strong><span>Vigilante</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Avisa de lo que satura, de lo que no da señal y de lo que suena estando en mute.</p>
+                  <p class="note">Un instrumento que no está tocando también sale como sin señal.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#vigilante-y-avisos" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/vigilante.webp" alt="Pantalla de Vigilante" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>En el descanso toco siempre lo mismo</strong><span>Macros</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Varios cambios con un toque: silenciar las voces, subir la música y volver.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#macros" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/macro.webp" alt="Pantalla de Macros" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Hay varios micros hablando a la vez</strong><span>Automezcla de voces</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Abre el micro de quien habla y baja los demás.</p>
+                  <p class="note">Para charlas. Con un grupo cantando bajaría los coros.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/07-herramientas.md#automezcla-de-voces" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/automix.webp" alt="Pantalla de Automezcla de voces" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+          </div>
+          <div class="group" data-group="2">
+            <h3>Para volver atrás</h3>
+            <article class="on">
+              <button type="button" aria-expanded="true"><strong>Esto ya no suena como en la prueba</strong><span>Qué ha cambiado</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Compara la mesa con la escena y devuelve solo lo que elijas.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/06-escenas.md#qué-ha-cambiado" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/cambios.webp" alt="Pantalla de Qué ha cambiado" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Quiero una red de seguridad</strong><span>Copias</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Guarda la mezcla en tu ordenador, sola cada pocos minutos o cuando tú quieras.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/06-escenas.md#copias" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/copias.webp" alt="Pantalla de Copias" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+            <article>
+              <button type="button" aria-expanded="false"><strong>Alguien ha tocado algo</strong><span>Quién ha tocado qué</span></button>
+              <div class="fold"><div><div class="inside">
+                <div>
+                  <p>Cada cambio con su hora: tú, el móvil de un músico u otra app.</p>
+                  <p class="note">Se borra al cerrar la app.</p>
+                  <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/06-escenas.md#quién-ha-tocado-qué" target="_blank" rel="noopener">Cómo se usa</a>
+                </div>
+                <img src="./img/registro.webp" alt="Pantalla de Quién ha tocado qué" width="1100" height="828" decoding="async" loading="lazy" />
+              </div></div></div>
+            </article>
+          </div>
+          <p class="more">¿Buscas otra cosa? <a class="btn out" href="https://github.com/marragar/xair18-control/blob/main/docs/manual/README.md" target="_blank" rel="noopener">Abrir el manual</a></p>
+        </div>
+      </section>
+
+      <section class="download" id="descargar">
+        <div class="wrap">
+          <h2>Descargar</h2>
+          <div class="systems">
+            <a href="https://github.com/marragar/xair18-control/releases/latest" target="_blank" rel="noopener"><strong>Windows</strong>El archivo que acaba en -setup.exe</a>
+            <a href="https://github.com/marragar/xair18-control/releases/latest" target="_blank" rel="noopener"><strong>macOS</strong>El archivo .dmg</a>
+            <a href="https://github.com/marragar/xair18-control/releases/latest" target="_blank" rel="noopener"><strong>Linux</strong>AppImage, .deb o .rpm</a>
+          </div>
+          <p>Necesitas una Behringer X Air 18 y que el ordenador esté en su misma red.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          Hecho por <a href="https://github.com/Mendana" target="_blank" rel="noopener">Diego Díaz Mendaña</a> y
+          <a href="https://github.com/marragar" target="_blank" rel="noopener">Marco Ramos García</a>. Código abierto con licencia
+          GPL-3.0, en <a href="https://github.com/marragar/xair18-control" target="_blank" rel="noopener">GitHub</a>.
+        </p>
+        <p>
+          Proyecto no oficial, sin relación con Behringer ni Music Tribe. Aún hay funciones por
+          probar con una mesa real: pruébalo en un ensayo antes que en un concierto.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
