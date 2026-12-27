@@ -21,6 +21,8 @@ en `specs/`, en `docs/knowledge/` o en `docs/adr/`, nunca solo en el chat.
     entrada; `src/hub.rs` reparte los cambios a la ventana y a los moviles
 - `src/` frontend Svelte 5: `lib/mixer-client.ts` (unico sitio con `invoke`/`listen`),
   `lib/stores/*.svelte.ts` (estado con runes), `lib/components/`
+- `web/` pagina del proyecto (GitHub Pages) con la app sobre la mesa simulada; ver
+  `web/README.md`
 - `specs/` especificaciones SDD; `specs/_template/` para nuevas
 - `docs/knowledge/` conocimiento del dominio/protocolo (bundle OKF v0.3)
 - `docs/adr/` decisiones de arquitectura
