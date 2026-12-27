@@ -397,6 +397,41 @@
     for (const id of listeners.get(event) ?? []) callbacks.get(id)?.({ event, id, payload });
   }
 
+  // `mix`: los medidores siguen a faders, mutes, envios y ganancia, para la web
+  // (spec 188). En la mesa de verdad los de canal son antes del fader.
+  const sum = (dbs) => 10 * Math.log10(dbs.reduce((total, d) => total + 10 ** (d / 10), 1e-9));
+  function mixed(s, raw, levels, inputs) {
+    const sources = strips.filter((o) => /^(ch|aux|fx)/.test(o.id));
+    let level = raw;
+    if (s.id.startsWith("fx") && raw > -90) {
+      // El efecto devuelve lo que le mandan: sin canales, se calla.
+      const fx = Number(s.id.slice(2));
+      const fed = sources.filter((o) => o.id.startsWith("ch"));
+      level = sum(fed.map((o) => levels[o.id][0] + (send("fx", o.id, fx).db ?? -90)));
+    }
+    if (s.id === "lr") level = sum(sources.map((o) => levels[o.id][0]));
+    else if (s.id.startsWith("bus")) {
+      const bus = Number(s.id.slice(3));
+      const heard = sources.filter((o) => !o.muted);
+      const before = (o) => (o.id.startsWith("fx") ? levels[o.id][0] : inputs[o.id]);
+      level = sum(heard.map((o) => before(o) + (send("bus", o.id, bus).db ?? -90)));
+    }
+    return s.muted ? -90 : Math.max(-90, Math.min(0, level + (s.db ?? -90)));
+  }
+  /** Los otros puntos de medida de «Niveles». */
+  function emitPoints(levels, inputs) {
+    if (blocks.includes("inputs")) {
+      const points = { inaux: [inputs.aux, inputs.aux] };
+      for (let i = 1; i <= 16; i += 1) points[`in${i}`] = [inputs[`ch${i}`]];
+      emit("mixer-meters", { block: "inputs", levels: points });
+    }
+    if (blocks.includes("outputs")) {
+      const points = { mainout: levels.lr, phones: levels.lr };
+      for (let i = 1; i <= 6; i += 1) points[`auxout${i}`] = levels[`bus${i}`];
+      emit("mixer-meters", { block: "outputs", levels: points });
+    }
+  }
+
   // Niveles que se mueven, veinte veces por segundo.
   let dropped = false;
   setInterval(() => {
@@ -404,6 +439,7 @@
     if (dropped) return;
     tick += 1;
     const levels = {};
+    const inputs = {};
     let n = 0;
     for (const s of strips) {
       const base = signal.get(s.id);
@@ -412,16 +448,22 @@
       // El bombo suena a golpes.
       const hit = -10 - 40 * Math.min(1, ((tick % 12) / 12) * 1.6);
       const silent = base === null || (s.muted && !options.live);
-      const value = silent ? -90 : s.name === "Bombo" ? hit : Math.min(0, base + wave);
+      let value = silent ? -90 : s.name === "Bombo" ? hit : Math.min(0, base + wave);
+      if (options.mix) {
+        const raw = base === null ? -90 : (s.name === "Bombo" ? hit : base + wave) + (s.gain ?? 24) - 24;
+        inputs[s.id] = Math.min(0, raw);
+        value = mixed(s, raw, levels, inputs);
+      }
       const stereo = s.id === "lr" || s.id === "aux" || s.id.startsWith("fx");
       levels[s.id] = stereo ? [value, value - 1.5] : [value];
     }
     if (blocks.includes("strips")) emit("mixer-meters", { block: "strips", levels });
+    if (options.mix) emitPoints(levels, inputs);
     // Cuanto bajan el gate y el compresor: lo que pase del umbral.
     if (blocks.includes("dynamics")) {
       const reduced = {};
       for (const s of strips.filter((s) => s.id.startsWith("ch"))) {
-        const [level] = levels[s.id];
+        const level = options.mix ? inputs[s.id] : levels[s.id][0];
         const over = level - read(s.id, "comp.threshold").value;
         const under = read(s.id, "gate.threshold").value - level;
         reduced[`comp:${s.id}`] = [read(s.id, "comp.on").value && over > 0 ? over * 0.7 : 0];

@@ -10,7 +10,9 @@ import { createServer } from "vite";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, "../..");
-export const IMAGES = join(ROOT, "docs/manual/img");
+// La web (web/images.mjs) saca las mismas capturas a otro sitio y sin numeros.
+export const IMAGES = process.env.MANUAL_IMAGES ?? join(ROOT, "docs/manual/img");
+const MARKS = process.env.MANUAL_MARKS !== "none";
 export const VIDEOS = join(ROOT, "docs/manual/videos");
 
 const WIDTH = 1280;
@@ -144,7 +146,7 @@ export async function shot(page, name, { marks = [], height } = {}) {
   // El raton, donde no resalte ningun boton.
   await page.mouse.move(0, 0);
   const points = [];
-  for (const [i, { at, x = 0, y = 0 }] of marks.entries()) {
+  for (const [i, { at, x = 0, y = 0 }] of (MARKS ? marks : []).entries()) {
     const box = await at.boundingBox();
     points.push({ n: i + 1, left: box.x + box.width * x, top: box.y + box.height * y });
   }
